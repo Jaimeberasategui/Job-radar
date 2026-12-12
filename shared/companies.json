@@ -1,0 +1,1366 @@
+{
+"Huspy": {
+"type": "scaleup",
+"note": "Proptech/mortgage scale-up, Series B",
+"domain": "huspy.com"
+},
+"Planeco Building": {
+"type": "startup",
+"note": "Climate-tech construction startup"
+},
+"Zertificon Solutions GmbH": {
+"type": "other",
+"note": "Established IT-security SME (2004)"
+},
+"Smartness": {
+"type": "startup",
+"note": "Hospitality-tech SaaS startup"
+},
+"Jumpstart": {
+"type": "startup",
+"note": "Graduate-hiring startup"
+},
+"TikTok": {
+"type": "corporate",
+"note": "ByteDance"
+},
+"Seamflow": {
+"type": "startup",
+"note": "Early-stage AI platform",
+"domain": "seamflow.ai"
+},
+"Motorway": {
+"type": "scaleup",
+"note": "UK car-selling marketplace",
+"domain": "motorway.co.uk"
+},
+"West Coast Supply Group": {
+"type": "other",
+"note": ""
+},
+"Fermioniq": {
+"type": "startup",
+"note": "Quantum/physics AI startup",
+"domain": "fermioniq.com"
+},
+"Lleverage": {
+"type": "startup",
+"note": "AI back-office startup"
+},
+"Marble": {
+"type": "startup",
+"note": "Climate venture studio",
+"domain": "marble.studio"
+},
+"Fever": {
+"type": "scaleup",
+"note": "Live-entertainment platform, Madrid HQ, unicorn",
+"domain": "feverup.com"
+},
+"Hometree": {
+"type": "scaleup",
+"note": "Home-energy scale-up",
+"domain": "hometree.co.uk"
+},
+"Urbanitae": {
+"type": "startup",
+"note": "Real-estate crowdfunding, Madrid",
+"domain": "urbanitae.com"
+},
+"MoonPay": {
+"type": "scaleup",
+"note": "Crypto payments",
+"domain": "moonpay.com"
+},
+"Revolut": {
+"type": "scaleup",
+"note": "Fintech, very large scale-up",
+"domain": "revolut.com"
+},
+"Tussell": {
+"type": "startup",
+"note": "GovTech data startup"
+},
+"Fanalysis": {
+"type": "startup",
+"note": ""
+},
+"Golf Travel Group": {
+"type": "other",
+"note": ""
+},
+"Tomorrow.bio": {
+"type": "startup",
+"note": "Biotech startup",
+"domain": "tomorrow.bio"
+},
+"EBIT Ventures": {
+"type": "startup",
+"note": "Venture builder"
+},
+"CarOnSale": {
+"type": "scaleup",
+"note": "B2B used-car marketplace",
+"domain": "caronsale.de"
+},
+"Reonic": {
+"type": "startup",
+"note": "Climate SaaS, VC-backed"
+},
+"Picnic Technologies": {
+"type": "scaleup",
+"note": "Online grocery scale-up",
+"domain": "picnic.app"
+},
+"Otera": {
+"type": "startup",
+"note": "AI startup",
+"domain": "otera.ai"
+},
+"InPost UK": {
+"type": "corporate",
+"note": ""
+},
+"NeuroNation - Mind & Brain Health Technology": {
+"type": "startup",
+"note": "Health app"
+},
+"Zoomo": {
+"type": "scaleup",
+"note": "E-bike fleets",
+"domain": "zoomo.com"
+},
+"Nodes & Links": {
+"type": "startup",
+"note": "Construction AI",
+"domain": "nodesandlinks.com"
+},
+"Inverto | A BCG Company": {
+"type": "corporate",
+"note": "BCG consultancy"
+},
+"ClassPass": {
+"type": "corporate",
+"note": "Playlist group"
+},
+"Baltic Assist": {
+"type": "other",
+"note": "Outsourcing"
+},
+"Interia.pl Group": {
+"type": "corporate",
+"note": ""
+},
+"Addepto": {
+"type": "other",
+"note": "AI consultancy"
+},
+"targetjobs UK": {
+"type": "startup",
+"note": "Via job board: role at Resonance, applied-AI startup"
+},
+"Multiverse": {
+"type": "scaleup",
+"note": "Edtech unicorn"
+},
+"The Growth Foundation": {
+"type": "agency",
+"note": "Recruiter for a martech scale-up"
+},
+"Euphoric": {
+"type": "startup",
+"note": "Benefits fintech"
+},
+"Scalable Capital": {
+"type": "scaleup",
+"note": "Investing fintech"
+},
+"TBAuctions": {
+"type": "other",
+"note": ""
+},
+"Liberty Global": {
+"type": "corporate",
+"note": ""
+},
+"Corsearch": {
+"type": "other",
+"note": ""
+},
+"Maisa": {
+"type": "startup",
+"note": "Agentic AI, Spanish-founded"
+},
+"Archways": {
+"type": "startup",
+"note": ""
+},
+"accilium": {
+"type": "other",
+"note": "Consultancy"
+},
+"Harmattan AI": {
+"type": "startup",
+"note": "Defense AI, fast-growing"
+},
+"JUPUS": {
+"type": "startup",
+"note": "Legal AI"
+},
+"Appeal": {
+"type": "startup",
+"note": "Legal-tech"
+},
+"Onclusive": {
+"type": "corporate",
+"note": ""
+},
+"VISEO": {
+"type": "other",
+"note": "IT consultancy"
+},
+"VISEO IBERIA": {
+"type": "other",
+"note": "IT consultancy"
+},
+"ElevenLabs": {
+"type": "scaleup",
+"note": "Voice AI unicorn"
+},
+"Zenova": {
+"type": "scaleup",
+"note": "Self-described scale-up"
+},
+"Ash by Slingshot AI": {
+"type": "startup",
+"note": "Mental-health AI"
+},
+"Mistral": {
+"type": "scaleup",
+"note": "Frontier AI lab",
+"domain": "mistral.ai"
+},
+"iwoca": {
+"type": "scaleup",
+"note": "SME lending fintech"
+},
+"Tabula": {
+"type": "startup",
+"note": "Finance AI"
+},
+"Buynomics": {
+"type": "scaleup",
+"note": "Pricing SaaS",
+"domain": "buynomics.com"
+},
+"Hootsuite": {
+"type": "corporate",
+"note": ""
+},
+"PLAYERSBEST": {
+"type": "other",
+"note": ""
+},
+"Referment": {
+"type": "agency",
+"note": "Recruiter for a UK fintech scale-up"
+},
+"Riskified": {
+"type": "corporate",
+"note": "Public company"
+},
+"The Quality Group": {
+"type": "other",
+"note": ""
+},
+"Gravitiq": {
+"type": "startup",
+"note": "Brand roll-up"
+},
+"Qaracter - Beyond your Challenge": {
+"type": "other",
+"note": "Consultancy"
+},
+"Clínicas MiVet": {
+"type": "other",
+"note": ""
+},
+"CHEP": {
+"type": "corporate",
+"note": ""
+},
+"Joinrs": {
+"type": "agency",
+"note": "Job board"
+},
+"Boldspace | B Corp™": {
+"type": "other",
+"note": "Agency studio"
+},
+"Hyra": {
+"type": "agency",
+"note": ""
+},
+"Ströer Publishing Hub": {
+"type": "corporate",
+"note": ""
+},
+"Brocacef": {
+"type": "corporate",
+"note": ""
+},
+"Monex Global": {
+"type": "other",
+"note": ""
+},
+"Welyk": {
+"type": "startup",
+"note": "Stealth healthtech"
+},
+"Eaton": {
+"type": "corporate",
+"note": ""
+},
+"Pacific Life Re": {
+"type": "corporate",
+"note": ""
+},
+"UnderwriteMe": {
+"type": "other",
+"note": ""
+},
+"Intuit": {
+"type": "corporate",
+"note": ""
+},
+"Embat": {
+"type": "startup",
+"note": "Treasury fintech, Madrid, Series A",
+"domain": "embat.io"
+},
+"BAT": {
+"type": "corporate",
+"note": ""
+},
+"Acturo": {
+"type": "other",
+"note": ""
+},
+"Alassio": {
+"type": "other",
+"note": ""
+},
+"CompatibL": {
+"type": "other",
+"note": ""
+},
+"Bee Engineering ICT": {
+"type": "other",
+"note": "IT consultancy"
+},
+"Carter": {
+"type": "startup",
+"note": "AI startup, grad ops route"
+},
+"Hubber": {
+"type": "other",
+"note": ""
+},
+"CFO Insights": {
+"type": "other",
+"note": ""
+},
+"Mmaah - Eat Korean!": {
+"type": "startup",
+"note": ""
+},
+"Heizmüller GmbH": {
+"type": "other",
+"note": ""
+},
+"GENZ4GTM": {
+"type": "other",
+"note": ""
+},
+"Enpal": {
+"type": "scaleup",
+"note": "Solar scale-up"
+},
+"Inetum": {
+"type": "corporate",
+"note": "IT services"
+},
+"Sofinco España": {
+"type": "corporate",
+"note": ""
+},
+"Novicap": {
+"type": "startup",
+"note": "Working-capital fintech, Madrid",
+"domain": "novicap.com"
+},
+"Homeclub": {
+"type": "startup",
+"note": "Rental proptech, Madrid",
+"domain": "homeclub.com"
+},
+"ADVICE Consulting": {
+"type": "agency",
+"note": ""
+},
+"Wavestone": {
+"type": "corporate",
+"note": "Consultancy"
+},
+"ECW Search": {
+"type": "agency",
+"note": ""
+},
+"Winston Fox": {
+"type": "agency",
+"note": ""
+},
+"BIT Capital": {
+"type": "other",
+"note": "Fund manager"
+},
+"ELPATO Medien GmbH": {
+"type": "startup",
+"note": ""
+},
+"Flexport": {
+"type": "scaleup",
+"note": "Logistics tech",
+"domain": "flexport.com"
+},
+"Bold Company": {
+"type": "other",
+"note": ""
+},
+"Momentum": {
+"type": "startup",
+"note": "Fast-growing AI shop"
+},
+"Hirestone": {
+"type": "agency",
+"note": "Recruiter for a Paris scale-up"
+},
+"El Corte Inglés": {
+"type": "corporate",
+"note": ""
+},
+"Agora Talent": {
+"type": "agency",
+"note": "Recruiter: founder-associate roles at VC-backed startups"
+},
+"Qonto": {
+"type": "scaleup",
+"note": "Business-banking unicorn"
+},
+"Matchtech": {
+"type": "agency",
+"note": ""
+},
+"Malaberg": {
+"type": "startup",
+"note": "DTC brands"
+},
+"BD": {
+"type": "corporate",
+"note": ""
+},
+"Collective.work": {
+"type": "agency",
+"note": "Freelance platform"
+},
+"Zendesk": {
+"type": "corporate",
+"note": ""
+},
+"Instaffo": {
+"type": "agency",
+"note": ""
+},
+"WhyBrilliant": {
+"type": "agency",
+"note": ""
+},
+"Coalition, Inc.": {
+"type": "scaleup",
+"note": "Cyber insurance",
+"domain": "coalitioninc.com"
+},
+"Software Mind": {
+"type": "other",
+"note": "Outsourcing"
+},
+"Zexter": {
+"type": "other",
+"note": ""
+},
+"Creatio": {
+"type": "scaleup",
+"note": "",
+"domain": "creatio.com"
+},
+"Luxoft": {
+"type": "corporate",
+"note": ""
+},
+"Reiz Tech": {
+"type": "other",
+"note": ""
+},
+"iC Consult": {
+"type": "other",
+"note": ""
+},
+"Sopra Steria": {
+"type": "corporate",
+"note": ""
+},
+"Sevet": {
+"type": "other",
+"note": ""
+},
+"AIConfident": {
+"type": "startup",
+"note": ""
+},
+"Private Equity Insights": {
+"type": "other",
+"note": ""
+},
+"Heidi Systems": {
+"type": "startup",
+"note": ""
+},
+"Unframe": {
+"type": "startup",
+"note": "Enterprise AI startup"
+},
+"Mendato": {
+"type": "other",
+"note": ""
+},
+"Inversion Lab": {
+"type": "other",
+"note": ""
+},
+"Triosys": {
+"type": "other",
+"note": ""
+},
+"Rabobank": {
+"type": "corporate",
+"note": ""
+},
+"BNP Paribas": {
+"type": "corporate",
+"note": ""
+},
+"BNP Paribas CIB": {
+"type": "corporate",
+"note": ""
+},
+"Pennylane": {
+"type": "scaleup",
+"note": "Accounting fintech unicorn",
+"domain": "pennylane.com"
+},
+"Axians Portugal": {
+"type": "corporate",
+"note": ""
+},
+"IZERTIS": {
+"type": "corporate",
+"note": ""
+},
+"KCS iT": {
+"type": "other",
+"note": ""
+},
+"Fyld": {
+"type": "startup",
+"note": ""
+},
+"Hellmann Worldwide Logistics": {
+"type": "corporate",
+"note": ""
+},
+"Flowserve Corporation": {
+"type": "corporate",
+"note": ""
+},
+"Hipoges": {
+"type": "other",
+"note": ""
+},
+"Radisson Hotel Group": {
+"type": "corporate",
+"note": ""
+},
+"CAS Training": {
+"type": "other",
+"note": ""
+},
+"UST": {
+"type": "corporate",
+"note": ""
+},
+"Align Technology": {
+"type": "corporate",
+"note": ""
+},
+"BBVA Technology en Europa": {
+"type": "corporate",
+"note": ""
+},
+"Selectra": {
+"type": "scaleup",
+"note": "",
+"domain": "selectra.info"
+},
+"Alex AI": {
+"type": "startup",
+"note": ""
+},
+"CGI": {
+"type": "corporate",
+"note": ""
+},
+"Experian": {
+"type": "corporate",
+"note": ""
+},
+"OX Security": {
+"type": "startup",
+"note": "Security startup",
+"domain": "ox.security"
+},
+"Insud Pharma": {
+"type": "corporate",
+"note": ""
+},
+"Zurich Insurance": {
+"type": "corporate",
+"note": ""
+},
+"Thermo Fisher Scientific": {
+"type": "corporate",
+"note": ""
+},
+"Parexel": {
+"type": "corporate",
+"note": ""
+},
+"Procore Technologies": {
+"type": "corporate",
+"note": ""
+},
+"Bolton": {
+"type": "corporate",
+"note": ""
+},
+"Theodo": {
+"type": "other",
+"note": ""
+},
+"Intuitive": {
+"type": "corporate",
+"note": ""
+},
+"Laborie": {
+"type": "corporate",
+"note": ""
+},
+"23DATA": {
+"type": "other",
+"note": ""
+},
+"Sofee AI": {
+"type": "startup",
+"note": ""
+},
+"Global University Systems": {
+"type": "corporate",
+"note": ""
+},
+"Allica Bank": {
+"type": "scaleup",
+"note": ""
+},
+"WPP Media": {
+"type": "corporate",
+"note": ""
+},
+"Circle Health Group": {
+"type": "corporate",
+"note": ""
+},
+"Teya": {
+"type": "scaleup",
+"note": "Payments scale-up",
+"domain": "teya.com"
+},
+"JPMorganChase": {
+"type": "corporate",
+"note": ""
+},
+"Wiser": {
+"type": "other",
+"note": ""
+},
+"Affirm": {
+"type": "corporate",
+"note": ""
+},
+"Free-Work UK": {
+"type": "agency",
+"note": ""
+},
+"Pizza Hut": {
+"type": "corporate",
+"note": ""
+},
+"Urban Outfitters Europe": {
+"type": "corporate",
+"note": ""
+},
+"CHECK24": {
+"type": "corporate",
+"note": ""
+},
+"Eucalyptus": {
+"type": "scaleup",
+"note": "Digital health"
+},
+"The Pioneer": {
+"type": "other",
+"note": ""
+},
+"thermondo": {
+"type": "scaleup",
+"note": "Heat-pump scale-up"
+},
+"Pflegia": {
+"type": "startup",
+"note": "Care-jobs startup",
+"domain": "pflegia.de"
+},
+"Jobster": {
+"type": "agency",
+"note": ""
+},
+"KLM Royal Dutch Airlines": {
+"type": "corporate",
+"note": ""
+},
+"RAI Amsterdam": {
+"type": "other",
+"note": ""
+},
+"Starapple": {
+"type": "agency",
+"note": ""
+},
+"Entual": {
+"type": "other",
+"note": ""
+},
+"Huxley": {
+"type": "agency",
+"note": ""
+},
+"Alma": {
+"type": "other",
+"note": ""
+},
+"Dedale": {
+"type": "startup",
+"note": "Intelligence startup"
+},
+"Forvis Mazars en France": {
+"type": "corporate",
+"note": ""
+},
+"SYNALT": {
+"type": "other",
+"note": ""
+},
+"StoneX Group Inc.": {
+"type": "corporate",
+"note": ""
+},
+"Convatec": {
+"type": "corporate",
+"note": ""
+},
+"Airwallex": {
+"type": "scaleup",
+"note": "Payments unicorn"
+},
+"Flatpay": {
+"type": "scaleup",
+"note": "Payments scale-up"
+},
+"Lutech": {
+"type": "corporate",
+"note": ""
+},
+"Axpe Consulting": {
+"type": "other",
+"note": ""
+},
+"HiredBuddy": {
+"type": "agency",
+"note": ""
+},
+"Anton Paar Germany": {
+"type": "corporate",
+"note": ""
+},
+"The Ninth Seat": {
+"type": "startup",
+"note": ""
+},
+"Layla AI Travel Agency": {
+"type": "startup",
+"note": "AI travel startup"
+},
+"EZVIZ Europe": {
+"type": "corporate",
+"note": ""
+},
+"Sunny Cars": {
+"type": "other",
+"note": ""
+},
+"OTOMOTO": {
+"type": "corporate",
+"note": "OLX Group"
+},
+"BrainBite": {
+"type": "startup",
+"note": ""
+},
+"Ria Money Transfer": {
+"type": "corporate",
+"note": ""
+},
+"Julius Baer": {
+"type": "corporate",
+"note": ""
+},
+"Menhir AI": {
+"type": "startup",
+"note": ""
+},
+"Publicis Groupe España": {
+"type": "corporate",
+"note": ""
+},
+"Appian": {
+"type": "corporate",
+"note": ""
+},
+"Verisure": {
+"type": "corporate",
+"note": ""
+},
+"Veeva Systems": {
+"type": "corporate",
+"note": ""
+},
+"GE Vernova": {
+"type": "corporate",
+"note": ""
+},
+"ICON Strategic Solutions": {
+"type": "corporate",
+"note": ""
+},
+"Solvo Global": {
+"type": "other",
+"note": ""
+},
+"Emergn": {
+"type": "other",
+"note": ""
+},
+"THRYVE": {
+"type": "other",
+"note": ""
+},
+"TuxCare": {
+"type": "other",
+"note": ""
+},
+"Autodesk": {
+"type": "corporate",
+"note": ""
+},
+"Converger SpA": {
+"type": "other",
+"note": ""
+},
+"Lodgify": {
+"type": "scaleup",
+"note": "Vacation-rental SaaS, Barcelona",
+"domain": "lodgify.com"
+},
+"Deblock": {
+"type": "startup",
+"note": "Consumer fintech"
+},
+"Helprise": {
+"type": "other",
+"note": ""
+},
+"mmmake": {
+"type": "other",
+"note": ""
+},
+"Amazon": {
+"type": "corporate",
+"note": ""
+},
+"Macquarie Group": {
+"type": "corporate",
+"note": ""
+},
+"FutureLearn": {
+"type": "other",
+"note": ""
+},
+"Hansel & Gretel": {
+"type": "startup",
+"note": "Investment fintech"
+},
+"Tesco Technology": {
+"type": "corporate",
+"note": ""
+},
+"Tesco": {
+"type": "corporate",
+"note": ""
+},
+"Financial Conduct Authority": {
+"type": "corporate",
+"note": "Regulator"
+},
+"Oritain": {
+"type": "scaleup",
+"note": ""
+},
+"Oliver Bernard": {
+"type": "agency",
+"note": ""
+},
+"develop": {
+"type": "agency",
+"note": ""
+},
+"Reply": {
+"type": "corporate",
+"note": ""
+},
+"Gearset": {
+"type": "scaleup",
+"note": "",
+"domain": "gearset.com"
+},
+"OLIVER | The Brandtech Group": {
+"type": "corporate",
+"note": ""
+},
+"Whitbread": {
+"type": "corporate",
+"note": ""
+},
+"Digitas UK": {
+"type": "corporate",
+"note": ""
+},
+"AS Watson": {
+"type": "corporate",
+"note": ""
+},
+"PflegeHelfer24": {
+"type": "other",
+"note": ""
+},
+"quo connect management consulting GmbH": {
+"type": "other",
+"note": ""
+},
+"Lalamove": {
+"type": "scaleup",
+"note": ""
+},
+"A11": {
+"type": "other",
+"note": ""
+},
+"Databricks": {
+"type": "scaleup",
+"note": "Data/AI, very large scale-up",
+"domain": "databricks.com"
+},
+"STARK": {
+"type": "startup",
+"note": "Defense-tech startup"
+},
+"Richemont": {
+"type": "corporate",
+"note": ""
+},
+"PwC Nederland": {
+"type": "corporate",
+"note": ""
+},
+"Metyis": {
+"type": "other",
+"note": ""
+},
+"Aurora Energy Research": {
+"type": "scaleup",
+"note": ""
+},
+"Medline Europe": {
+"type": "corporate",
+"note": ""
+},
+"Lely": {
+"type": "corporate",
+"note": ""
+},
+"Pleo": {
+"type": "scaleup",
+"note": "Spend-management fintech",
+"domain": "pleo.io"
+},
+"Jobgether": {
+"type": "agency",
+"note": "Job aggregator"
+},
+"Hays": {
+"type": "agency",
+"note": ""
+},
+"Free2move Rent": {
+"type": "corporate",
+"note": "Stellantis mobility brand"
+},
+"Omega CRM, A Dentsu Company": {
+"type": "corporate",
+"note": "Dentsu group"
+},
+"Group-IPS": {
+"type": "other",
+"note": ""
+},
+"JD.COM": {
+"type": "corporate",
+"note": "Joybuy, JD.com Europe"
+},
+"Unit4": {
+"type": "corporate",
+"note": "ERP software, 40+ years"
+},
+"Gladia": {
+"type": "startup",
+"note": "Speech AI, VC-backed"
+},
+"Avant Arte": {
+"type": "scaleup",
+"note": "Art platform, VC-backed"
+},
+"Stanwell Consulting": {
+"type": "other",
+"note": "Consultancy"
+},
+"Fortra": {
+"type": "corporate",
+"note": ""
+},
+"McKinsey & Company": {
+"type": "corporate",
+"note": ""
+},
+"Bling Energy": {
+"type": "startup",
+"note": "Brazilian solar startup"
+},
+"Crearte Consulting": {
+"type": "other",
+"note": ""
+},
+"LSEG": {
+"type": "corporate",
+"note": ""
+},
+"Deloitte": {
+"type": "corporate",
+"note": ""
+},
+"Financial Innovation for Impact (Fii)": {
+"type": "other",
+"note": "Research nonprofit"
+},
+"Airtame": {
+"type": "startup",
+"note": "Danish hardware/SaaS",
+"domain": "airtame.com"
+},
+"Nestlé": {
+"type": "corporate",
+"note": ""
+},
+"Voordeeluitjes.nl": {
+"type": "other",
+"note": ""
+},
+"Leaseweb": {
+"type": "corporate",
+"note": ""
+},
+"Mendo": {
+"type": "startup",
+"note": "Paris B2B startup"
+},
+"Red Bull": {
+"type": "corporate",
+"note": ""
+},
+"Kharon": {
+"type": "startup",
+"note": "Risk-data startup",
+"domain": "kharon.com"
+},
+"Hello Watt": {
+"type": "startup",
+"note": "Energy app, Paris"
+},
+"Adyen": {
+"type": "corporate",
+"note": "Public payments company"
+},
+"Air Apps": {
+"type": "scaleup",
+"note": "Consumer apps"
+},
+"METRICA": {
+"type": "other",
+"note": ""
+},
+"Devoteam": {
+"type": "corporate",
+"note": "Consultancy"
+},
+"Santander": {
+"type": "corporate",
+"note": ""
+},
+"Colt Technology Services": {
+"type": "corporate",
+"note": ""
+},
+"Westcon-Comstor": {
+"type": "corporate",
+"note": ""
+},
+"Bolt": {
+"type": "scaleup",
+"note": "Mobility unicorn"
+},
+"Mutua Madrileña": {
+"type": "corporate",
+"note": "Insurer"
+},
+"Openbank España": {
+"type": "corporate",
+"note": "Santander digital bank"
+},
+"The Cigna Group": {
+"type": "corporate",
+"note": ""
+},
+"RIB Software": {
+"type": "corporate",
+"note": ""
+},
+"Fundación ViCOR": {
+"type": "other",
+"note": ""
+},
+"Sandav": {
+"type": "other",
+"note": ""
+},
+"Voy": {
+"type": "startup",
+"note": "UK digital health, VC-backed"
+},
+"Uber": {
+"type": "corporate",
+"note": ""
+},
+"PwC France": {
+"type": "corporate",
+"note": ""
+},
+"repsol": {
+"type": "corporate",
+"note": ""
+},
+"GMV": {
+"type": "corporate",
+"note": ""
+},
+"ex corp.": {
+"type": "other",
+"note": ""
+},
+"Celine": {
+"type": "corporate",
+"note": ""
+},
+"Galadrim": {
+"type": "other",
+"note": "Dev agency"
+},
+"emagine": {
+"type": "agency",
+"note": ""
+},
+"Conclusion Consulting": {
+"type": "other",
+"note": ""
+},
+"Grupo IskayPet (Tiendanimal, Kiwoko, Kivet, Clinicanimal)": {
+"type": "corporate",
+"note": ""
+},
+"Excelia": {
+"type": "other",
+"note": ""
+},
+"Movistar Prosegur Alarmas": {
+"type": "corporate",
+"note": ""
+},
+"PhotoSì": {
+"type": "other",
+"note": ""
+},
+"mindsquare AG": {
+"type": "other",
+"note": ""
+},
+"valantic": {
+"type": "other",
+"note": ""
+},
+"Almedia": {
+"type": "scaleup",
+"note": "Bootstrapped, profitable adtech",
+"domain": "almedia.co"
+},
+"SAANZ": {
+"type": "other",
+"note": ""
+},
+"Fourvenues": {
+"type": "startup",
+"note": "Madrid nightlife-ticketing startup"
+},
+"Match Digital": {
+"type": "agency",
+"note": "Recruiter, Madrid retail-tech roles"
+},
+"Apryse": {
+"type": "corporate",
+"note": ""
+},
+"Parrot": {
+"type": "corporate",
+"note": ""
+},
+"Sapiens": {
+"type": "corporate",
+"note": ""
+},
+"Google": {
+"type": "corporate",
+"note": ""
+},
+"Roche": {
+"type": "corporate",
+"note": ""
+},
+"twentyAI": {
+"type": "agency",
+"note": ""
+},
+"Amazon Music": {
+"type": "corporate",
+"note": ""
+},
+"Robidus": {
+"type": "other",
+"note": ""
+},
+"Action": {
+"type": "corporate",
+"note": ""
+},
+"FedEx Europe": {
+"type": "corporate",
+"note": ""
+},
+"Plug and Play": {
+"type": "other",
+"note": "Innovation platform / VC"
+},
+"Mática Partners": {
+"type": "other",
+"note": "AI consultancy"
+},
+"Experis España": {
+"type": "agency",
+"note": ""
+},
+"NBCUniversal": {
+"type": "corporate",
+"note": ""
+},
+"IQVIA": {
+"type": "corporate",
+"note": ""
+},
+"Omoda | Jaecoo France": {
+"type": "corporate",
+"note": ""
+},
+"Swiss Re": {
+"type": "corporate",
+"note": ""
+},
+"Kaleris": {
+"type": "corporate",
+"note": ""
+},
+"Johnson & Johnson": {
+"type": "corporate",
+"note": ""
+},
+"Ucademy": {
+"type": "startup",
+"note": "Spanish edtech, fast-growing"
+},
+"Grand Circle Corporation": {
+"type": "corporate",
+"note": ""
+}
+}

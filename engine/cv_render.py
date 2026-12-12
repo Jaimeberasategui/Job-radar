@@ -1,0 +1,193 @@
+"""Render CVs in the person's OWN layout from data/cv_base.json (+ tailoring in data/top15.json).
+
+  python -I cv_render.py --person <slug>
+
+cv_base.json is a structured, word-for-word copy of the person's CV: style (font, page size, sizes, margins),
+name, contact, and sections of four kinds, in the CV's own order:
+  text     {id, title, text}
+  entries  {id, title, entries: [{id, left, right, sub?, sub_right?, sub_style: bold|bolditalic|italic, bullets: [str | {text, right}]}]}
+  leads    {id, title, items: [{id, lead, text}]}          (bold lead-in, then text; <i> allowed)
+  labels   {id, title, items: [{id, label, text}]}
+A top-15 entry with "tailor": true carries "tailoring": {objective?, bullets?: {entry_id: [...]}, further_order?: [item ids],
+skills?: str}. Nothing else can change, so every tailored CV keeps the original format exactly.
+Writes site/cv/base.html, site/cv/<bucket>-<rank>-<company>.html and PDFs in output/cv/ (Chrome, Chromium or Edge, headless; set BROWSER_BIN to choose).
+"""
+import copy
+import html
+import re
+import subprocess
+import tempfile
+import sys
+import time
+import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import DATA, OUT, SITE, load, save  # noqa: E402
+
+CVDIR, PDFDIR = SITE / "cv", OUT / "cv"
+
+
+def find_browser():
+    """A Chromium-family browser that can print PDFs headless: BROWSER_BIN, then Chrome/Chromium/Edge."""
+    import os
+    import shutil
+    if os.environ.get("BROWSER_BIN"):
+        return Path(os.environ["BROWSER_BIN"])
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
+        if shutil.which(name):
+            return Path(shutil.which(name))
+    for p in [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+              "/Applications/Chromium.app/Contents/MacOS/Chromium",
+              "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]:
+        if Path(p).exists():
+            return Path(p)
+    return None
+
+
+EDGE = find_browser()
+TEXT_SECTIONS = ("objective", "profile", "summary")
+
+
+def esc(s):
+    s = html.escape(str(s or ""), quote=False)
+    return re.sub(r"&lt;(/?)(i|b|em|strong)&gt;", r"<\1\2>", s)  # simple emphasis the CV itself uses
+
+
+def slug(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9]+", "-", s).strip("-")[:60]
+
+
+def css(st):
+    return f"""@page{{size:{st.get('page', 'A4')};margin:{st.get('margin', '10mm 13mm')}}}
+*{{box-sizing:border-box}}
+body{{margin:0;font:{st.get('size_pt', 9)}pt/{st.get('line', 1.25)} {st.get('font', 'Cambria, Georgia, serif')};color:#000;background:#fff}}
+h1{{font-size:{st.get('name_pt', 16)}pt;font-weight:700;text-align:center;margin:0;line-height:1.15}}
+.contact{{text-align:center;font-size:{st.get('contact_pt', 10)}pt;margin:1pt 0 12pt}}
+a{{color:{st.get('link', '#0462C1')}}}
+h2{{font-size:1em;font-weight:700;margin:9pt 0 4pt;padding-bottom:1pt;border-bottom:.75pt solid #000}}
+p{{margin:0;text-align:justify}}
+.row{{display:flex;justify-content:space-between;gap:12pt;font-weight:700}}
+.row span:last-child{{text-align:right;white-space:nowrap}}
+.sub{{display:flex;justify-content:space-between;gap:12pt}}
+.sub span:last-child{{white-space:nowrap;font-weight:700}}
+.bold{{font-weight:700}}.bolditalic{{font-weight:700;font-style:italic}}.italic{{font-style:italic}}
+.entry{{margin:0 0 13pt}}
+ul{{margin:3pt 0 0;padding-left:14pt}}
+li{{text-align:justify;margin:0 0 1pt}}
+li.r span.rt{{float:right;font-weight:700;white-space:nowrap;margin-left:12pt}}
+.leads li,.labels li{{margin-bottom:1.5pt}}
+@media screen{{body{{background:#e9e9e9}}.screen{{background:#fff;max-width:8.5in;margin:16px auto;padding:.45in .5in;box-shadow:0 1px 8px rgba(0,0,0,.15)}}}}
+"""
+
+
+def apply(base, tail):
+    """Copy of base with only the allowed overrides."""
+    cv = copy.deepcopy(base)
+    if not tail:
+        return cv
+    for sec in cv["sections"]:
+        if sec["type"] == "text" and sec["id"] in TEXT_SECTIONS and tail.get("objective"):
+            sec["text"] = tail["objective"]
+        if sec["type"] == "entries":
+            for e in sec["entries"]:
+                if e["id"] in (tail.get("bullets") or {}):
+                    e["bullets"] = tail["bullets"][e["id"]]
+        if sec["type"] == "leads" and tail.get("further_order"):
+            order = {k: i for i, k in enumerate(tail["further_order"])}
+            sec["items"].sort(key=lambda it: order.get(it["id"], 99))
+        if sec["type"] == "labels" and tail.get("skills"):
+            for it in sec["items"]:
+                if it["id"] == "skills":
+                    it["text"] = tail["skills"]
+    return cv
+
+
+def render(cv, title):
+    st = cv.get("style", {})
+    contact = " | ".join(f'<a href="{html.escape(c["href"])}">{esc(c["text"])}</a>' if c.get("href") else esc(c["text"])
+                         for c in cv["contact"])
+    out = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
+           f'<style>{css(st)}</style></head><body><div class="screen"><h1>{esc(cv["name"])}</h1><div class="contact">{contact}</div>']
+    for sec in cv["sections"]:
+        out.append(f'<h2>{esc(sec["title"])}</h2>')
+        if sec["type"] == "text":
+            out.append(f'<p>{esc(sec["text"])}</p>')
+        elif sec["type"] == "entries":
+            for e in sec["entries"]:
+                out.append(f'<div class="entry"><div class="row"><span>{esc(e["left"])}</span><span>{esc(e.get("right", ""))}</span></div>')
+                if e.get("sub"):
+                    out.append(f'<div class="sub"><span class="{e.get("sub_style", "italic")}">{esc(e["sub"])}</span>'
+                               f'<span>{esc(e.get("sub_right", ""))}</span></div>')
+                lis = []
+                for b in e.get("bullets", []):
+                    if isinstance(b, dict):
+                        lis.append(f'<li class="r"><span class="rt">{esc(b.get("right", ""))}</span>{esc(b["text"])}</li>')
+                    else:
+                        lis.append(f"<li>{esc(b)}</li>")
+                out.append(f'<ul>{"".join(lis)}</ul></div>' if lis else "</div>")
+        elif sec["type"] == "leads":
+            out.append('<ul class="leads">' + "".join(f'<li><b>{esc(i["lead"])}</b>{esc(i["text"])}</li>' for i in sec["items"]) + "</ul>")
+        elif sec["type"] == "labels":
+            out.append('<ul class="labels">' + "".join(f'<li><b>{esc(i["label"])}</b> {esc(i["text"])}</li>' for i in sec["items"]) + "</ul>")
+    out.append("</div></body></html>")
+    return "".join(out)
+
+
+def pdf(page, target):
+    if not EDGE:
+        return None
+    if target.exists():
+        target.unlink()
+    subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                    f"--user-data-dir={Path(tempfile.gettempdir()) / 'radar-cv-render'}",
+                    f"--print-to-pdf={target}", page.resolve().as_uri()], capture_output=True, timeout=120)
+    for _ in range(40):
+        if target.exists() and target.stat().st_size > 1000:
+            return target
+        time.sleep(0.5)
+    return None
+
+
+def pages(p):
+    try:
+        return len(re.findall(rb"/Type\s*/Page[^s]", p.read_bytes()))
+    except OSError:
+        return 0
+
+
+def main():
+    base = load(DATA / "cv_base.json")
+    top = load(DATA / "top15.json", [])
+    CVDIR.mkdir(parents=True, exist_ok=True)
+    PDFDIR.mkdir(parents=True, exist_ok=True)
+    for f in list(CVDIR.glob("*.html")) + list(PDFDIR.glob("*.pdf")):
+        f.unlink()
+    who = re.sub(r"\s+", " ", base["name"]).title()
+    b = CVDIR / "base.html"
+    b.write_text(render(base, f"CV {who}"), encoding="utf-8")
+    if not EDGE:
+        print("No Chrome, Chromium or Edge found: HTML CVs only. Set BROWSER_BIN in .env to get PDFs.")
+    bp = pdf(b, PDFDIR / f"CV {who} - standard.pdf")
+    print(f"STANDARD {pages(bp) if bp else 'no PDF'} page(s)")
+    for t in top:
+        if not t.get("tailor"):
+            t["cv"], t["pdf"] = "cv/base.html", None
+            continue
+        name = f"{t['bucket']}-{t.get('rank')}-{slug(t['company'])}"
+        page = CVDIR / f"{name}.html"
+        page.write_text(render(apply(base, t.get("tailoring")), f"CV {who} - {t['company']}"), encoding="utf-8")
+        p = pdf(page, PDFDIR / f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf")
+        t["cv"], t["pdf"] = f"cv/{name}.html", (str(p) if p else None)
+        n = pages(p) if p else 0
+        print(("OK  " if n == 1 else f"CHECK ({n} pages) " if p else "NO PDF ") + name)
+    save(DATA / "top15.json", top)
+    print(f"PDFs in {PDFDIR}")
+
+
+if __name__ == "__main__":
+    main()

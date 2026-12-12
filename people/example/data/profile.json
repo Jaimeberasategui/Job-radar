@@ -1,0 +1,130 @@
+{
+ "name": "Alex Rivera",
+ "first_name": "Alex",
+ "looking_for": "Operations and data roles at growing startups",
+ "level": "About 2 years of experience",
+ "years_experience": 2,
+ "languages": [
+  "es",
+  "en"
+ ],
+ "languages_label": "Spanish, English",
+ "places_label": "Valencia first, then Madrid, Europe's hubs and remote",
+ "role_labels": [
+  "Business operations",
+  "Data & analytics",
+  "Customer success",
+  "Go-to-market"
+ ],
+ "queries_core": [
+  "business operations associate",
+  "operations analyst",
+  "data analyst startup",
+  "customer success associate",
+  "revenue operations",
+  "growth analyst",
+  "go to market associate",
+  "business analyst startup"
+ ],
+ "queries_hubs": [
+  "business operations associate",
+  "operations analyst",
+  "data analyst startup",
+  "revenue operations"
+ ],
+ "buckets": [
+  {
+   "id": "spain",
+   "label": "Spain"
+  },
+  {
+   "id": "europe",
+   "label": "Europe"
+  },
+  {
+   "id": "remote",
+   "label": "Remote or hybrid"
+  }
+ ],
+ "locations": [
+  {
+   "label": "Valencia",
+   "linkedin": "Valencia, Valencian Community, Spain",
+   "queries": "core",
+   "bucket": "spain",
+   "country": "ES",
+   "boost": 8
+  },
+  {
+   "label": "Madrid",
+   "linkedin": "Madrid, Community of Madrid, Spain",
+   "queries": "hubs",
+   "bucket": "spain",
+   "country": "ES",
+   "boost": 4
+  },
+  {
+   "label": "Remote EU",
+   "linkedin": "European Union",
+   "queries": "core",
+   "suffix": " remote",
+   "bucket": "remote"
+  },
+  {
+   "label": "London",
+   "linkedin": "London, England, United Kingdom",
+   "queries": "hubs",
+   "bucket": "europe",
+   "country": "GB"
+  },
+  {
+   "label": "Lisbon",
+   "linkedin": "Lisbon, Portugal",
+   "queries": "hubs",
+   "bucket": "europe",
+   "country": "PT"
+  },
+  {
+   "label": "Amsterdam",
+   "linkedin": "Amsterdam, North Holland, Netherlands",
+   "queries": "hubs",
+   "bucket": "europe",
+   "country": "NL"
+  }
+ ],
+ "skills_plus": [
+  [
+   "\\bsql\\b|python",
+   6,
+   "SQL / Python"
+  ],
+  [
+   "looker|tableau|power ?bi|dashboards?",
+   5,
+   "dashboards"
+  ],
+  [
+   "hubspot|salesforce|\\bcrm\\b",
+   4,
+   "CRM"
+  ],
+  [
+   "customer|onboarding|client",
+   4,
+   "customer-facing"
+  ],
+  [
+   "operations|process|workflow",
+   4,
+   "operations"
+  ],
+  [
+   "logistics|supply chain",
+   3,
+   "logistics"
+  ]
+ ],
+ "developer_light_only": true,
+ "keep_companies": 50,
+ "picks_per_bucket": 5
+}

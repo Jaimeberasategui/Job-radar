@@ -1,0 +1,312 @@
+{
+ "Fever": {
+  "employees": 3399,
+  "employees_12m_ago": 3310,
+  "months_compared": 9,
+  "growth_12m_pct": 3.6,
+  "as_of": "2026-10-01",
+  "domain": "feverup.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Huspy": {
+  "employees": 786,
+  "employees_12m_ago": 770,
+  "months_compared": 6,
+  "growth_12m_pct": 4.2,
+  "as_of": "2026-07-01",
+  "domain": "huspy.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Urbanitae": {
+  "employees": 94,
+  "employees_12m_ago": 98,
+  "months_compared": 5,
+  "growth_12m_pct": -9.8,
+  "as_of": "2026-06-01",
+  "domain": "urbanitae.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Pleo": {
+  "employees": 711,
+  "employees_12m_ago": 757,
+  "months_compared": 7,
+  "growth_12m_pct": -10.4,
+  "as_of": "2026-08-01",
+  "domain": "pleo.io",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "OX Security": {
+  "employees": 161,
+  "employees_12m_ago": 146,
+  "months_compared": 10,
+  "growth_12m_pct": 12.3,
+  "as_of": "2026-11-01",
+  "domain": "ox.security",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Revolut": {
+  "employees": 13119,
+  "employees_12m_ago": 12623,
+  "months_compared": 10,
+  "growth_12m_pct": 4.7,
+  "as_of": "2026-11-01",
+  "domain": "revolut.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Novicap": {
+  "employees": 76,
+  "employees_12m_ago": 75,
+  "months_compared": 4,
+  "growth_12m_pct": 4.0,
+  "as_of": "2026-05-01",
+  "domain": "novicap.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Marble": {
+  "employees": 40,
+  "employees_12m_ago": 42,
+  "months_compared": 2,
+  "growth_12m_pct": -28.6,
+  "as_of": "2026-03-01",
+  "domain": "marble.studio",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Motorway": {
+  "employees": 311,
+  "employees_12m_ago": 309,
+  "months_compared": 4,
+  "growth_12m_pct": 1.9,
+  "as_of": "2026-05-01",
+  "domain": "motorway.co.uk",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Fermioniq": {
+  "employees": 9,
+  "employees_12m_ago": 7,
+  "months_compared": 3,
+  "growth_12m_pct": 114.3,
+  "as_of": "2026-04-01",
+  "domain": "fermioniq.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Tomorrow.bio": {
+  "employees": 23,
+  "employees_12m_ago": 22,
+  "months_compared": 2,
+  "growth_12m_pct": 27.3,
+  "as_of": "2026-03-01",
+  "domain": "tomorrow.bio",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Pennylane": {
+  "employees": 905,
+  "employees_12m_ago": 866,
+  "months_compared": 6,
+  "growth_12m_pct": 9.0,
+  "as_of": "2026-07-01",
+  "domain": "pennylane.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Gearset": {
+  "employees": 342,
+  "employees_12m_ago": 331,
+  "months_compared": 8,
+  "growth_12m_pct": 5.0,
+  "as_of": "2026-09-01",
+  "domain": "gearset.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Flexport": {
+  "employees": 2074,
+  "employees_12m_ago": 2080,
+  "months_compared": 11,
+  "growth_12m_pct": -0.3,
+  "as_of": "2026-12-01",
+  "domain": "flexport.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Databricks": {
+  "employees": 11443,
+  "employees_12m_ago": 10872,
+  "months_compared": 11,
+  "growth_12m_pct": 5.7,
+  "as_of": "2026-12-01",
+  "domain": "databricks.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Kharon": {
+  "employees": 139,
+  "employees_12m_ago": 141,
+  "months_compared": 11,
+  "growth_12m_pct": -1.5,
+  "as_of": "2026-12-01",
+  "domain": "kharon.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Creatio": {
+  "employees": 861,
+  "employees_12m_ago": 833,
+  "months_compared": 9,
+  "growth_12m_pct": 4.5,
+  "as_of": "2026-10-01",
+  "domain": "creatio.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Pflegia": {
+  "employees": 129,
+  "employees_12m_ago": 125,
+  "months_compared": 5,
+  "growth_12m_pct": 7.7,
+  "as_of": "2026-06-01",
+  "domain": "pflegia.de",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Airtame": {
+  "employees": 53,
+  "employees_12m_ago": 50,
+  "months_compared": 4,
+  "growth_12m_pct": 18.0,
+  "as_of": "2026-05-01",
+  "domain": "airtame.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Otera": {
+  "employees": 78,
+  "employees_12m_ago": 73,
+  "months_compared": 7,
+  "growth_12m_pct": 11.7,
+  "as_of": "2026-08-01",
+  "domain": "otera.ai",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Buynomics": {
+  "employees": 136,
+  "employees_12m_ago": 134,
+  "months_compared": 4,
+  "growth_12m_pct": 4.5,
+  "as_of": "2026-05-01",
+  "domain": "buynomics.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Hometree": {
+  "employees": 94,
+  "employees_12m_ago": 90,
+  "months_compared": 5,
+  "growth_12m_pct": 10.7,
+  "as_of": "2026-06-01",
+  "domain": "hometree.co.uk",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Embat": {
+  "employees": 150,
+  "employees_12m_ago": 135,
+  "months_compared": 5,
+  "growth_12m_pct": 26.7,
+  "as_of": "2026-06-01",
+  "domain": "embat.io",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "MoonPay": {
+  "employees": 363,
+  "employees_12m_ago": 376,
+  "months_compared": 10,
+  "growth_12m_pct": -4.1,
+  "as_of": "2026-11-01",
+  "domain": "moonpay.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Homeclub": {
+  "employees": 68,
+  "employees_12m_ago": 69,
+  "months_compared": 3,
+  "growth_12m_pct": -5.8,
+  "as_of": "2026-04-01",
+  "domain": "homeclub.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Teya": {
+  "employees": 874,
+  "employees_12m_ago": 838,
+  "months_compared": 9,
+  "growth_12m_pct": 5.7,
+  "as_of": "2026-10-01",
+  "domain": "teya.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Picnic Technologies": {
+  "employees": 3453,
+  "employees_12m_ago": 3521,
+  "months_compared": 10,
+  "growth_12m_pct": -2.3,
+  "as_of": "2026-11-01",
+  "domain": "picnic.app",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Almedia": {
+  "employees": 153,
+  "employees_12m_ago": 139,
+  "months_compared": 9,
+  "growth_12m_pct": 13.4,
+  "as_of": "2026-10-01",
+  "domain": "almedia.co",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Mistral": {
+  "employees": 819,
+  "employees_12m_ago": 648,
+  "months_compared": 11,
+  "growth_12m_pct": 28.8,
+  "as_of": "2026-12-01",
+  "domain": "mistral.ai",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Coalition, Inc.": {
+  "employees": 626,
+  "employees_12m_ago": 656,
+  "months_compared": 9,
+  "growth_12m_pct": -6.1,
+  "as_of": "2026-10-01",
+  "domain": "coalitioninc.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ },
+ "Lodgify": {
+  "employees": 298,
+  "employees_12m_ago": 313,
+  "months_compared": 7,
+  "growth_12m_pct": -8.2,
+  "as_of": "2026-08-01",
+  "domain": "lodgify.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-11"
+ }
+}

@@ -1,0 +1,288 @@
+"""Score raw LinkedIn postings against one person's profile (people/<slug>/data/profile.json).
+
+  python build.py --person <slug> --candidates   -> data/to_classify.json   companies behind the best jobs not yet in companies.json
+  python build.py --person <slug> --shortlist    -> data/shortlist.json     top 10 per bucket (one list per bucket in profile.json) for research
+  python build.py --person <slug>                -> site/jobs.json          jobs at the best 50 companies, with top15 (5 per bucket)
+
+Agent-maintained inputs (all optional):
+  data/companies.json  {name: {type, note, domain?}}
+  data/growth.json     {name: {employees, growth_12m_pct, as_of, source}}   headcount research via treg
+  data/salary.json     {"ES": {p25, p50, p75, currency:"EUR"}, ...}         salary benchmarks via treg
+  data/top15.json      [{id, bucket, reasons:[...], growth_note, salary_note, cv:"cv/<file>.html", pdf:"<file>.pdf"}]
+  data/picks.json      [{id, why}]  (legacy highlight strip; may be empty)
+"""
+import json
+import re
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import DATA, SHARED, SITE, load as _load, profile  # noqa: E402
+
+P = profile()
+KEEP_COMPANIES, PER_COMPANY, CLASSIFY_POOL, SHORT_PER_BUCKET = P.get("keep_companies", 50), 3, 300, 9
+LOC = {l["label"]: l for l in P["locations"]}
+SHARED_FILES = {"companies.json", "growth.json", "salary.json"}
+
+
+def load(name, default):
+    return _load((SHARED if name in SHARED_FILES else DATA) / name, default)
+
+
+CATEGORY_RULES = [
+    ("Hybrid", r"founder'?s? associate|chief of staff|bizops|business operations|strategy (&|and) op|strategy & ops|"
+               r"go[- ]to[- ]market|\bgtm\b|revenue operations|revops|product operations|growth|solutions engineer|"
+               r"sales engineer|technical account|implementation|customer success engineer|ai operations|"
+               r"business analyst|venture|special projects|program|consult|transformation|automation"),
+    ("Product", r"product manager|product owner|\bapm\b|product analyst|product (strategy|specialist|associate)|product ops"),
+    ("Developer", r"engineer|developer|software|full[- ]?stack|front[- ]?end|back[- ]?end|devops|\bsde\b|programmer|data scientist|machine learning|\bml\b"),
+    ("Operations", r"operations|\bops\b|operat|analyst|associate|coordinator|planner|specialist"),
+]
+SENIOR_TITLE = r"\b(senior|sr\.?|lead|head|principal|staff|director|vp|vice president|chief(?! of staff)|manager ii|manager iii|expert)\b"
+JUNIOR_TITLE = r"\b(junior|jr\.?|associate|analyst|graduate|entry|trainee|early career|new grad|apm)\b"
+INTERN = r"\b(intern|internship|prácticas|practicas|becario|stage|werkstudent|working student|praktikum)\b"
+STARTUP_TEXT = (r"start-?up|scale-?up|series [a-d]\b|seed (round|stage|funded)|pre-seed|venture[- ]backed|vc[- ]backed|"
+                r"y ?combinator|backed by|fast[- ]growing|hyper-?growth|founded in 20[12]\d|early[- ]stage|founding team|"
+                r"raised \$|raised €|million in funding")
+CORP_TEXT = r"fortune 500|multinational|global leader|more than \d{2},?\d{3} (employees|people)|over \d{2},?\d{3} employees|listed on"
+AGENCY_NAME = r"recruit|staffing|talent|hays|randstad|adecco|michael page|page group|robert half|manpower|jobgether|hiring|headhunt|search partners|crossover|outsourc"
+AGENCY_INDUSTRY = r"staffing and recruiting|human resources services"
+TYPE_POINTS = {"startup": 22, "scaleup": 22, "other": 0, "corporate": -10, "agency": -22}
+
+PROFILE_PLUS = [tuple(x) for x in P.get("skills_plus", [])]
+HEAVY_DEV = r"\b(java|kotlin|golang|\bgo\b|c\+\+|c#|\.net|rust|kubernetes|terraform|react native|ios|android|embedded)\b"
+LANG_GATE = [(rx, label) for code, rx, label in [
+    ("de", r"(fluent|native|excellent|verhandlungssicher|fließend)[^.]{0,40}\b(german|deutsch)|\b(german|deutsch)[^.]{0,25}(fluent|native|c1|c2|required|zwingend)", "needs German"),
+    ("nl", r"(fluent|native)[^.]{0,40}\b(dutch|nederlands)|\b(dutch|nederlands)[^.]{0,25}(fluent|native|required|vereist)", "needs Dutch"),
+    ("pt", r"(fluent|native)[^.]{0,40}\bportuguese|\bportuguese[^.]{0,25}(fluent|native|required)", "needs Portuguese"),
+    ("it", r"(fluent|native)[^.]{0,40}\bitalian", "needs Italian"),
+    ("fr", r"(fluent|native)[^.]{0,40}\b(french|français)|\b(french|français)[^.]{0,25}(fluent|native|required)", "needs French"),
+    ("es", r"(fluent|native)[^.]{0,40}\b(spanish|español)|\b(spanish|español)[^.]{0,25}(fluent|native|required)", "needs Spanish"),
+    ("xx", r"(fluent|native)[^.]{0,40}\b(polish|swedish|danish)", "needs another language"),
+] if code not in P.get("languages", [])]
+GERMAN_WORDS = r"\b(und|wir|sie|für|mit|deine|unser|erfahrung|kenntnisse)\b"
+DUTCH_WORDS = r"\b(jij|wij|voor|ervaring|kennis|onze|bent|werkzaamheden)\b"
+FX = {"€": 1.0, "eur": 1.0, "£": 1.17, "gbp": 1.17, "$": 0.92, "usd": 0.92}
+
+
+def years_required(text):
+    hits = re.findall(r"(\d{1,2})\s*(?:\+|-|–|to|a)?\s*\d{0,2}\s*\+?\s*(?:years|year|yrs|años|año|ans|jahre)", text.lower())
+    nums = [int(h) for h in hits if 0 < int(h) < 15]
+    return min(nums) if nums else None
+
+
+def salary_eur(job):
+    """Annual salary range in EUR thousands from the salary field or the description, else None."""
+    text = " ".join(str(x) for x in (job.get("salary"), (job.get("description") or "")[:4000]) if x and x != "None")
+    rx = re.compile(r"(€|£|\$|eur|gbp|usd)?\s?(\d{2,3})(?:[.,](\d{3}))?\s?(k|000)?\s?(€|£|eur|gbp)?"
+                    r"\s?(?:-|–|to|a|bis)\s?(€|£|\$)?\s?(\d{2,3})(?:[.,](\d{3}))?\s?(k|000)?\s?(€|£|eur|gbp)?", re.I)
+    for m in rx.finditer(text):
+        cur = (m.group(1) or m.group(5) or m.group(6) or m.group(10) or "").lower()
+        thousands = m.group(3) or m.group(4) or m.group(8) or m.group(9)
+        if not cur or not thousands:
+            continue
+        lo, hi = int(m.group(2)), int(m.group(7))
+        if 18 <= lo <= 250 and lo <= hi <= 300:
+            r = FX.get(cur, 1.0)
+            return round(lo * r), round(hi * r)
+    return None
+
+
+def categorize(title):
+    t = title.lower()
+    for name, rx in CATEGORY_RULES:
+        if re.search(rx, t):
+            return name
+    return "Other"
+
+
+def company_guess(job):
+    low = (job.get("company") or "").lower()
+    ind, desc = (job.get("industries") or "").lower(), (job.get("description") or "").lower()
+    if re.search(AGENCY_NAME, low) or re.search(AGENCY_INDUSTRY, ind):
+        return "agency"
+    if re.search(CORP_TEXT, desc):
+        return "corporate"
+    if re.search(STARTUP_TEXT, desc):
+        return "startup"
+    return "other"
+
+
+def bucket_of(job, remote, hybrid):
+    b = LOC.get(job["region"], {}).get("bucket", "europe")
+    if b != "remote" and b != P["buckets"][0]["id"] and (remote or hybrid):
+        return "remote"
+    return b
+
+
+def score(job, companies, growth):
+    title, desc = job.get("title") or "", job.get("description") or ""
+    tl, dl = title.lower(), desc.lower()
+    s, why = 36, []
+    cat = categorize(title)
+    s += {"Other": -25, "Hybrid": 9, "Operations": 4, "Product": 4, "Developer": -2}[cat]
+    if cat == "Hybrid":
+        why.append("tech × business")
+    if re.search(INTERN, tl):
+        s -= 30; why.append("internship")
+    if re.search(SENIOR_TITLE, tl):
+        s -= 26; why.append("senior title")
+    elif re.search(JUNIOR_TITLE, tl):
+        s += 8; why.append("junior-friendly title")
+    sen = (job.get("seniority") or "").lower()
+    s += {"entry level": 6, "associate": 6, "director": -25, "executive": -25, "mid-senior level": -4}.get(sen, 0)
+    yrs = years_required(desc)
+    have = P.get("years_experience", 1)
+    if yrs is not None:
+        if yrs <= have + 1:
+            s += 8; why.append(f"asks {yrs}+ yr")
+        elif yrs == have + 2:
+            s -= 6; why.append("asks 3+ yrs")
+        else:
+            s -= 20; why.append(f"asks {yrs}+ yrs")
+    if cat == "Developer" and P.get("developer_light_only") and re.search(HEAVY_DEV, dl):
+        s -= 10
+    # profile match
+    fit = 0
+    for rx, pts, label in PROFILE_PLUS:
+        if re.search(rx, dl) or re.search(rx, tl):
+            fit += pts
+            if pts >= 4 and len(why) < 6:
+                why.append(label)
+    s += min(fit, 20)
+    # language gates
+    for rx, label in LANG_GATE:
+        if re.search(rx, dl):
+            s -= 25; why.insert(0, label); break
+    else:
+        sample = dl[:1500]
+        if len(re.findall(GERMAN_WORDS, sample)) > 12:
+            s -= 18; why.insert(0, "posting in German")
+        elif len(re.findall(DUTCH_WORDS, sample)) > 10:
+            s -= 18; why.insert(0, "posting in Dutch")
+    # company
+    name = job.get("company") or ""
+    known = companies.get(name) or {}
+    ctype = known.get("type") or company_guess(job)
+    s += TYPE_POINTS.get(ctype, 0)
+    if ctype == "agency" and re.search(r"startup|scale-up|venture", known.get("note", ""), re.I):
+        s += 26; why.insert(0, "recruiter for a startup")
+    if ctype in ("startup", "scaleup"):
+        why.insert(0, ctype)
+    g = (growth.get(name) or {}).get("growth_12m_pct")
+    if isinstance(g, (int, float)):
+        if g >= 20:
+            s += 10; why.insert(0, f"headcount +{g:.0f}% in 12 mo")
+        elif g >= 5:
+            s += 5; why.insert(0, f"headcount +{g:.0f}% in 12 mo")
+        elif g <= -5:
+            s -= 12; why.insert(0, f"headcount {g:.0f}% in 12 mo")
+    # salary
+    sal = salary_eur(job)
+    if sal:
+        s += 8 if sal[1] >= 45 else 4 if sal[1] >= 35 else -6
+    # the person's priority location
+    s += LOC.get(job["region"], {}).get("boost", 0)
+    try:
+        if (date.today() - date.fromisoformat(job.get("posted_on") or "")).days <= 2:
+            s += 3; why.append("fresh")
+    except ValueError:
+        pass
+    blob = (job.get("location") or "") + " " + dl[:2500]
+    remote = bool(re.search(r"\bremote\b|remoto|teletrabajo|work from home|fully distributed", blob))
+    hybrid = bool(re.search(r"\bhybrid\b|híbrido|hibrido", blob))
+    return max(0, min(100, s)), cat, ctype, why, remote, hybrid, yrs, sal
+
+
+def scored_jobs():
+    raw = load("raw.json", None)
+    companies, growth = load("companies.json", {}), load("growth.json", {})
+    rows, dupes = [], set()
+    for j in raw["jobs"]:
+        key = ((j.get("title") or "").lower().strip(), (j.get("company") or "").lower().strip())
+        if key in dupes:
+            continue
+        dupes.add(key)
+        sc, cat, ctype, why, remote, hybrid, yrs, sal = score(j, companies, growth)
+        rows.append(dict(sc=sc, cat=cat, ctype=ctype, why=why, remote=remote, hybrid=hybrid, yrs=yrs, sal=sal, j=j,
+                         bucket=bucket_of(j, remote, hybrid)))
+    rows.sort(key=lambda r: -r["sc"])
+    return raw, companies, rows
+
+
+def main():
+    raw, companies, rows = scored_jobs()
+    if "--candidates" in sys.argv:
+        todo = {}
+        for r in rows[:CLASSIFY_POOL]:
+            j, name = r["j"], (r["j"].get("company") or "").strip()
+            if name and name not in companies and name not in todo:
+                todo[name] = {"guess": r["ctype"], "industry": j.get("industries"), "title": j.get("title"),
+                              "snippet": re.sub(r"\s+", " ", j.get("description") or "")[:260]}
+        (DATA / "to_classify.json").write_text(json.dumps(todo, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"{len(todo)} companies to classify -> data/to_classify.json")
+        return
+    if "--shortlist" in sys.argv:
+        short = {b["id"]: [] for b in P["buckets"]}
+        used = set()
+        for r in rows:
+            b = short[r["bucket"]]
+            co = (r["j"].get("company") or "").lower()
+            if r["cat"] != "Other" and r["sc"] >= 45 and len(b) < SHORT_PER_BUCKET and r["ctype"] != "agency" and co not in used:
+                used.add(co)
+                j = r["j"]
+                b.append({"id": str(j.get("job_id")), "score": r["sc"], "title": j.get("title"), "company": j.get("company"),
+                          "location": j.get("location"), "region": j.get("region"), "ctype": r["ctype"],
+                          "domain": (companies.get(j.get("company") or "") or {}).get("domain"),
+                          "salary_eur_k": r["sal"], "why": r["why"],
+                          "desc": re.sub(r"\s+", " ", j.get("description") or "")[:1800], "url": j.get("url")})
+        (DATA / "shortlist.json").write_text(json.dumps(short, ensure_ascii=False, indent=1), encoding="utf-8")
+        for k, v in short.items():
+            print(f"[{k}]")
+            for x in v:
+                print(f"  {x['score']:>3} {x['id']} {x['title'][:50]:<50} | {x['company'][:26]:<26} | {x['ctype']} | {x['salary_eur_k']}")
+        return
+
+    seen, today = load("seen.json", {}), date.today().isoformat()
+    top15 = load("top15.json", [])
+    must = {t["id"] for t in top15}
+    out, per_co = [], {}
+    for r in rows:
+        j = r["j"]
+        jid = str(j.get("job_id") or j.get("url"))
+        co = (j.get("company") or "").strip().lower()
+        if jid not in must:
+            if r["cat"] == "Other" or r["sc"] < 40 or r["ctype"] == "agency":
+                continue
+            if co not in per_co and len(per_co) >= KEEP_COMPANIES or per_co.get(co, 0) >= PER_COMPANY:
+                continue
+        per_co[co] = per_co.get(co, 0) + 1
+        first = seen.setdefault(jid, today)
+        sal = j.get("salary")
+        out.append({
+            "id": jid, "title": j.get("title"), "company": j.get("company"), "location": j.get("location"),
+            "region": j.get("region"), "bucket": r["bucket"], "url": j.get("url"), "posted": j.get("posted_on"),
+            "category": r["cat"], "ctype": r["ctype"], "note": (companies.get(j.get("company") or "") or {}).get("note", ""),
+            "score": r["sc"], "why": r["why"][:6], "remote": r["remote"], "hybrid": r["hybrid"], "years": r["yrs"],
+            "seniority": j.get("seniority"), "industry": j.get("industries"),
+            "salary": None if sal in (None, "None", "") else sal, "salary_eur_k": r["sal"],
+            "desc": re.sub(r"\s+", " ", j.get("description") or "")[:900],
+            "first_seen": first, "is_new": first == today,
+        })
+    (DATA / "seen.json").write_text(json.dumps(seen, indent=0), encoding="utf-8")
+    payload = {
+        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "fetched_at": raw["fetched_at"], "searches": raw["searches"], "cost_usd": raw["cost_usd"],
+        "scanned": len(raw["jobs"]), "picks": load("picks.json", []), "top15": top15,
+        "growth": {k: v for k, v in load("growth.json", {}).items() if k.lower() in per_co},
+        "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "languages_label", "places_label",
+                                         "role_labels", "buckets", "picks_per_bucket")},
+        "jobs": out,
+    }
+    (SITE / "jobs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Wrote site/jobs.json: {len(out)} jobs at {len(per_co)} companies (of {len(raw['jobs'])} scanned), top picks={len(top15)}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,394 @@
+{
+ "fever|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.428093,
+  "lon": -3.6923761,
+  "address": "C. de Fernando el Santo, 14-16",
+  "website": "https://feverup.com/es/madrid?utm_source=google&utm_medium=office_localcards",
+  "place": "Fever"
+ },
+ "huspy|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.43327,
+  "lon": -3.6832829,
+  "address": "Calle Velázquez, 96, 28006 Madrid",
+  "website": "http://huspy.es/",
+  "place": "Huspy"
+ },
+ "embat|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.449047,
+  "lon": -3.696049,
+  "address": "C. de la Basílica, 17, Primero, 28020 Madrid",
+  "website": "https://www.embat.io/es/?utm_source=social&utm_medium=googlemybusiness",
+  "place": "Embat"
+ },
+ "ox security|madrid": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "jumpstart|london": {
+  "checked": "2026-12-12",
+  "lat": 41.50497,
+  "lon": -81.64475,
+  "address": "1974 E 66th St Suite 200, Cleveland, OH 44103, United States",
+  "website": "https://www.google.com/goto?url=CAESWQHEIkXXrdIjEY9VARolb0TkUN-MPOlrOR32dtiTEhgWYGaYtlR_zndlqLVUQavxZysdTlCzvswzgqeejYJ8zeBd90kcC6kESFT4KDK8eEk7Z_Zr_ysWoIeK",
+  "place": "JumpStart Inc"
+ },
+ "seamflow|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "tomorrow bio|berlin": {
+  "checked": "2026-12-12",
+  "lat": 52.50053,
+  "lon": 13.367782,
+  "address": "Pohlstraße 20, 10785 Berlin, Germany",
+  "website": "https://tomorrow.bio/",
+  "place": "Tomorrow Biostasis GmbH"
+ },
+ "fermioniq|amsterdam": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "pennylane|paris": {
+  "checked": "2026-12-12",
+  "lat": 48.880543,
+  "lon": 2.3275988,
+  "address": "4 Rue Jules Lefebvre, 75009 Paris, France",
+  "website": "https://www.pennylane.com/fr/",
+  "place": "Pennylane"
+ },
+ "gearset|cambridge": {
+  "checked": "2026-12-12",
+  "lat": 52.23153,
+  "lon": 0.1443471,
+  "address": "26 Cambridge Science Park Milton Rd, Cambridge CB4 0FP, United Kingdom",
+  "website": "https://gearset.com/",
+  "place": "Gearset"
+ },
+ "revolut|spain": {
+  "checked": "2026-12-12",
+  "lat": 41.39707,
+  "lon": 2.1603343,
+  "address": "Av. Diagonal, 444, 08037 Barcelona",
+  "website": "https://revolut.com/",
+  "place": "Revolut Barcelona Office"
+ },
+ "novicap|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.476276,
+  "lon": -3.6712563,
+  "address": "C. de Serrano Galvache, 56, Edif Olmo - Planta 5, 28033 Madrid",
+  "website": "https://novicap.com/",
+  "place": "Novicap | Descuento de facturas y pagarés | Factoring y Confirming"
+ },
+ "databricks|amsterdam": {
+  "checked": "2026-12-12",
+  "lat": 37.791237,
+  "lon": -122.39363,
+  "address": "160 Spear St 15th floor, San Francisco, CA 94105, United States",
+  "website": "https://databricks.com/company/contact",
+  "place": "Databricks Inc."
+ },
+ "pflegia|berlin": {
+  "checked": "2026-12-12",
+  "lat": 52.530228,
+  "lon": 13.384086,
+  "address": "Chausseestraße 19, 10115 Berlin, Germany",
+  "website": "http://www.pflegia.de/",
+  "place": "PFLEGIA"
+ },
+ "zoomo|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.437546,
+  "lon": -3.7160609,
+  "address": "C. de Joaquín María López, 59",
+  "website": "https://www.ridezoomo.com/es/home?city=madrid&utm_source=googlemybusiness&utm_medium=organic&utm_campaign=website",
+  "place": "Zoomo Madrid"
+ },
+ "kharon|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "motorway|london": {
+  "checked": "2026-12-12",
+  "lat": 51.517822,
+  "lon": -0.1379018,
+  "address": "Motorway, 12, 13 Wells Mews, London W1T 3HE, United Kingdom",
+  "website": "https://www.google.com/goto?url=CAESUwHEIkXXIgVs1GWKONaXq5DOtHyvSSLIbA6oNLnXPxcO3DV4YOvrNhsFUT9nLOoGFxh628X_Mu0vWap-BVV2qXVtHKCMLqeyPqQrmV3gF14qx6ob",
+  "place": "Motorway"
+ },
+ "nodes   links|madrid": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "creatio|portugal": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "pleo|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.42004,
+  "lon": -3.7055254,
+  "address": "Gran Vía, 39, 6th, 28013 Madrid",
+  "website": "",
+  "place": "Pleo - Iberia"
+ },
+ "almedia|berlin": {
+  "checked": "2026-12-12",
+  "lat": 52.51264,
+  "lon": 13.434438,
+  "address": "Koppenstraße 8, 10243 Berlin, Germany",
+  "website": "https://www.almedia.co/",
+  "place": "Almedia"
+ },
+ "teya|london": {
+  "checked": "2026-12-12",
+  "lat": 51.51202,
+  "lon": -0.1048838,
+  "address": "100 Victoria Embankment, London EC4Y 0DY, United Kingdom",
+  "website": "https://teya.com/",
+  "place": "Teya"
+ },
+ "otera|berlin": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "airtame|copenhagen": {
+  "checked": "2026-12-12",
+  "lat": 55.669876,
+  "lon": 12.586085,
+  "address": "Langebrogade 6b, 1411 København, Denmark",
+  "website": "https://www.airtame.com/",
+  "place": "Airtame"
+ },
+ "marble|paris": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "flexport|amsterdam": {
+  "checked": "2026-12-12",
+  "lat": 52.37173,
+  "lon": 4.890943,
+  "address": "Nieuwezijds Voorburgwal 223, 1012 RL Amsterdam, Netherlands",
+  "website": "http://www.flexport.com/",
+  "place": "Flexport"
+ },
+ "picnic technologies|paris": {
+  "checked": "2026-12-12",
+  "lat": 48.87695,
+  "lon": 2.352285,
+  "address": "51 Rue de Chabrol, 75010 Paris, France",
+  "website": "https://picnic.app/fr/",
+  "place": "Picnic Technologies France"
+ },
+ "urbanitae|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.42449,
+  "lon": -3.6818552,
+  "address": "Calle de Castelló, 23, 1°, 28001 Madrid",
+  "website": "https://urbanitae.com/",
+  "place": "Urbanitae Real Estate Platform"
+ },
+ "mistral|paris": {
+  "checked": "2026-12-12",
+  "lat": 48.893303,
+  "lon": 2.3527484,
+  "address": "92 - 104 Rue des Poissonniers, 75018 Paris, France",
+  "website": "https://mistral.ai/fr/",
+  "place": "Mistral AI"
+ },
+ "air apps|lisboa": {
+  "checked": "2026-12-12",
+  "lat": 38.72127,
+  "lon": -9.22179,
+  "address": "Estr. Portela 73, 2790-124 Carnaxide, Portugal",
+  "website": "https://airapps.co/",
+  "place": "Air Apps"
+ },
+ "revolut|porto": {
+  "checked": "2026-12-12",
+  "lat": 51.50445,
+  "lon": -0.0201118,
+  "address": "30 S Colonnade, London E14 5HX, United Kingdom",
+  "website": "https://www.revolut.com/",
+  "place": "Revolut"
+ },
+ "group ips|community of madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.458122,
+  "lon": -3.6601486,
+  "address": "C. de López de Hoyos, 350, Loc Izquierda, 28043 Madrid",
+  "website": "",
+  "place": "Group Ips"
+ },
+ "selectra|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.437733,
+  "lon": -3.6692634,
+  "address": "C. de Francisco Remiro, 2, Edif E, 28028 Madrid",
+  "website": "https://selectra.es/",
+  "place": "Selectra"
+ },
+ "lleverage|amsterdam": {
+  "checked": "2026-12-12",
+  "lat": 52.366474,
+  "lon": 4.880257,
+  "address": "Raamplein 1, 1016 XK Amsterdam, Netherlands",
+  "website": "https://lleverage.ai/",
+  "place": "Lleverage"
+ },
+ "harmattan ai|paris": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "destinus|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.615364,
+  "lon": -3.7190151,
+  "address": "Av de Castilla y León, 21, 28760 Tres Cantos, Madrid",
+  "website": "",
+  "place": "destinus.xyz"
+ },
+ "hometree|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "neuronation   mind   brain health technology|berlin": {
+  "checked": "2026-12-12",
+  "lat": 52.512306,
+  "lon": 13.390129,
+  "address": "Friedrichstraße 68, 10117 Berlin, Germany",
+  "website": "http://www.neuronation.com/",
+  "place": "NeuroNation"
+ },
+ "buynomics|poland": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "momentum|amsterdam": {
+  "checked": "2026-12-12",
+  "lat": 52.370583,
+  "lon": 4.954062,
+  "address": "Cruquiusweg 111-R, 1019 AG Amsterdam, Netherlands",
+  "website": "http://www.momentum.ventures/",
+  "place": "Momentum Global Ventures"
+ },
+ "omega crm  a dentsu company|madrid": {
+  "checked": "2026-12-12",
+  "lat": 40.452,
+  "lon": -3.6925032,
+  "address": "Av. del General Perón, 40, Tetuán, 28020 Madrid",
+  "website": "https://omegacrmconsulting.com/",
+  "place": "Omega CRM Consulting"
+ },
+ "playersbest|malta": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "iwoca|london": {
+  "checked": "2026-12-12",
+  "lat": 51.517666,
+  "lon": -0.1309123,
+  "address": "One Bedford Ave, London WC1B 3AU, United Kingdom",
+  "website": "https://www.iwoca.co.uk/",
+  "place": "iwoca"
+ },
+ "alex ai|madrid": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "moonpay|madrid": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "carter|harrow": {
+  "checked": "2026-12-12",
+  "lat": 51.58029,
+  "lon": -0.3412984,
+  "address": "166 College Rd, Harrow HA1 1BH, United Kingdom",
+  "website": "http://www.carters.com/",
+  "place": "Carters UK"
+ },
+ "tussell|london": {
+  "checked": "2026-12-12",
+  "lat": 51.53012,
+  "lon": -0.0753727,
+  "address": "Shoreditch Exchange, Senna Building, Gorsuch Pl, London E2 8JF, United Kingdom",
+  "website": "https://www.tussell.com/",
+  "place": "Tussell - smart data to win government contracts"
+ },
+ "hansel   gretel|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "fanalysis|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "multiverse|london": {
+  "checked": "2026-12-12",
+  "lat": 51.51758,
+  "lon": -0.1804289,
+  "address": "2 Eastbourne Terrace, London W2 6LG, United Kingdom",
+  "website": "https://www.multiverse.io/",
+  "place": "Multiverse"
+ },
+ "aiconfident|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "malaberg|london": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "picnic technologies|amsterdam": {
+  "checked": "2026-12-12",
+  "lat": 52.33147,
+  "lon": 4.918843,
+  "address": "Van Marwijk Kooystraat 15, 1114 AG Amsterdam, Netherlands",
+  "website": "https://www.google.com/goto?url=CAESTgHEIkXXhkU15sEaNihTUghuTyd-dDXd3fgkoWe5EjKDOTDN6hpWaJJV975cpmV4hWmbeGU34cJTQmTrm1_AHPD_2GIVqdsMt5gLTZajbg",
+  "place": "Picnic HQ"
+ },
+ "databricks|berlin": {
+  "checked": "2026-12-12",
+  "lat": 52.508682,
+  "lon": 13.425587,
+  "address": "Köpenicker Str. 40B, 10179 Berlin-Bezirk Friedrichshain-Kreuzberg, Germany",
+  "website": "http://databricks.com/",
+  "place": "Databricks Berlin"
+ },
+ "pleo|lisboa": {
+  "checked": "2026-12-12",
+  "lat": 38.722996,
+  "lon": -9.149749,
+  "address": "R. Duque de Palmela 11, 1250-096 Lisboa, Portugal",
+  "website": "https://pleo.io/en",
+  "place": "Pleo – Lisbon"
+ },
+ "nodes   links|berlin": {
+  "checked": "2026-12-12",
+  "miss": true
+ },
+ "creatio|poland": {
+  "checked": "2026-12-12",
+  "lat": 52.217762,
+  "lon": 21.01579,
+  "address": "1st Floor, Mokotowska 1, 00-640 Warszawa, Poland",
+  "website": "https://www.creatio.com/",
+  "place": "Creatio"
+ },
+ "pennylane|berlin": {
+  "checked": "2026-12-12",
+  "lat": 52.52403,
+  "lon": 13.402996,
+  "address": "Rosenthaler Str. 43-45, 10178 Berlin, Germany",
+  "website": "http://www.pennylane.com/de",
+  "place": "Pennylane"
+ },
+ "destinus|": {
+  "checked": "2026-12-12",
+  "miss": true
+ }
+}

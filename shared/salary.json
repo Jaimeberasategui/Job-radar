@@ -1,0 +1,6 @@
+{"_about": "Posted-pay percentiles for 'business analyst' (all seniorities), last 90 days, JobsPipe via treg, converted USD->EUR at 0.92. Entry level usually sits around p10-p25. Checked 2026-12.",
+ "ES": {"p10": 26, "p25": 34, "p50": 41, "p75": 53, "n": 35, "confidence": "low"},
+ "GB": {"p10": 50, "p25": 59, "p50": 71, "p75": 89, "n": 321, "confidence": "medium"},
+ "DE": {"p10": 60, "p25": 63, "p50": 72, "p75": 77, "n": 53, "confidence": "low"},
+ "FR": {"p10": 42, "p25": 46, "p50": 51, "p75": 59, "n": 623, "confidence": "medium"},
+ "NL": null, "PT": null}

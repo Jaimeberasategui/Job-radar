@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Startup jobs radar</title>
+<meta name="claude:search" content="A job-search assistant built from one person's CV: what they are looking for, their 15 best startup opportunities (5 per area) with reasons and tailored CVs, the companies hiring and the people to write to. An interactive map of Spain and Europe shows each company's logo at its office; click a region to zoom into its municipalities and a company to open its report with roles, growth, tailored CV, contacts and drafts. Also a job tracker with saved and applied roles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--land:light-dark(#fbfbf2,#16252d);--sea:light-dark(#bfe3ee,#0d1c24);--seadeep:light-dark(#a6d6e5,#0a161d);--ink:light-dark(#13242e,#e8f0f2);--mute:light-dark(#4c5f69,#9fb3bc);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5cad);--rule:light-dark(#d9d8c8,#2c3f49);--card:light-dark(#ffffff,#1d2f38);--muni:light-dark(#f3f1e2,#1b2c35);--hot:light-dark(#f2c9a6,#5a3a26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--mag)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;max-width:22ch}
+h2{font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-weight:800;font-size:18px;line-height:1.25;margin:0}
+.lede{font-size:17px;max-width:66ch;margin:0;color:var(--mute)}
+.hero{padding-bottom:20px}.kicker{margin:0 0 10px;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brown)}
+.want{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-top:22px}
+.want div{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.want small{display:block;font-size:13px;font-weight:600;color:var(--brown);margin-bottom:4px}
+.want b{font-size:16px;line-height:1.35}
+.picks{padding-top:8px}.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.phead h2{font-size:clamp(26px,3.2vw,36px)}
+.boards{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:22px}
+.board{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.board h3{font-size:16px}
+.board p.s{margin:0;font-size:14px;color:var(--mute)}
+.logos{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
+.lg{width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:#fff;display:grid;place-items:center;overflow:hidden;cursor:pointer;padding:0;font:800 14px Overpass,sans-serif;color:#13242e}
+.lg img{width:28px;height:28px}
+.lg.top{border:3px solid var(--mag)}
+.people{display:grid;gap:6px}
+.pp{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:4px 0;cursor:pointer;min-height:44px;border-bottom:1px solid var(--rule)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:var(--brown)}
+.pp small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.conf{font-size:13px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.conf.high{background:var(--mag);color:#fff}.conf.medium{background:var(--hot);color:var(--ink)}.conf.low{border:1px solid var(--rule);color:var(--mute)}
+.mail{border:1px solid var(--rule);border-radius:8px;overflow:hidden;font-size:14px;flex:1;display:flex;flex-direction:column}
+.mail .hd{padding:8px 12px;border-bottom:1px solid var(--rule);background:var(--land)}
+.mail .hd div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail .hd span{color:var(--mute)}
+.mail pre{margin:0;padding:10px 12px;font:14px/1.5 Overpass,sans-serif;white-space:pre-wrap;min-height:190px;flex:1}
+.caret{display:inline-block;width:2px;height:1em;background:var(--mag);vertical-align:-2px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.dots{display:flex;gap:6px;align-items:center}
+.dots button{width:28px;height:28px;border-radius:50%;border:1px solid var(--rule);background:none;cursor:pointer;color:var(--ink);font:600 12px Overpass}
+.dots button[aria-pressed=true]{background:var(--ink);color:var(--land)}
+.mapband{background:var(--sea)}
+.maphead{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:15px}
+.crumbs button{font:inherit;font-weight:600;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:var(--land);color:var(--ink);cursor:pointer}
+.crumbs button[aria-current=true]{background:var(--ink);color:var(--land)}
+.crumbs span{color:var(--mute)}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,330px);gap:16px;align-items:start}
+.mapbox{position:relative;background:var(--seadeep);border-radius:12px;overflow:hidden;touch-action:none}
+#map{display:block;width:100%;height:auto;max-height:78vh;cursor:grab;user-select:none}
+#map.drag{cursor:grabbing}
+#map path{vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.land{fill:var(--land);stroke:color-mix(in srgb,var(--brown) 55%,transparent);stroke-width:1}
+.land.has{fill:var(--hot)}
+.land.click{cursor:pointer}
+.land.click:hover{fill:color-mix(in srgb,var(--hot) 70%,var(--mag))}
+.land.dim{fill:color-mix(in srgb,var(--land) 70%,var(--sea))}
+.muni{fill:var(--muni);stroke:color-mix(in srgb,var(--brown) 35%,transparent);stroke-width:.6}
+.lbl{font:600 13px Overpass,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:3px;pointer-events:none}
+.pin{cursor:pointer}
+.pin .bg{fill:#fff;stroke:var(--ink);stroke-width:2}
+.pin.top .bg{stroke:var(--mag);stroke-width:4}
+.pin text{font:800 11px Overpass,sans-serif;text-anchor:middle;dominant-baseline:central;fill:#13242e;pointer-events:none}
+.pin .n{fill:var(--mag);stroke:#fff;stroke-width:2}
+.pin .nt{fill:#fff;font-size:11px}
+.pin:hover .bg,.pin:focus .bg{stroke:var(--mag)}
+.zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--land);color:var(--ink);font:800 20px Overpass;cursor:pointer}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;background:color-mix(in srgb,var(--land) 85%,transparent);padding:4px 10px;border-radius:12px;color:var(--ink)}
+.legend{background:var(--land);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;max-height:78vh;overflow:auto}
+.legend .big{font-size:34px;font-weight:800;line-height:1}
+.legend .nums{display:flex;gap:18px}
+.legend .nums span{font-size:13px;color:var(--mute);display:block}
+.cos{display:grid;gap:2px}
+.co{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;border:0;border-bottom:1px solid var(--rule);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:4px 0}
+.co:hover b{color:var(--mag)}
+.co small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.co .lg{width:40px;height:40px;cursor:inherit}
+.co .lg img{width:24px;height:24px}
+.tag{font-size:12px;font-weight:800;color:#fff;background:var(--mag);border-radius:9px;padding:1px 7px;white-space:nowrap}
+.gtag{font-size:13px;font-weight:700;white-space:nowrap}
+.up{color:light-dark(#1d7a46,#6fd39a)}.dn{color:var(--brown)}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.go{background:var(--mag);border-color:var(--mag);color:#fff}
+.btn[aria-pressed=true]{border-color:var(--mag);color:var(--mag)}
+dialog.sheet{margin:0 0 0 auto;height:100%;max-height:100%;width:min(620px,100vw);border:0;padding:0;background:var(--land);color:var(--ink);overflow:auto}
+dialog.sheet::backdrop{background:rgba(5,15,20,.5)}
+.rhead{position:sticky;top:0;background:var(--ink);color:var(--land);padding:18px 20px;display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;z-index:1}
+.rhead .lg{width:56px;height:56px;cursor:default}.rhead .lg img{width:34px;height:34px}
+.rhead h2{color:var(--land);margin:0}
+.rhead p{margin:2px 0 0;font-size:14px;opacity:.85}
+.rhead .btn{background:none;color:var(--land);border-color:color-mix(in srgb,var(--land) 40%,transparent)}
+.rbody{padding:18px 20px 40px;display:grid;gap:22px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kv div{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:10px}
+.kv b{display:block;font-size:22px;font-weight:800;line-height:1.1}
+.kv span{font-size:13px;color:var(--mute)}
+.rsec h3{font-size:15px;color:var(--brown);margin-bottom:8px}
+.role{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:10px;display:grid;gap:8px}
+.role.top{border:2px solid var(--mag)}
+.role h3{color:var(--ink);font-size:18px;margin:0}
+.role .meta{font-size:14px;color:var(--mute)}
+.role ul{margin:0;padding-left:18px;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:8px}
+.person{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px;display:grid;gap:8px;margin-bottom:10px}
+.person .top{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
+.person .av{width:40px;height:40px}
+.said{font-size:14px;border-left:4px solid var(--hot);padding:2px 0 2px 10px}
+.draft{border:1px dashed var(--rule);border-radius:8px;padding:10px 12px;font-size:14px;white-space:pre-wrap}
+.warn{background:var(--hot);border-radius:8px;padding:10px 12px;font-size:14px}
+.ttabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 16px}
+.ttabs button,.chip{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+.ttabs button[aria-selected=true],.chip[aria-pressed=true]{background:var(--ink);color:var(--land);border-color:var(--ink)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px}
+.tcard{background:var(--card);border:1px solid var(--rule);border-top:6px solid var(--mag);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.tcard .rk{font-size:13px;font-weight:800;color:var(--mag)}
+.tcard .who{display:flex;gap:10px;align-items:center}
+.tcard .who .lg{width:40px;height:40px;flex:none}.tcard .who .lg img{width:24px;height:24px}
+.tcard ul{margin:0;padding-left:18px;font-size:15px;flex:1}
+.facts{font-size:14px;display:grid;gap:2px;color:var(--mute)}
+.facts b{color:var(--ink)}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;margin:12px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:16px 0 6px}
+.tabs a{padding:10px 14px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:600}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--land)}
+.count{color:var(--mute);font-size:14px}
+.job{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:start}
+.job .lg{width:48px;height:48px}
+.job h3 a{color:var(--ink);text-decoration:none}
+.job h3 a:hover{text-decoration:underline}
+.job .meta{font-size:14px;color:var(--mute)}
+.fit{font-weight:800;font-size:20px;text-align:right;line-height:1}
+.fit small{display:block;font-size:12px;font-weight:600;color:var(--mute)}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+.why li{font-size:13px;border:1px solid var(--rule);padding:0 8px;border-radius:10px}
+dialog.cvd{width:min(900px,96vw);height:min(94vh,1200px);padding:0;border:0;background:var(--card);color:var(--ink)}
+dialog.cvd::backdrop{background:rgba(0,0,0,.55)}
+.cvbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--rule)}
+dialog.cvd iframe{width:100%;height:calc(100% - 62px);border:0;background:#fff}
+footer{font-size:14px;color:var(--mute)}
+footer p{margin:4px 0;max-width:80ch}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+@media(max-width:980px){.mapgrid{grid-template-columns:minmax(0,1fr)}.legend{max-height:none}}
+@media(max-width:700px){.boards{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar input{grid-column:1/-1}.job{grid-template-columns:40px minmax(0,1fr)}.job .fit{display:none}.job .lg{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.caret{animation:none}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+  <p class="kicker" id="kicker">Your job search assistant</p>
+  <h1 id="headline">Finding roles that fit your CV…</h1>
+  <div class="want" id="want" aria-label="What you're looking for"></div>
+</div></header>
+
+<section class="band picks" id="topBand" hidden><div class="wrap">
+  <div class="phead"><div><h2 id="topTitle">Your 15 best opportunities</h2><p class="lede" id="topLede"></p></div><div class="ttabs" role="tablist" id="ttabs"></div></div>
+  <div class="tgrid" id="tgrid"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="boards">
+    <section class="board"><h3 id="bCoT">Companies hiring for you</h3><p class="s">Every company with a role that fits. Pink ring: one of your 15 picks. Click a logo for its report.</p><div class="logos" id="bCo"></div></section>
+    <section class="board"><h3 id="bPeT">People you can write to</h3><p class="s" id="bPeS"></p><div class="people" id="bPe"></div></section>
+  </div>
+</div></section>
+
+<section class="band mapband" id="mapSec"><div class="wrap">
+  <div class="maphead"><div><h2 id="mapTitle">Where the companies are</h2><p class="lede" style="color:var(--ink)">Click a community to zoom into its municipalities, then a logo for the company's report. Drag to move, scroll or use + and − to zoom.</p></div>
+  <nav class="crumbs" id="crumbs" aria-label="Map level"></nav></div>
+  <div class="mapgrid">
+    <div class="mapbox"><svg id="map" role="img" aria-label="Map of companies with open roles"><g id="gShapes"></g><g id="gLabels"></g><g id="gPins"></g><defs><clipPath id="cc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs></svg>
+      <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div>
+      <span class="hint" id="hint">Loading map…</span></div>
+    <aside class="legend" id="legend"></aside>
+  </div>
+</div></section>
+
+
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <nav class="tabs"><a href="#all" id="tabAll">All roles</a><a href="#saved" id="tabSaved">Saved &amp; applied</a></nav>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Search title, company, keyword" aria-label="Search">
+    <select id="ctype" aria-label="Company stage"><option value="all">Any company</option><option value="early">Startups &amp; scale-ups</option></select>
+    <select id="sort" aria-label="Sort"><option value="score">Best fit</option><option value="new">Newest</option><option value="co">Company A–Z</option></select>
+  </div>
+  <div class="chips" id="cats" aria-label="Role type"></div>
+  <p class="count" id="count"></p>
+  <div id="list"></div>
+</div></section>
+
+<dialog class="sheet" id="rep" aria-labelledby="repName"></dialog>
+<dialog class="cvd" id="cvd" aria-labelledby="cvTitle"><div class="cvbar"><b id="cvTitle">Tailored CV</b><span class="acts"><a class="btn" id="cvOpen" target="_blank" rel="noopener">Open to print or save ↗</a><button type="button" class="btn" id="cvClose">Close</button></span></div><iframe id="cvFrame" title="Tailored CV"></iframe></dialog>
+<footer class="band"><div class="wrap" id="foot"></div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const safeUrl=u=>/^https:\/\//.test(u||"")?u:"#";
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let BUCK=[["spain","Spain"],["europe","Europe"],["remote","Remote or hybrid"]];
+const OWN={high:"Decides this hire",medium:"Likely involved",low:"May be involved"};
+const own=v=>OWN[String(v||"").split("-")[0]]||"";
+const CATN={Hybrid:"Tech × business",Operations:"Operations",Product:"Product",Developer:"Developer"};
+let data={jobs:[]},CO=new Map(),track=store.get("sjr:tracker:v1")||{},db=null;
+let F={q:"",cats:[],ctype:"all",sort:"score",...(store.get("sjr:filters:v2")||{})};
+const day=s=>{const [y,m,d]=(s||"").split("-").map(Number);return y?new Date(y,m-1,d):null};
+const ago=s=>{const d=day(s);if(!d)return"";const n=Math.round((new Date().setHours(0,0,0,0)-d)/864e5);return n<=0?"today":n===1?"yesterday":n+" days ago"};
+const fmt=d=>d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+const initials=s=>String(s||"?").replace(/[^\p{L}\p{N} ]/gu,"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+const logo=(c,cls="lg",tag="span",attr="")=>`<${tag} class="${cls}${c.top?" top":""}" ${attr}>${c.logo?`<img src="${esc(c.logo)}" alt="" loading="lazy">`:esc(initials(c.name))}</${tag}>`;
+const gr=g=>g&&g.growth_12m_pct!=null?`<span class="gtag ${g.growth_12m_pct>0?"up":"dn"}">${g.growth_12m_pct>0?"+":""}${esc(g.growth_12m_pct)}%</span>`:"";
+
+function buildCompanies(){
+  CO=new Map();const top=new Map((data.top15||[]).map(t=>[t.id,t]));
+  for(const j of data.jobs){
+    let c=CO.get(j.company);
+    if(!c){c={name:j.company,jobs:[],logo:j.logo,note:j.note,ctype:j.ctype,geo:j.geo,growth:(data.growth||{})[j.company],top:null,out:(data.outreach||[]).find(o=>o.company===j.company)};CO.set(j.company,c)}
+    c.jobs.push(j);if(!c.logo&&j.logo)c.logo=j.logo;
+    const t=top.get(j.id);if(t){j.top=t;if(!c.top||t.rank<c.top.rank)c.top=t}
+    if(j.geo&&j.geo.precise&&!(c.geo&&c.geo.precise))c.geo=j.geo;
+  }
+}
+function pinsAll(){
+  const P=[];
+  for(const c of CO.values()){const seen=new Map();
+    for(const j of c.jobs){const g=j.geo;if(!g||g.lat==null)continue;const k=g.lat.toFixed(3)+","+g.lon.toFixed(3);
+      if(!seen.has(k)){const p={c,g,jobs:[]};seen.set(k,p);P.push(p)}seen.get(k).jobs.push(j)}}
+  return P;
+}
+
+function renderHeader(){
+  const A=data.agent||{},P=data.profile||{},O=data.outreach||[],people=O.flatMap(o=>(o.contacts||[]).map(p=>({...p,company:o.company})));
+  if(P.buckets)BUCK=P.buckets.map(b=>[b.id,b.label]);
+  const cos=[...CO.values()];
+  $("#kicker").textContent=P.first_name?`${P.first_name}'s job search assistant`:"Your job search assistant";
+  $("#headline").textContent=P.looking_for||"Roles that fit your CV";
+  const want=[["Roles",(P.role_labels||[]).join(", ")],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label]].filter(x=>x[1]);
+  $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
+  const n=(data.top15||[]).length,per=P.picks_per_bucket||5;
+  $("#topTitle").textContent=`Your ${n} best opportunities`;
+  $("#topLede").textContent=`${per} each for ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}, picked from ${Number(A.scanned||0).toLocaleString()} job posts for fit with your CV, company growth and pay. Each comes with the reasons and a CV tailored to it.`;
+  cos.sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length);
+  const real=cos.filter(c=>c.jobs.some(j=>j.source!=="firecrawl"));
+  $("#bCoT").textContent=`${real.length} companies hiring for you`;
+  $("#bCo").innerHTML=cos.map(c=>logo(c,"lg","button",`type="button" data-rep="${esc(c.name)}" title="${esc(c.name)}" aria-label="${esc(c.name)} report"`)).join("");
+  $("#bPeT").textContent=`${people.length} people you can write to`;
+  $("#bPeS").textContent=`At your top companies: the person who would manage you in the role, and their boss. Each has a checked work email and a short draft in the company's report. Nothing is sent for you.`;
+  $("#bPe").innerHTML=people.length?people.map(p=>`<button type="button" class="pp" data-rep="${esc(p.company)}"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc(p.title)} · ${esc(p.company)}</small></span><span class="conf ${esc(String(p.owns_hire||"").split("-")[0])}">${esc(own(p.owns_hire))}</span></button>`).join(""):`<p class="s">No contacts looked up yet.</p>`;
+}
+
+const svg=$("#map"),gS=$("#gShapes"),gL=$("#gLabels"),gP=$("#gPins");
+const geoCache={},regionNames={};
+let scene=null,vb=null,full=null,PINS=[],crumbs=[],CL=[];
+const loadGeo=f=>geoCache[f]||(geoCache[f]=fetch("geo/"+f).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}));
+function proj(lat,lon){const s=scene.geo;
+  if(scene.kind==="es"&&lat<30&&lon<-12){lon+=s.canary_shift[0];lat+=s.canary_shift[1]}
+  return[(lon-s.lon0)*s.k*s.c+s.pad,(s.lat0-lat)*s.k+s.pad]}
+function setVB(v){vb=v;svg.setAttribute("viewBox",v.join(" "));drawPins()}
+function animateTo(t,done){
+  const from=vb.slice(),t0=performance.now(),D=reduce?0:450;
+  const f=now=>{const k=D?Math.min(1,(now-t0)/D):1,e=k<.5?2*k*k:1-((-2*k+2)**2)/2;setVB(from.map((v,i)=>v+(t[i]-v)*e));if(k<1)requestAnimationFrame(f);else done&&done()};
+  requestAnimationFrame(f);
+}
+function fitBox(x,y,w,h,pad=.12){const W=full[2],H=full[3],ar=W/H;w=Math.max(w,W/40);h=Math.max(h,H/40);
+  let nw=w*(1+pad*2),nh=h*(1+pad*2);if(nw/nh>ar)nh=nw/ar;else nw=nh*ar;return[x+w/2-nw/2,y+h/2-nh/2,nw,nh]}
+const scale=()=>(svg.clientWidth||900)/vb[2];
+const shortName=n=>n.replace(/^Comunidad de |^Comunidad Foral de |^Región de |^Principado de |^Illes |^Ciudad Autónoma de /,"");
+
+async function go(kind,arg){
+  $("#hint").textContent="Loading map…";
+  const file=kind==="eu"?"europe.json":kind==="es"?"spain.json":`r${arg}.json`;
+  let geo;try{geo=await loadGeo(file)}catch(e){$("#hint").textContent="Couldn't load this map ("+e.message+").";return}
+  scene={kind,arg,geo,name:kind==="eu"?"Europe":kind==="es"?"Spain":(regionNames[arg]||"Region")};
+  full=[0,0,geo.w,geo.h];
+  const P=pinsAll().filter(p=>kind==="eu"?true:kind==="es"?p.g.country==="es":p.g.region===arg);
+  const hot=new Map();for(const p of P){const k=kind==="es"?p.g.region:kind==="r"?p.g.muni:null;if(k)hot.set(k,(hot.get(k)||0)+p.jobs.length)}
+  const euOut=P.some(p=>p.g.country==="eu");
+  gS.innerHTML=geo.shapes.map(s=>{
+    const key=kind==="es"?s.id:s.name,has=kind!=="eu"&&hot.has(key),click=kind!=="r"||has;
+    const cls=kind==="r"?"muni"+(has?" land has click":""):"land click"+(has?" has":"")+(kind==="eu"&&s.id!=="724"&&!euOut?" dim":"");
+    return `<path class="${cls}" d="${s.d}" data-id="${esc(s.id)}" data-name="${esc(s.name)}"${click?' tabindex="0" role="button"':""} aria-label="${esc(s.name)}"><title>${esc(s.name)}${has?` · ${hot.get(key)} roles`:""}</title></path>`}).join("");
+  gL.innerHTML=kind==="eu"?"":geo.shapes.filter(s=>hot.has(kind==="es"?s.id:s.name)).map(s=>`<text class="lbl" text-anchor="middle" data-x="${s.cx}" data-y="${s.cy}">${esc(kind==="es"?shortName(s.name):s.name)}</text>`).join("");
+  PINS=P.map(p=>({...p,xy:proj(p.g.lat,p.g.lon)}));
+  if(kind==="es")for(const s of geo.shapes)regionNames[s.id]=s.name;
+  crumbs=kind==="eu"?[["eu","Europe"]]:kind==="es"?[["eu","Europe"],["es","Spain"]]:[["eu","Europe"],["es","Spain"],["r",scene.name]];
+  setVB(full.slice());renderCrumbs();renderLegend();
+  $("#hint").textContent=kind==="r"?"Click a highlighted municipality to zoom in":kind==="es"?"Click a community to zoom in":"Click Spain, a country, or a group of logos";
+}
+function renderCrumbs(extra){
+  const c=extra?[...crumbs,["m",extra]]:crumbs;
+  $("#crumbs").innerHTML=c.map(([k,l],i)=>`${i?"<span>›</span>":""}<button type="button" data-crumb="${k}" aria-current="${i===c.length-1}">${esc(l)}</button>`).join("");
+  $("#mapTitle").textContent=extra?`Companies in ${extra}`:scene.kind==="eu"?"Where the companies are, across Europe":scene.kind==="es"?"Where the companies are in Spain":`Companies in ${scene.name}`;
+}
+function drawPins(){
+  if(!scene)return;const s=scale(),R=17/s;
+  for(const t of gL.children){t.setAttribute("x",t.dataset.x);t.setAttribute("y",+t.dataset.y+R*1.9);t.style.fontSize=13/s+"px";t.style.strokeWidth=3/s+"px"}
+  const items=PINS.slice().sort((a,b)=>(b.c.top?1:0)-(a.c.top?1:0)),cl=[];
+  for(const p of items){const k=cl.find(q=>Math.hypot(q.x-p.xy[0],q.y-p.xy[1])<R*1.8);if(k)k.m.push(p);else cl.push({x:p.xy[0],y:p.xy[1],m:[p]})}
+  gP.innerHTML=cl.map((k,i)=>{const p=k.m[0],c=p.c,cos=new Set(k.m.map(q=>q.c.name)),isTop=k.m.some(q=>q.c.top),nj=k.m.reduce((n,q)=>n+q.jobs.length,0);
+    const lab=cos.size>1?`${cos.size} companies: ${[...cos].join(", ")}`:`${c.name}, ${nj} role${nj>1?"s":""}`;
+    const badge=cos.size>1?cos.size:nj;
+    return `<g class="pin${isTop?" top":""}" data-k="${i}" tabindex="0" role="button" aria-label="${esc(lab)}" transform="translate(${k.x} ${k.y}) scale(${1/s})"><title>${esc(lab)}</title><circle class="bg" r="17"/>${c.logo?`<image href="${esc(c.logo)}" x="-11" y="-11" width="22" height="22" clip-path="url(#cc)"/>`:`<text>${esc(initials(c.name))}</text>`}${badge>1?`<circle class="n" cx="14" cy="-14" r="9"/><text class="nt" x="14" y="-14">${cos.size>1?"+"+badge:badge}</text>`:""}</g>`}).join("");
+  CL=cl;
+}
+function clickCluster(k){
+  if(new Set(k.m.map(q=>q.c.name)).size===1)return openReport(k.m[0].c.name);
+  if(scene.kind==="eu"&&k.m.every(q=>q.g.country==="es"))return go("es");
+  if(scene.kind==="es"){const r=new Set(k.m.map(q=>q.g.region));if(r.size===1)return enterRegion([...r][0])}
+  const xs=k.m.map(q=>q.xy[0]),ys=k.m.map(q=>q.xy[1]),x=Math.min(...xs),y=Math.min(...ys);
+  let t=fitBox(x,y,Math.max(...xs)-x,Math.max(...ys)-y,.6);
+  if(t[2]>=vb[2]*.6){const w=vb[2]/3,h=vb[3]/3;t=[k.x-w/2,k.y-h/2,w,h]}
+  animateTo(t);
+}
+function enterRegion(id){
+  const el=gS.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if(el){const b=el.getBBox();animateTo(fitBox(b.x,b.y,b.width,b.height,.05),()=>go("r",id))}else go("r",id);
+}
+function clickShape(el){
+  if(scene.kind==="eu"){if(el.dataset.id==="724")return go("es");const b=el.getBBox();return animateTo(fitBox(b.x,b.y,b.width,b.height))}
+  if(scene.kind==="es")return enterRegion(el.dataset.id);
+  if(el.classList.contains("has")){const b=el.getBBox();animateTo(fitBox(b.x,b.y,b.width,b.height,.15));renderCrumbs(el.dataset.name);renderLegend(el.dataset.name)}
+}
+let drag=null,moved=0;
+svg.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,vb:vb.slice()};moved=0});
+svg.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.hypot(dx,dy));if(moved<5)return;svg.classList.add("drag");if(!svg.hasPointerCapture(e.pointerId))svg.setPointerCapture(e.pointerId);const s=svg.clientWidth/drag.vb[2];setVB([drag.vb[0]-dx/s,drag.vb[1]-dy/s,drag.vb[2],drag.vb[3]])});
+const endDrag=()=>{drag=null;svg.classList.remove("drag")};
+svg.addEventListener("pointerup",endDrag);svg.addEventListener("pointercancel",endDrag);
+function zoomAt(f,cx,cy){const w=Math.min(full[2]*1.2,Math.max(full[2]/60,vb[2]*f)),h=w*vb[3]/vb[2];cx??=vb[0]+vb[2]/2;cy??=vb[1]+vb[3]/2;setVB([cx-(cx-vb[0])*w/vb[2],cy-(cy-vb[1])*h/vb[3],w,h])}
+svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect(),s=scale();zoomAt(e.deltaY>0?1.18:1/1.18,vb[0]+(e.clientX-r.left)/s,vb[1]+(e.clientY-r.top)/s)},{passive:false});
+$("#zin").addEventListener("click",()=>zoomAt(1/1.5));$("#zout").addEventListener("click",()=>zoomAt(1.5));
+svg.addEventListener("click",e=>{if(moved>=5)return;const p=e.target.closest(".pin");if(p)return clickCluster(CL[+p.dataset.k]);const s=e.target.closest("path[role=button]");if(s)clickShape(s)});
+svg.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const p=e.target.closest(".pin");if(p){e.preventDefault();return clickCluster(CL[+p.dataset.k])}const s=e.target.closest("path[role=button]");if(s){e.preventDefault();clickShape(s)}});
+const mapRO=new ResizeObserver(()=>drawPins());mapRO.observe(svg);
+
+function renderLegend(muni){
+  const P=muni?PINS.filter(p=>p.g.muni===muni):PINS;
+  const cos=[...new Set(P.map(p=>p.c))].sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length);
+  const roles=P.reduce((n,p)=>n+p.jobs.length,0);
+  let extra="";
+  if(scene.kind==="es"&&!muni){const out=pinsAll().filter(p=>p.g.country==="eu");extra=`<button type="button" class="btn" data-crumb="eu">Outside Spain: ${out.reduce((n,p)=>n+p.jobs.length,0)} roles ›</button>`}
+  const anyw=data.jobs.filter(j=>j.geo&&j.geo.anywhere).length;
+  $("#legend").innerHTML=`<div class="nums"><div><div class="big">${roles}</div><span>roles here</span></div><div><div class="big">${cos.length}</div><span>companies</span></div><div><div class="big">${cos.filter(c=>c.top).length}</div><span>top picks</span></div></div>${extra}
+  ${anyw&&scene.kind==="es"?`<p class="count">${anyw} more roles accept anywhere in Spain.</p>`:""}
+  <div class="cos">${cos.map(c=>`<button type="button" class="co" data-rep="${esc(c.name)}">${logo(c)}<span><b>${esc(c.name)}</b><small>${esc(c.geo?.address||"")}</small><small>${c.jobs.length} role${c.jobs.length>1?"s":""} ${gr(c.growth)}</small></span>${c.top?`<span class="tag">#${esc(c.top.rank)} ${esc(BUCK.find(b=>b[0]===c.top.bucket)?.[1]||"")}</span>`:""}</button>`).join("")||'<p class="count">No companies here.</p>'}</div>`;
+}
+
+const STAT=[["none","Not applied"],["interested","Interested"],["applied","Applied"],["interview","Interviewing"],["offer","Offer"],["rejected","Rejected"],["dismissed","Not for me"]];
+function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
+  return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
+  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
+  ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
+  <div class="acts">${t&&t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvt="${esc(j.company+" – "+j.title)}">Tailored CV</button>`:t?`<span class="count">Your standard CV fits</span>`:""}
+  ${real?`<button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select>`:""}
+  <a class="btn go" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}
+function personHTML(p,i){
+  const r=p.recent||{},lvl=String(p.owns_hire||"").split("-")[0];
+  return `<article class="person"><div class="top"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><br><span class="count">${esc(p.title)}</span></span><span class="conf ${esc(lvl)}">${esc(own(p.owns_hire))}</span></div>
+  <span class="count">Why them: ${esc(p.owns_hire_why)}</span>
+  <span style="font-size:14px">${esc(p.email||"No email found")}${p.email_verified?" · verified":""}${p.linkedin?` · <a href="${esc(safeUrl(p.linkedin))}" target="_blank" rel="noopener">LinkedIn ↗</a>`:""}</span>
+  <div class="said"><b>${esc(r.kind==="none found"?"Nothing recent":r.kind||"")}${r.date?`, ${esc(r.date)}`:""}:</b> ${esc(r.text)}${r.url?` <a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">Source ↗</a>`:""}</div>
+  ${p.do_not_contact?`<div class="warn">Asks not to be contacted directly. No draft.</div>`:p.draft_body?`<div><b style="font-size:14px">Draft · ${esc(p.draft_subject)}</b><div class="draft">${esc(p.draft_body)}</div></div>
+  <div class="acts"><button type="button" class="btn" data-copy="${i}">Copy email</button><a class="btn" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(p.draft_subject||"")}&amp;body=${encodeURIComponent(p.draft_body||"")}">Open in email app</a></div>`:""}</article>`}
+let repPeople=[];
+function openReport(name){
+  const c=CO.get(name);if(!c)return;const g=c.growth||{},o=c.out;repPeople=o?o.contacts||[]:[];
+  const jobs=c.jobs.slice().sort((a,b)=>(a.top?0:1)-(b.top?0:1)||(b.score||0)-(a.score||0));
+  $("#rep").innerHTML=`<div class="rhead">${logo(c)}<div><h2 id="repName">${esc(c.name)}</h2><p>${esc([c.note,c.geo?.address].filter(Boolean).join(" · "))}</p></div><button type="button" class="btn" id="repClose">Close</button></div>
+  <div class="rbody"><div class="kv"><div><b>${c.jobs.length}</b><span>open role${c.jobs.length>1?"s":""} for you</span></div><div><b>${g.employees?Number(g.employees).toLocaleString():"–"}</b><span>employees${g.as_of?` (${esc(g.as_of.slice(0,7))})`:""}</span></div><div><b>${g.growth_12m_pct!=null?(g.growth_12m_pct>0?"+":"")+esc(g.growth_12m_pct)+"%":"–"}</b><span>headcount${g.months_compared?` over ${esc(g.months_compared)} months`:""}</span></div></div>
+  ${c.geo?`<p class="count" style="margin:0">${c.geo.precise?"Office from Google Maps: ":"Location from the posting: "}${esc(c.geo.address||"")}</p>`:""}
+  <section class="rsec"><h3>Roles</h3>${jobs.map(roleHTML).join("")}</section>
+  <section class="rsec"><h3>People you can write to</h3>${repPeople.length?repPeople.map(personHTML).join(""):`<p class="count">No contacts looked up for this company yet.${c.top?" It is one of your picks: ask the assistant to find them.":""}</p>`}</section></div>`;
+  const d=$("#rep");if(!d.open)d.showModal();d.scrollTop=0;
+}
+$("#rep").addEventListener("click",e=>{if(e.target.id==="repClose"||e.target===$("#rep"))$("#rep").close();
+  const b=e.target.closest("[data-copy]");if(b){const p=repPeople[+b.dataset.copy];navigator.clipboard.writeText(`To: ${p.email}\nSubject: ${p.draft_subject}\n\n${p.draft_body}`).then(()=>{b.textContent="Copied"},()=>{b.textContent="Copy blocked; select the text"})}});
+
+let TB=store.get("sjr:topbucket:v1")||"spain";
+function renderTop15(){
+  const T=data.top15||[];if(!BUCK.some(b=>b[0]===TB))TB=BUCK[0][0];$("#topBand").hidden=!T.length;if(!T.length)return;
+  const byId=new Map(data.jobs.map(j=>[j.id,j]));
+  $("#ttabs").innerHTML=BUCK.map(([k,l])=>`<button type="button" role="tab" data-tb="${k}" aria-selected="${TB===k}">${l}</button>`).join("");
+  $("#tgrid").innerHTML=T.filter(t=>t.bucket===TB).sort((a,b)=>a.rank-b.rank).map(t=>{const j=byId.get(t.id)||{},c=CO.get(t.company)||{name:t.company};
+    return `<article class="tcard"><span class="rk">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")}${track[t.id]?.status&&track[t.id].status!=="none"?" · "+esc(track[t.id].status):""}</span>
+    <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
+    <div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div>
+    <ul>${(t.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+    <div class="acts"><button type="button" class="btn" data-rep="${esc(t.company)}">Company report</button>${t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvt="${esc(t.company+" – "+t.title)}">${t.cv.endsWith("base.html")?"Your CV":"CV for this role"}</button>`:""}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}).join("");
+}
+const early=j=>j.ctype==="startup"||j.ctype==="scaleup";
+function pass(j,ignoreCat){
+  if(j.source==="firecrawl")return false;
+  if(F.cats.length&&!ignoreCat&&!F.cats.includes(j.category))return false;
+  if(F.ctype==="early"&&!early(j))return false;
+  if(F.q){const t=(j.title+" "+j.company+" "+(j.desc||"")+" "+j.location).toLowerCase();if(!F.q.toLowerCase().split(/\s+/).every(w=>t.includes(w)))return false}
+  return true;
+}
+function savedList(){const byId=new Map(data.jobs.map(j=>[j.id,j]));
+  return Object.entries(track).filter(([,t])=>t.saved||(t.status&&t.status!=="none")).map(([id,t])=>byId.get(id)||{id,title:t.title,company:t.company,location:t.location,url:t.url,score:t.score,posted:t.posted,why:["from an earlier week"]})}
+function renderList(){
+  const sv=location.hash==="#saved";
+  $("#tabAll").setAttribute("aria-current",sv?"false":"page");$("#tabSaved").setAttribute("aria-current",sv?"page":"false");
+  $("#cats").innerHTML=Object.keys(CATN).map(c=>`<button type="button" class="chip" data-cat="${c}" aria-pressed="${F.cats.includes(c)}">${CATN[c]} <small>${data.jobs.filter(j=>j.category===c&&pass(j,true)).length}</small></button>`).join("");
+  let L=sv?savedList():data.jobs.filter(j=>pass(j)&&track[j.id]?.status!=="dismissed");
+  L.sort(F.sort==="new"?(a,b)=>(b.posted||"").localeCompare(a.posted||""):F.sort==="co"?(a,b)=>a.company.localeCompare(b.company):(a,b)=>(b.score||0)-(a.score||0));
+  $("#count").textContent=sv?`${L.length} saved or tracked`:`${L.length} roles`;
+  $("#list").innerHTML=L.length?L.map(j=>{const c=CO.get(j.company)||{name:j.company,logo:j.logo};const tr=track[j.id]||{};
+    return `<article class="job" data-id="${esc(j.id)}">${logo({...c,top:null},"lg","button",`type="button" data-rep="${esc(j.company)}" aria-label="${esc(j.company)} report"`)}<div>
+    <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""}</h3>
+    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
+    <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
+    <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button></div></div>
+    <div class="fit">${esc(j.score??"")}<small>fit</small></div></article>`}).join(""):`<p class="count">${sv?"Nothing saved yet. Star a role to keep it here.":"No roles match. Clear a filter."}</p>`;
+}
+async function setTrack(id,patch){
+  const j=data.jobs.find(x=>x.id===id)||{},prev=track[id]||{};
+  const rec={...prev,...patch,title:j.title||prev.title,company:j.company||prev.company,location:j.location||prev.location,url:j.url||prev.url,region:j.region||prev.region,category:j.category||prev.category,ctype:j.ctype||prev.ctype,score:j.score??prev.score,posted:j.posted||prev.posted,updated:new Date().toISOString()};
+  track[id]=rec;store.set("sjr:tracker:v1",track);renderList();renderTop15();
+  for(const el of document.querySelectorAll(`#rep [data-id="${CSS.escape(id)}"] [data-act=save]`)){el.setAttribute("aria-pressed",!!rec.saved);el.textContent=rec.saved?"★ Saved":"☆ Save"}
+  if(db){try{await db.doc("tracker/"+id).set(rec)}catch(e){console.warn("tracker save failed",e)}}
+}
+
+document.addEventListener("click",e=>{
+  const r=e.target.closest("[data-rep]");if(r)return openReport(r.dataset.rep);
+  const cr=e.target.closest("[data-crumb]");if(cr){const k=cr.dataset.crumb;if(k==="eu")go("eu");else if(k==="es")go("es");else if(k==="r"&&scene.kind==="r")go("r",scene.arg);return}
+  const tb=e.target.closest("[data-tb]");if(tb){TB=tb.dataset.tb;store.set("sjr:topbucket:v1",TB);return renderTop15()}
+  const cv=e.target.closest("[data-cv]");if(cv){$("#cvTitle").textContent="Tailored CV · "+cv.dataset.cvt;$("#cvFrame").src=cv.dataset.cv;$("#cvOpen").href=cv.dataset.cv;return $("#cvd").showModal()}
+  const c=e.target.closest("[data-cat]");if(c){const v=c.dataset.cat;F.cats=F.cats.includes(v)?F.cats.filter(x=>x!==v):[...F.cats,v];store.set("sjr:filters:v2",F);return renderList()}
+  const a=e.target.closest("[data-act=save]");if(a){const id=a.closest("[data-id]").dataset.id;setTrack(id,{saved:!(track[id]?.saved)})}
+});
+document.addEventListener("change",e=>{const s=e.target.closest("[data-act=status]");if(s)setTrack(s.closest("[data-id]").dataset.id,{status:s.value})});
+$("#q").addEventListener("input",e=>{F.q=e.target.value.trim();renderList()});
+for(const id of["ctype","sort"])$("#"+id).addEventListener("change",e=>{F[id]=e.target.value;store.set("sjr:filters:v2",F);renderList()});
+$("#cvClose").addEventListener("click",()=>$("#cvd").close());
+window.addEventListener("hashchange",renderList);
+$("#q").value=F.q;$("#ctype").value=F.ctype;$("#sort").value=F.sort;
+
+fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+  data=d;buildCompanies();renderHeader();renderTop15();renderList();go("es");
+  $("#foot").innerHTML=`<p>Jobs: LinkedIn search through treg (${esc(d.searches)} searches of the past week's posts). Headcount growth: companyenrich via treg. Offices: Google Maps via treg; a pin without an exact office sits on the city named in the posting. Contacts, verified emails and recent posts: Firecrawl. Map outlines: es-atlas and world-atlas (Natural Earth). Agent spend on treg this run: $${esc(d.agent?.treg_usd??d.cost_usd)}.</p><p>Saved jobs and statuses are stored with this page. Drafts are never sent for you.</p>`;
+}).catch(err=>{$("#headline").textContent="Couldn't load your results ("+err.message+"). Reload the page to try again."});
+
+window.claude?.use?.("db").then(async d=>{
+  if(!d)return;db=d;
+  try{const snap=await db.collection("tracker").get();const remote={};for(const s of snap.docs)remote[s.id]=s.data();
+    if(snap.docs.length||!snap.metadata?.fromCache){track={...track,...remote};store.set("sjr:tracker:v1",track);renderList();renderTop15()}}
+  catch(e){console.warn("tracker load failed",e)}
+}).catch(()=>{});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+ "_note": "Fictional example person for the repo. Replace with your own via `python -m radar init <name> --cv your_cv.pdf`.",
+ "style": {"font": "Cambria, Caladea, Georgia, serif", "page": "A4", "margin": "12mm 14mm 10mm 14mm",
+           "size_pt": 9.5, "name_pt": 17, "contact_pt": 9.5, "line": 1.25, "link": "#1F5C99"},
+ "name": "ALEX RIVERA",
+ "contact": [
+  {"text": "alex.rivera@example.com", "href": "mailto:alex.rivera@example.com"},
+  {"text": "+34 600 000 000"},
+  {"text": "Valencia, Spain"},
+  {"text": "LinkedIn", "href": "https://www.linkedin.com/"}
+ ],
+ "sections": [
+  {"id": "objective", "title": "PROFILE", "type": "text",
+   "text": "Operations analyst who likes turning messy processes into simple, measurable ones. Two years of experience across logistics and SaaS, comfortable with SQL, dashboards and customer-facing work. Currently seeking roles in Business Operations, Data Analysis and Customer Success. Open to Valencia, Madrid or remote."},
+  {"id": "experience", "title": "EXPERIENCE", "type": "entries", "entries": [
+   {"id": "fleetly", "left": "Fleetly (logistics start-up)", "right": "Valencia, Spain  Sept 2024 - Present", "sub": "Operations Analyst", "sub_style": "bolditalic",
+    "bullets": [
+     "Built weekly SQL and Looker dashboards for delivery times and costs used by the operations leadership team.",
+     "Redesigned the driver onboarding checklist, cutting time-to-first-route from 9 to 5 days.",
+     "Ran the HubSpot clean-up for 2,000 B2B accounts and set up the renewal reminders the sales team now uses."]},
+   {"id": "cloudpay", "left": "CloudPay Iberia", "right": "Madrid, Spain  June 2023 - Aug 2024", "sub": "Customer Success Associate", "sub_style": "bolditalic",
+    "bullets": [
+     "Onboarded 40+ mid-size clients onto the payroll platform, running training sessions in Spanish and English.",
+     "Analysed support tickets in Python to find the five most common setup errors and wrote the help-centre fixes."]}
+  ]},
+  {"id": "education", "title": "EDUCATION", "type": "entries", "entries": [
+   {"id": "uv", "left": "UNIVERSITAT DE VALÈNCIA", "right": "Valencia, Spain", "sub": "Bachelor in Business Administration", "sub_right": "2019 - 2023", "sub_style": "bold",
+    "bullets": ["Final project: forecasting demand for a regional food distributor (grade 9.1/10)"]}
+  ]},
+  {"id": "further", "title": "PROJECTS AND ACTIVITIES", "type": "leads", "items": [
+   {"id": "volunteer", "lead": "Food bank logistics – Volunteer coordinator", "text": " – Planned weekend pick-up routes for 30 volunteers (2022 – 2024)."},
+   {"id": "course", "lead": "Google Data Analytics Certificate", "text": " – SQL, spreadsheets and Tableau (2023)."},
+   {"id": "club", "lead": "University investment club – Treasurer", "text": ", kept the club's accounts and ran the yearly budget (2021 – 2022)."}
+  ]},
+  {"id": "additional", "title": "ADDITIONAL INFORMATION", "type": "labels", "items": [
+   {"id": "languages", "label": "Languages:", "text": "Spanish (native), English (C1)"},
+   {"id": "skills", "label": "Skills:", "text": "SQL | Python | Looker | Tableau | HubSpot | Excel | Process design | Customer onboarding"},
+   {"id": "interests", "label": "Interests:", "text": "Cycling | Cooking | Podcasts"}
+  ]}
+ ]
+}

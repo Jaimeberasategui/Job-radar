@@ -1,0 +1,30 @@
+# Everyone's personal data stays on their own computer.
+people/*
+!people/example/
+people/example/output/
+people/example/site/
+people/example/data/raw.json
+people/example/data/seen.json
+people/example/data/shortlist.json
+people/example/data/to_classify.json
+people/example/data/unknown_companies.json
+people/example/data/outreach.json
+
+# Keys
+.env
+
+# Notes not meant for the public repo
+private/
+
+# Downloaded per run
+shared/assets/logos/
+
+# Python and editors
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

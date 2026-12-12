@@ -1,0 +1,390 @@
+"""The judgement steps of a radar run, done with the Claude API. Each one validates the model's answer in code.
+
+  extract   cv.pdf          -> data/profile.json, data/cv_base.json   (style measured from the PDF, not guessed)
+  classify  to_classify     -> shared/companies.json                  (startup / scaleup / corporate / agency + domain)
+  pick      shortlist       -> data/top15.json                        (N per area, reasons, format-preserving tailoring)
+  contacts  top15           -> data/outreach.json                     (optional; public info only, drafts never sent)
+"""
+import collections
+import difflib
+import json
+import re
+from pathlib import Path
+
+from .llm import ask_json, pdf_block
+
+ROOT = Path(__file__).resolve().parent.parent
+SHARED = ROOT / "shared"
+NO_FACTS = ("Never invent facts about the person. Use only what the CV says. If something is not in the CV, "
+            "leave it out.")
+
+
+def load(p, default=None):
+    p = Path(p)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+
+
+def save(p, obj):
+    Path(p).write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def obj(props, required=None):
+    return {"type": "object", "properties": props, "required": required or list(props), "additionalProperties": False}
+
+
+S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
+arr = lambda x: {"type": "array", "items": x}  # noqa: E731
+
+
+# ---------------------------------------------------------------- extract
+def measure_style(pdf):
+    """Page size, fonts, sizes, margins and link colour, read from the PDF itself."""
+    import fitz
+    doc = fitz.open(pdf)
+    page = doc[0]
+    w, h = page.rect.width, page.rect.height
+    spans = [s for b in page.get_text("dict")["blocks"] for line in b.get("lines", []) for s in line["spans"]
+             if s["text"].strip()]
+    sizes = collections.Counter(round(s["size"] * 2) / 2 for s in spans)
+    body = sizes.most_common(1)[0][0]
+    name = max(sizes)
+    fonts = collections.Counter(re.sub(r"[-,](Bold|Italic|BoldItalic|Regular|Light|Medium|Semibold|It|BoldIt)\b.*", "",
+                                       s["font"]).replace("MT", "").replace("PS", "") for s in spans)
+    family = fonts.most_common(1)[0][0]
+    serif = any(k in family.lower() for k in ("cambria", "times", "georgia", "garamond", "serif", "book"))
+    stack = f'"{family}", ' + ("Caladea, Georgia, serif" if serif else "Carlito, Arial, sans-serif")
+    colors = collections.Counter(s["color"] for s in spans if s["color"] not in (0, 0xFFFFFF))
+    link = f"#{colors.most_common(1)[0][0]:06X}" if colors else "#0462C1"
+    x0 = min(s["bbox"][0] for s in spans)
+    x1 = max(s["bbox"][2] for s in spans)
+    y0 = min(s["bbox"][1] for s in spans)
+    second = sorted({round(s["bbox"][1]) for s in spans})[1:2]
+    contact = next((round(s["size"] * 2) / 2 for s in spans if second and round(s["bbox"][1]) == second[0]), body)
+    mm = lambda pt: round(pt / 72 * 25.4, 1)  # noqa: E731
+    return {"font": stack, "page": "Letter" if abs(w - 612) < 6 and abs(h - 792) < 6 else "A4",
+            "margin": f"{mm(max(y0 - 4, 14))}mm {mm(w - x1)}mm 8mm {mm(x0)}mm",
+            "size_pt": body, "name_pt": name, "contact_pt": contact, "line": 1.25, "link": link,
+            "pages": len(doc)}
+
+
+CV_SCHEMA = obj({
+    "name": S,
+    "contact": arr(obj({"text": S, "href": S})),
+    "sections": arr(obj({
+        "id": S, "title": S, "type": {"type": "string", "enum": ["text", "entries", "leads", "labels"]},
+        "text": S,
+        "entries": arr(obj({"id": S, "left": S, "right": S, "sub": S, "sub_right": S,
+                            "sub_style": {"type": "string", "enum": ["bold", "bolditalic", "italic", "plain"]},
+                            "bullets": arr(obj({"text": S, "right": S}))})),
+        "items": arr(obj({"id": S, "lead": S, "label": S, "text": S})),
+    })),
+})
+CV_SYSTEM = f"""You turn a CV PDF into a structured, word-for-word copy so it can be re-rendered in the same layout.
+Copy every word exactly as written, including the person's spelling, punctuation and capitalisation. Fix nothing,
+except an obvious one-letter typo. {NO_FACTS}
+Keep the CV's own section order and section titles exactly (same case).
+Section types:
+- text: a paragraph (objective, profile, summary). Put it in `text`; give it id "objective" if it is the opening summary.
+- entries: jobs or education. Each entry: left = bold heading (company/school), right = what sits on the right of that line
+  (place and/or dates, exactly as written), sub = the second line (role/degree), sub_right = text on the right of the
+  second line, sub_style = how the second line is styled, bullets = each bullet (right = text right-aligned on that
+  bullet's line, else "").
+- leads: bullet lists where each bullet starts with a bold lead-in. lead = the bold part, text = the rest exactly, starting
+  with the character right after the bold part (keep leading spaces/dashes). Italic phrases: wrap in <i></i>.
+- labels: lines like "Languages: ...". label = the bold label including its colon, text = the rest.
+Use short lowercase ids (pwc, ie, amazon, skills, languages...). The line of skills must have id "skills".
+Empty strings for fields that don't apply. Contact: each part of the contact line in order; href for links and emails."""
+
+PROFILE_SCHEMA = obj({
+    "name": S, "first_name": S,
+    "looking_for": S, "level": S, "years_experience": I,
+    "languages": arr(S), "languages_label": S, "places_label": S,
+    "role_labels": arr(S),
+    "queries_core": arr(S), "queries_hubs": arr(S),
+    "home_country": S,
+    "locations": arr(obj({"label": S, "linkedin": S, "queries": {"type": "string", "enum": ["core", "hubs"]},
+                          "suffix": S, "bucket": {"type": "string", "enum": ["home", "europe", "remote"]},
+                          "country": S, "boost": I})),
+    "skills_plus": arr(obj({"regex": S, "points": I, "label": S})),
+    "developer_light_only": B,
+})
+PROFILE_SYSTEM = f"""You set up a startup job search from a CV. {NO_FACTS}
+- looking_for: one line, the kind of roles at growing startups this person fits (e.g. "Operations, product and
+  business-tech roles at growing startups"). level: e.g. "About 1 year of experience". years_experience: full-time years.
+- languages: ISO 639-1 codes the person can work in (fluent or better). languages_label: e.g. "Spanish, English".
+- role_labels: 3-6 short role families. queries_core: 10-14 LinkedIn job searches that fit the CV and seniority
+  (junior titles when junior). queries_hubs: the best 5-6 of those for other cities.
+- home_country: ISO code of the country they live in. locations: 4-8. The first is their home city (bucket "home",
+  boost 8, queries "core"). One remote search: label "Remote EU", linkedin "European Union", suffix " remote",
+  bucket "remote", queries "core". Then 3-5 hub cities where their languages work (bucket "europe", queries "hubs").
+  linkedin must be LinkedIn's own location string, e.g. "Madrid, Community of Madrid, Spain". country: ISO code.
+  suffix "" and boost 0 unless said above.
+- places_label: e.g. "Madrid first, then Europe's hubs and remote".
+- skills_plus: 6-10 [Python regex (lowercase, matches job text), points 3-6, short label] for things this person really
+  has, strongest highest. developer_light_only: true unless the CV is mainly software engineering."""
+
+
+def extract(pdir):
+    pdf = pdir / "cv.pdf"
+    style = measure_style(pdf)
+    if style.pop("pages") > 1:
+        print("  note: the CV has more than one page; tailored CVs keep the same length")
+    print("  reading the CV...")
+    cv = ask_json(CV_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Make the structured copy of this CV."}],
+                  CV_SCHEMA, effort="high", label="read CV")
+    cv = _clean_cv(cv)
+    cv = {"_note": "Word-for-word copy of cv.pdf. Check it against the PDF; fix anything here, not in the tailored CVs.",
+          "style": style, **cv}
+    save(pdir / "data" / "cv_base.json", cv)
+    print("  setting up the search...")
+    p = ask_json(PROFILE_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Set up the job search for this CV."}],
+                 PROFILE_SCHEMA, effort="medium", label="profile")
+    save(pdir / "data" / "profile.json", _clean_profile(p))
+
+
+def _clean_cv(cv):
+    for sec in cv["sections"]:
+        if sec["type"] != "text":
+            sec.pop("text", None)
+        if sec["type"] != "entries":
+            sec.pop("entries", None)
+        else:
+            for e in sec["entries"]:
+                if e.get("sub_style") == "plain":
+                    e["sub_style"] = ""
+                for k in ("right", "sub", "sub_right"):
+                    if not e.get(k):
+                        e.pop(k, None)
+                e["bullets"] = [b if b["right"] else b["text"] for b in e["bullets"]]
+        if sec["type"] not in ("leads", "labels"):
+            sec.pop("items", None)
+        else:
+            for it in sec["items"]:
+                it.pop("label" if sec["type"] == "leads" else "lead", None)
+    for c in cv["contact"]:
+        if not c["href"]:
+            c.pop("href")
+    return cv
+
+
+def _clean_profile(p):
+    home = p.pop("home_country", "") or ""
+    p["skills_plus"] = [[s["regex"], s["points"], s["label"]] for s in p["skills_plus"] if _ok_regex(s["regex"])]
+    home_label = {"ES": "Spain", "PT": "Portugal", "FR": "France", "DE": "Germany", "IT": "Italy", "NL": "Netherlands",
+                  "GB": "UK", "IE": "Ireland", "BE": "Belgium", "PL": "Poland", "SE": "Sweden"}.get(home.upper(), "Home")
+    hid = re.sub(r"[^a-z]", "", home_label.lower()) or "home"
+    for loc in p["locations"]:
+        if loc["bucket"] == "home":
+            loc["bucket"] = hid
+        for k in ("suffix", "country"):
+            if not loc.get(k):
+                loc.pop(k, None)
+        if not loc.get("boost"):
+            loc.pop("boost", None)
+    p["buckets"] = [{"id": hid, "label": home_label}, {"id": "europe", "label": "Europe"},
+                    {"id": "remote", "label": "Remote or hybrid"}]
+    p["keep_companies"], p["picks_per_bucket"] = 50, 5
+    return p
+
+
+def _ok_regex(rx):
+    try:
+        re.compile(rx)
+        return True
+    except re.error:
+        return False
+
+
+# ---------------------------------------------------------------- classify
+CLASSIFY_SCHEMA = obj({"companies": arr(obj({
+    "name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "agency", "other"]},
+    "note": S, "domain": S}))})
+CLASSIFY_SYSTEM = """Classify employers from job postings. type: startup (young, venture-backed, small), scaleup
+(venture-backed, growing past ~200 people), corporate (large or listed or long-established), agency (recruiter,
+staffing, outsourcing or job board posting for others), other. note: 2-6 words on what they do and their stage.
+domain: the company's main website domain if you are confident (e.g. "embat.io"), else "". Use the name exactly as given."""
+
+
+def classify(pdir, limit=120):
+    todo = load(pdir / "data" / "to_classify.json", {})
+    if not todo:
+        print("  nothing new to classify")
+        return
+    names = list(todo)[:limit]
+    lines = "\n".join(f"- {n} | guess={todo[n].get('guess')} | industry={todo[n].get('industry')} | "
+                      f"title={todo[n].get('title')} | {todo[n].get('snippet', '')[:220]}" for n in names)
+    out = ask_json(CLASSIFY_SYSTEM, f"Classify these {len(names)} employers:\n{lines}", CLASSIFY_SCHEMA,
+                   effort="low", label="classify")
+    cos = load(SHARED / "companies.json", {})
+    for c in out["companies"]:
+        if c["name"] in todo:
+            rec = {"type": c["type"], "note": c["note"]}
+            if re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", c["domain"] or ""):
+                rec["domain"] = c["domain"]
+            cos[c["name"]] = {**cos.get(c["name"], {}), **rec}
+    save(SHARED / "companies.json", cos)
+    print(f"  classified {len(out['companies'])} companies")
+
+
+# ---------------------------------------------------------------- pick
+PICK_SCHEMA = obj({"picks": arr(obj({
+    "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
+    "objective": S, "bullet_order": arr(obj({"entry_id": S, "order": arr(I)})),
+    "further_order": arr(S), "skills": arr(S)}))})
+
+
+def pick_system(per):
+    return f"""You are a careful career adviser choosing the best {per} startup job openings per area for one person.
+{NO_FACTS}
+Choose from the shortlist only, by id. One role per company across all picks. Prefer: strong fit with what the CV shows,
+a junior-friendly level, startups and scale-ups that are growing, decent pay, languages the person speaks.
+Rank 1 = best in that area. For each pick:
+- reasons: exactly 3 short sentences, each tying something specific in the posting to something specific in the CV.
+- growth_note: one line from the headcount data given (or "No headcount data."). salary_note: one line from the
+  posting or the benchmark given; say when pay is not posted.
+- Tailoring that keeps the CV's format and wording. objective: the CV's summary/objective paragraph with AT MOST ONE
+  sentence rewritten to aim at this role (usually the "seeking" sentence); every other sentence copied exactly.
+  If the CV has no such paragraph, return "". bullet_order: for each experience entry id, the order to show its
+  existing bullets (indexes into its bullet list, a permutation, most relevant first). further_order: ids of the
+  lead-in items (further experience etc.) most relevant first, all of them. skills: the CV's own skills, most relevant
+  first; you may add a skill only if that exact word appears elsewhere in the CV."""
+
+
+def pick(pdir):
+    prof, cv = load(pdir / "data" / "profile.json"), load(pdir / "data" / "cv_base.json")
+    short = load(pdir / "data" / "shortlist.json", {})
+    growth, salary = load(SHARED / "growth.json", {}), load(SHARED / "salary.json", {})
+    per = prof.get("picks_per_bucket", 5)
+    jobs = {}
+    lines = []
+    for b, rows in short.items():
+        for r in rows:
+            jobs[r["id"]] = (b, r)
+            g = growth.get(r["company"]) or {}
+            lines.append(json.dumps({"id": r["id"], "area": b, "title": r["title"], "company": r["company"],
+                                     "location": r["location"], "stage": r["ctype"], "score": r["score"],
+                                     "headcount": g.get("employees"), "growth_12m_pct": g.get("growth_12m_pct"),
+                                     "salary_eur_k": r.get("salary_eur_k"), "posting": r["desc"]}, ensure_ascii=False))
+    cvtxt = json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
+    areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
+    msg = (f"Areas: {areas}. Pick {per} per area.\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
+           f"CV (structured):\n{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines))
+    out = ask_json(pick_system(per), msg, PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")
+    top, used = [], set()
+    for p in out["picks"]:
+        if p["id"] not in jobs:
+            print(f"  dropped a pick with unknown id {p['id']}")
+            continue
+        b, r = jobs[p["id"]]
+        if r["company"].lower() in used:
+            continue
+        used.add(r["company"].lower())
+        tail, notes = tailoring(cv, p)
+        for n in notes:
+            print(f"  {r['company']}: {n}")
+        top.append({"id": p["id"], "bucket": b, "rank": p["rank"], "company": r["company"], "title": r["title"],
+                    "reasons": p["reasons"][:3], "growth_note": p["growth_note"], "salary_note": p["salary_note"],
+                    "tailor": bool(tail), "tailoring": tail})
+    top.sort(key=lambda t: ([x["id"] for x in prof["buckets"]].index(t["bucket"]) if t["bucket"] in
+                            [x["id"] for x in prof["buckets"]] else 9, t["rank"]))
+    save(pdir / "data" / "top15.json", top)
+    print(f"  {len(top)} picks")
+
+
+def _sentences(t):
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", t.strip()) if s.strip()]
+
+
+def tailoring(cv, p):
+    """Keep only changes that leave the CV's format and facts alone. Returns (tailoring, notes)."""
+    t, notes = {}, []
+    secs = cv["sections"]
+    objective = next((s for s in secs if s["type"] == "text"), None)
+    if objective and p["objective"]:
+        a, b = _sentences(objective["text"]), _sentences(p["objective"])
+        changed = sum(1 for op in difflib.SequenceMatcher(a=a, b=b).get_opcodes() if op[0] != "equal")
+        if len(a) == len(b) and changed <= 1:
+            t["objective"] = p["objective"]
+        else:
+            notes.append("objective rewrite changed more than one sentence; kept the original")
+    entries = {e["id"]: e for s in secs if s["type"] == "entries" for e in s["entries"]}
+    order = {}
+    for bo in p["bullet_order"]:
+        e = entries.get(bo["entry_id"])
+        if e and sorted(bo["order"]) == list(range(len(e["bullets"]))):
+            order[bo["entry_id"]] = [e["bullets"][i] for i in bo["order"]]
+    if order:
+        t["bullets"] = order
+    leads = [it["id"] for s in secs if s["type"] == "leads" for it in s["items"]]
+    if leads and sorted(set(p["further_order"]) & set(leads)) == sorted(leads):
+        t["further_order"] = [i for i in p["further_order"] if i in leads]
+    skills = next((it["text"] for s in secs if s["type"] == "labels" for it in s["items"] if it["id"] == "skills"), None)
+    if skills and p["skills"]:
+        sep = " | " if " | " in skills else ", " if ", " in skills else " · "
+        own = [x.strip() for x in skills.split(sep.strip()) if x.strip()]
+        blob = json.dumps(cv, ensure_ascii=False).lower()
+        keep = [x for x in p["skills"] if x in own or re.search(r"\b" + re.escape(x.lower()) + r"\b", blob)]
+        dropped = [x for x in p["skills"] if x not in keep]
+        if dropped:
+            notes.append(f"dropped skills not found in the CV: {', '.join(dropped)}")
+        keep += [x for x in own if x not in keep]
+        t["skills"] = sep.join(dict.fromkeys(keep))
+    return t, notes
+
+
+# ---------------------------------------------------------------- contacts (optional)
+CONTACT_SCHEMA = obj({"companies": arr(obj({"company": S, "contacts": arr(obj({
+    "name": S, "title": S, "linkedin": S, "owns_hire": {"type": "string", "enum": ["high", "medium", "low"]},
+    "owns_hire_why": S, "recent_kind": {"type": "string", "enum": ["own post", "company news", "none found"]},
+    "recent_date": S, "recent_text": S, "recent_url": S, "draft_subject": S, "draft_body": S}))}))})
+
+
+def contacts(pdir, companies=6):
+    prof, cv = load(pdir / "data" / "profile.json"), load(pdir / "data" / "cv_base.json")
+    top = load(pdir / "data" / "top15.json", [])
+    best = sorted(top, key=lambda t: t["rank"])[:companies]
+    system = f"""You find who to write to about a job, using public web pages only, and draft a short first email.
+{NO_FACTS} For each company: up to 2 people - the likely hiring manager for the role and their manager - with a public
+source (company site, LinkedIn public page, press). Never guess an email address. owns_hire: how likely they decide
+this hire. recent_*: one recent public post or company news item worth mentioning, with its URL, or "none found".
+Draft: 90-140 words, in the language the company works in, in the first person as {prof['first_name']}, linking one
+real CV fact to the role and the recent item; plain, no flattery, ends asking for a 15-minute chat. Do not send anything."""
+    roles = "\n".join(f"- {t['company']}: {t['title']} (job id {t['id']})" for t in best)
+    out = _contacts_with_web(system, cv, roles)
+    by = {t["company"]: t for t in best}
+    res = []
+    for c in out["companies"]:
+        t = by.get(c["company"])
+        if not t:
+            continue
+        res.append({"company": t["company"], "job_title": t["title"], "bucket": t["bucket"], "rank": t["rank"],
+                    "contacts": [{"name": p["name"], "title": p["title"], "email": "", "email_verified": False,
+                                  "linkedin": p["linkedin"], "owns_hire": p["owns_hire"],
+                                  "owns_hire_why": p["owns_hire_why"],
+                                  "recent": {"date": p["recent_date"], "kind": p["recent_kind"],
+                                             "text": p["recent_text"], "url": p["recent_url"]},
+                                  "do_not_contact": False, "draft_lang": "", "draft_subject": p["draft_subject"],
+                                  "draft_body": p["draft_body"]} for p in c["contacts"]]})
+    save(pdir / "data" / "outreach.json", res)
+    print(f"  {sum(len(r['contacts']) for r in res)} people at {len(res)} companies (no emails; find them yourself)")
+
+
+def _contacts_with_web(system, cv, roles):
+    """Same request, with Anthropic's web search and fetch tools so the model can read public pages."""
+    from .llm import client, MODEL, LLMError
+    with client().beta.messages.stream(
+        model=MODEL, max_tokens=64000, system=system,
+        messages=[{"role": "user", "content": f"CV:\n{json.dumps(cv['sections'], ensure_ascii=False)}\n\nRoles:\n{roles}"}],
+        tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": 20},
+               {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 10}],
+        output_config={"effort": "high", "format": {"type": "json_schema", "schema": CONTACT_SCHEMA}},
+        betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+    ) as stream:
+        msg = stream.get_final_message()
+    if msg.stop_reason == "refusal":
+        raise LLMError("Claude declined the contacts step.")
+    text = [b.text for b in msg.content if b.type == "text"]
+    try:
+        return json.loads(text[-1])
+    except (IndexError, json.JSONDecodeError) as e:
+        raise LLMError(f"The contacts answer was not valid JSON ({e}); run `radar contacts` again.")

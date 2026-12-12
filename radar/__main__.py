@@ -1,0 +1,186 @@
+"""radar: a job-search assistant you run on your own computer, from your own CV.
+
+  python -m radar init  <name> --cv path/to/cv.pdf   read the CV, set up the search, render your CV to check
+  python -m radar run   <name> [--contacts]           scan, research, pick 15, tailor CVs, build the site
+  python -m radar serve <name> [--port 8770]          open your results at http://localhost:8770
+  python -m radar check                               check keys and tools
+
+<name> is a short folder name for the person, e.g. "alex". Everything for them lives in people/<name>/.
+"""
+import argparse
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import webbrowser
+from functools import partial
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ENGINE = ROOT / "engine"
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+
+def load_env():
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def engine(script, person, *args):
+    print(f"\n> {script} {' '.join(args)}")
+    r = subprocess.run([sys.executable, str(ENGINE / script), "--person", person, *args], cwd=ROOT)
+    if r.returncode:
+        sys.exit(f"{script} failed (exit {r.returncode}). Fix the message above and run again; finished steps are kept.")
+
+
+def pdir_of(name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,40}", name):
+        sys.exit("Use a short lowercase name: letters, digits, - or _ (e.g. alex).")
+    return ROOT / "people" / name
+
+
+def cmd_check(_):
+    ok = True
+    try:
+        import anthropic  # noqa: F401
+        import fitz  # noqa: F401
+    except ImportError as e:
+        print(f"missing Python package: {e.name}. Run: pip install -r requirements.txt")
+        ok = False
+    has_ant = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or shutil.which("ant"))
+    ok &= has_ant
+    print(("ok  " if has_ant else "!!  ") + "Claude API: " +
+          ("ANTHROPIC_API_KEY set" if os.environ.get("ANTHROPIC_API_KEY") else
+           "`ant` CLI found (run `ant auth login` once)" if shutil.which("ant") else
+           "no key found. Run `ant auth login` or put ANTHROPIC_API_KEY in .env"))
+    treg = os.environ.get("TREG_BIN") or shutil.which("treg") or next(
+        (str(p) for p in (Path.home() / ".local/bin/treg.exe", Path.home() / ".local/bin/treg") if p.exists()), None)
+    print(("ok  " if treg else "!!  ") + "treg: " + (treg or "not found. Install it and run `treg login`"))
+    ok &= bool(treg)
+    sys.path.insert(0, str(ENGINE))
+    os.environ.setdefault("RADAR_PERSON", "_check")
+    from cv_render import find_browser  # noqa: E402
+    b = find_browser()
+    print(("ok  " if b else "??  ") + "browser for PDFs: " + (str(b) if b else "none; CVs will be HTML only"))
+    shutil.rmtree(ROOT / "people" / "_check", ignore_errors=True)
+    print("\nReady." if ok else "\nFix the lines marked !! first.")
+
+
+def cmd_init(a):
+    from .steps import extract
+    from .llm import LLMError
+    pdir = pdir_of(a.name)
+    (pdir / "data").mkdir(parents=True, exist_ok=True)
+    src = Path(a.cv).expanduser()
+    if src.suffix.lower() != ".pdf" or not src.exists():
+        sys.exit("--cv must be an existing PDF file.")
+    shutil.copy2(src, pdir / "cv.pdf")
+    try:
+        extract(pdir)
+    except LLMError as e:
+        sys.exit(str(e))
+    # render the untailored CV once so it can be compared with the original
+    (pdir / "data" / "top15.json").exists() or (pdir / "data" / "top15.json").write_text("[]", encoding="utf-8")
+    engine("cv_render.py", a.name)
+    prof = json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8"))
+    print(f"""
+Set up {prof.get('name')}: {prof.get('looking_for')}
+Check two things before the paid scan:
+  1. people/{a.name}/site/cv/base.html (or output/cv/*standard.pdf) looks like your CV. If a word is off,
+     fix it in people/{a.name}/data/cv_base.json and run `python -m radar render {a.name}`.
+  2. people/{a.name}/data/profile.json has the right roles, searches and cities.
+Then: python -m radar run {a.name}""")
+
+
+def cmd_render(a):
+    pdir_of(a.name)
+    engine("cv_render.py", a.name)
+
+
+def cmd_run(a):
+    from .steps import classify, pick, contacts
+    from .llm import LLMError
+    pdir = pdir_of(a.name)
+    if not (pdir / "data" / "profile.json").exists():
+        sys.exit(f"Run `python -m radar init {a.name} --cv your_cv.pdf` first.")
+    try:
+        if not a.skip_scan:
+            engine("fetch_jobs.py", a.name)
+        engine("build.py", a.name, "--candidates")
+        print("\n> classify companies (Claude)")
+        classify(pdir)
+        engine("build.py", a.name, "--shortlist")
+        short = json.loads((pdir / "data" / "shortlist.json").read_text(encoding="utf-8"))
+        cos = json.loads((ROOT / "shared" / "companies.json").read_text(encoding="utf-8"))
+        pairs = sorted({f"{r['company']}={cos[r['company']]['domain']}" for rows in short.values() for r in rows
+                        if (cos.get(r["company"]) or {}).get("domain")})
+        if pairs:
+            engine("research_growth.py", a.name, *pairs)
+            engine("build.py", a.name, "--shortlist")
+        print("\n> pick the 15 and tailor (Claude)")
+        pick(pdir)
+        engine("cv_render.py", a.name)
+        if a.contacts:
+            print("\n> people to write to (Claude + web search)")
+            contacts(pdir)
+            engine("outreach_render.py", a.name)
+    except LLMError as e:
+        sys.exit(str(e))
+    engine("build.py", a.name)
+    engine("enrich_site.py", a.name)
+    engine("site.py", a.name)
+    print(f"\nDone. See it with: python -m radar serve {a.name}\nCV PDFs: people/{a.name}/output/cv/")
+
+
+def cmd_serve(a):
+    site = pdir_of(a.name) / "site"
+    if not (site / "index.html").exists():
+        sys.exit(f"No site yet. Run `python -m radar run {a.name}` first.")
+    url = f"http://localhost:{a.port}/"
+    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler) as srv:
+        print(f"Serving {site} at {url} (Ctrl+C to stop)")
+        if not a.no_browser:
+            webbrowser.open(url)
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+def main():
+    load_env()
+    ap = argparse.ArgumentParser(prog="radar", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check", help="check keys and tools").set_defaults(f=cmd_check)
+    p = sub.add_parser("init", help="read a CV and set up the search")
+    p.add_argument("name")
+    p.add_argument("--cv", required=True)
+    p.set_defaults(f=cmd_init)
+    p = sub.add_parser("render", help="re-render the CVs after editing cv_base.json")
+    p.add_argument("name")
+    p.set_defaults(f=cmd_render)
+    p = sub.add_parser("run", help="scan, research, pick, tailor and build the site")
+    p.add_argument("name")
+    p.add_argument("--contacts", action="store_true", help="also find people to write to and draft emails (off by default)")
+    p.add_argument("--skip-scan", action="store_true", help="reuse the last job scan (data/raw.json)")
+    p.set_defaults(f=cmd_run)
+    p = sub.add_parser("serve", help="open the results page")
+    p.add_argument("name")
+    p.add_argument("--port", type=int, default=8770)
+    p.add_argument("--no-browser", action="store_true")
+    p.set_defaults(f=cmd_serve)
+    a = ap.parse_args()
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()

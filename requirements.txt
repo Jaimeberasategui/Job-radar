@@ -1,0 +1,4 @@
+anthropic>=0.111.0
+pymupdf>=1.24
+# Only for rebuilding the map files (engine/build_geo.py):
+# shapely>=2.0
