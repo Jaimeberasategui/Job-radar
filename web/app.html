@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--land:light-dark(#fbfbf2,#16252d);--sea:light-dark(#bfe3ee,#0d1c24);--ink:light-dark(#13242e,#e8f0f2);--mute:light-dark(#4c5f69,#9fb3bc);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5cad);--rule:light-dark(#d9d8c8,#2c3f49);--card:light-dark(#ffffff,#1d2f38);--hot:light-dark(#f2c9a6,#5a3a26);--ok:light-dark(#1d7a4a,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif}
+a{color:var(--mag)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:980px;margin:0 auto}
+.kicker{margin:0 0 10px;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brown)}
+h1{font-weight:800;font-size:clamp(34px,5vw,58px);line-height:1.03;letter-spacing:-.02em;margin:0 0 14px;max-width:18ch;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 6px}
+h3{font-weight:800;font-size:18px;margin:0 0 4px}
+.lede{font-size:18px;max-width:60ch;margin:0;color:var(--mute)}
+.hero{background:var(--sea)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin-top:26px}
+.how div{background:var(--land);border-radius:10px;padding:14px 16px}
+.how b{display:block;font-size:15px}.how span{font-size:14px;color:var(--mute)}
+.how i{font-style:normal;font-weight:800;color:var(--mag);margin-right:6px}
+.drop{margin-top:26px;border:2px dashed color-mix(in srgb,var(--ink) 35%,transparent);border-radius:14px;background:var(--land);padding:22px;display:grid;gap:14px}
+.drop.over{border-color:var(--mag);background:color-mix(in srgb,var(--mag) 7%,var(--land))}
+.drop .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+label.f{display:grid;gap:4px;font-weight:600;font-size:14px}
+input[type=text],input[type=search]{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);min-height:44px}
+.btn{font:700 15px Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--ink);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.go{background:var(--mag);border-color:var(--mag);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.file{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.file b{font-size:15px}
+.muted{color:var(--mute);font-size:14px}
+.err{color:var(--mag);font-weight:700}
+.prev{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.q{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin-top:14px}
+.q h3 span{color:var(--mag);margin-right:8px}
+.q p.h{margin:0 0 12px;color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:600 15px Overpass,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--rule);background:var(--land);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--land);border-color:var(--ink)}
+.chip.x::after{content:" ×";opacity:.6}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.opt{display:block;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--land)}
+.opt:has(input:checked){border:2px solid var(--mag);padding:11px 13px}
+.opt input{accent-color:var(--mag);margin-right:6px}
+.opt small{display:block;color:var(--mute);font-size:13px;margin-left:22px}
+.add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.add input{flex:1;min-width:200px}
+.pay{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.pay input{flex:1;min-width:220px;accent-color:var(--mag)}.pay output{font-weight:800;font-size:20px;min-width:9ch}
+.tog{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600}.tog input{width:20px;height:20px;accent-color:var(--mag)}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;padding:6px 12px;border-radius:16px;background:var(--card);border:1px solid var(--rule)}
+.pill.ok{color:var(--ok)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--rule);border-top-color:var(--mag);animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.submit{position:sticky;bottom:0;background:linear-gradient(transparent,var(--land) 30%);padding:26px 0 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.steps{list-style:none;padding:0;margin:20px 0;display:grid;gap:8px}
+.steps li{display:flex;gap:12px;align-items:center;font-size:17px;padding:10px 14px;border-radius:10px;background:var(--card);border:1px solid var(--rule)}
+.steps li.done{color:var(--mute)}.steps li.done::before{content:"✓";color:var(--ok);font-weight:800;width:14px}
+.steps li.todo{opacity:.55}.steps li.todo::before{content:"";width:14px}
+.steps li.now{border:2px solid var(--mag);font-weight:700}
+pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;color:var(--mute);margin:0;max-height:10em;overflow:auto}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- 1. Intro and upload -->
+<main id="vIntro">
+<header class="band hero"><div class="wrap">
+  <p class="kicker">Job radar · runs on your computer</p>
+  <h1>Your next startup role, matched to your CV and to what you want.</h1>
+  <p class="lede">Upload your CV and answer six quick questions. The radar scans hundreds of startup jobs, scores each one on a match matrix built from your CV and your answers, picks your 15 best and writes a version of your CV for each, in your own format.</p>
+  <div class="how">
+    <div><b><i>1</i>Your CV</b><span>Read word for word, layout included. Nothing leaves your computer except the calls to Claude and the job search.</span></div>
+    <div><b><i>2</i>Six questions</b><span>Roles, places, company type, level, pay and what matters most. They set the weights of your matrix.</span></div>
+    <div><b><i>3</i>Your matches</b><span>15 picks with reasons, tailored CVs, 50 companies on a map, and the full matrix to explore.</span></div>
+  </div>
+  <form class="drop" id="drop">
+    <div class="file"><input type="file" id="cv" accept="application/pdf,.pdf" hidden>
+      <button type="button" class="btn" id="pick">Choose your CV (PDF)</button><b id="fname" class="muted">or drop it here</b></div>
+    <div class="row"><label class="f">Your first name<input type="text" id="name" autocomplete="given-name" placeholder="e.g. Alex" maxlength="30"></label>
+      <button type="submit" class="btn go" id="up" disabled>Start</button></div>
+    <p class="err" id="upErr" role="alert"></p>
+    <p class="muted" style="margin:0">A full run takes about 5–10 minutes and costs about $1–3 on your own Claude API and treg accounts.</p>
+  </form>
+  <div class="prev" id="prev"></div>
+</div></header>
+</main>
+
+<!-- 2. Questions -->
+<main id="vQ" hidden><div class="band"><div class="wrap">
+  <p class="kicker" id="qKick">A few questions</p>
+  <h2 id="qTitle">While I read your CV, tell me what you want.</h2>
+  <p style="margin:10px 0 0"><span class="pill" id="readPill"><span class="spin"></span> Reading your CV…</span></p>
+
+  <section class="q"><h3><span>1</span>Which roles do you want?</h3><p class="h">Suggestions come from your CV. Pick any, or add your own.</p>
+    <div class="chips" id="roles"><span class="muted">Suggestions appear once your CV is read.</span></div>
+    <div class="add"><input type="text" id="roleIn" placeholder="Add a role, e.g. Revenue operations" maxlength="60"><button type="button" class="btn" id="roleAdd">Add</button></div></section>
+
+  <section class="q"><h3><span>2</span>Where do you want to work?</h3><p class="h">The first place you pick is your priority. Add any city as “City, Country”.</p>
+    <div class="chips" id="places"><span class="muted">Places appear once your CV is read.</span></div>
+    <div class="add"><input type="text" id="cityIn" placeholder="e.g. Valencia, Spain" maxlength="80"><button type="button" class="btn" id="cityAdd">Add</button></div>
+    <label class="tog"><input type="checkbox" id="remote" checked> Open to remote roles</label></section>
+
+  <section class="q"><h3><span>3</span>What kind of company?</h3>
+    <div class="opts" id="stage">
+      <label class="opt"><input type="radio" name="stage" value="early">Early-stage startup<small>Small team, seed to Series A</small></label>
+      <label class="opt"><input type="radio" name="stage" value="scaleup">Scale-up<small>Funded and growing past ~200 people</small></label>
+      <label class="opt"><input type="radio" name="stage" value="startups" checked>Any startup<small>Both of these</small></label>
+      <label class="opt"><input type="radio" name="stage" value="any">Open to anything<small>Corporates too</small></label>
+    </div></section>
+
+  <section class="q"><h3><span>4</span>What level?</h3>
+    <div class="opts" id="level">
+      <label class="opt"><input type="radio" name="level" value="internship">Internship is fine<small>Don't hide internships</small></label>
+      <label class="opt"><input type="radio" name="level" value="entry" checked>Entry-level<small>Graduate, junior, associate</small></label>
+      <label class="opt"><input type="radio" name="level" value="experienced">Some experience<small>2–4 years in</small></label>
+    </div></section>
+
+  <section class="q"><h3><span>5</span>Minimum pay?</h3><p class="h">Gross per year. Roles without posted pay are still shown.</p>
+    <div class="pay"><input type="range" id="pay" min="0" max="100" step="5" value="0" aria-label="Minimum pay in thousands of euros"><output id="payOut">No minimum</output></div></section>
+
+  <section class="q"><h3><span>6</span>What matters most?</h3><p class="h">Pick up to three. They weigh more in your match matrix.</p>
+    <div class="chips" id="prio">
+      <button type="button" class="chip" data-k="cv" aria-pressed="false">Fit with my experience</button>
+      <button type="button" class="chip" data-k="role" aria-pressed="false">The right role</button>
+      <button type="button" class="chip" data-k="place" aria-pressed="false">Location</button>
+      <button type="button" class="chip" data-k="stage" aria-pressed="false">Company type</button>
+      <button type="button" class="chip" data-k="pay" aria-pressed="false">Pay</button>
+      <button type="button" class="chip" data-k="growth" aria-pressed="false">A fast-growing company</button>
+    </div></section>
+
+  <section class="q"><h3><span>+</span>Anything to avoid? <span class="muted" style="color:var(--mute);font-weight:400">(optional)</span></h3>
+    <input type="text" id="avoid" placeholder="Industries or words, e.g. gambling, crypto, cold calling" style="width:100%" maxlength="300"></section>
+
+  <div class="submit">
+    <button type="button" class="btn go" id="go">Find my matches</button>
+    <label class="tog" id="reuseWrap" hidden style="margin:0"><input type="checkbox" id="reuse"> Reuse my last job search (faster, no scan cost)</label>
+    <span class="err" id="qErr" role="alert"></span>
+  </div>
+</div></div></main>
+
+<!-- 3. Running -->
+<main id="vRun" hidden><div class="band"><div class="wrap">
+  <p class="kicker">Working on it</p>
+  <h2 id="runTitle">Finding your matches</h2>
+  <p class="lede">Usually 5–10 minutes. You can leave this tab open; the page opens your results when they're ready.</p>
+  <ul class="steps" id="steps"></ul>
+  <pre class="tail" id="tail"></pre>
+  <div id="runErr" hidden style="margin-top:16px"><p class="err" id="runErrMsg"></p><button type="button" class="btn go" id="retry">Try again</button> <a class="btn" href="/">Start over</a></div>
+</div></div></main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const params=new URLSearchParams(location.search);
+let slug=params.get("p"),file=null,S=null,timer=null,editing=params.has("edit");
+const ROLES=new Map(),PLACES=new Map();let placeOrder=[];
+const views=["vIntro","vQ","vRun"];
+const show=v=>{for(const x of views)$("#"+x).hidden=x!==v;window.scrollTo(0,0)};
+
+/* ---------- intro ---------- */
+fetch("/api/people").then(r=>r.json()).then(d=>{
+  if(!d.people.length)return;
+  $("#prev").innerHTML=`<span class="muted">Continue:</span>`+d.people.map(p=>p.has_site
+    ?`<a class="btn" href="/p/${esc(p.slug)}/">${esc(p.name.split(" ")[0])} (${esc(p.slug)}) · results</a><a class="btn" href="/?p=${esc(p.slug)}&edit=1">Change answers</a>`
+    :`<a class="btn" href="/?p=${esc(p.slug)}">${esc(p.name)}</a>`).join("");
+});
+const setFile=f=>{if(!f)return;file=f;$("#fname").textContent=f.name;$("#fname").classList.remove("muted");$("#upErr").textContent=f.type&&f.type!=="application/pdf"?"That doesn't look like a PDF.":"";check()};
+const check=()=>{$("#up").disabled=!(file&&$("#name").value.trim())};
+$("#pick").onclick=()=>$("#cv").click();
+$("#cv").onchange=e=>setFile(e.target.files[0]);
+$("#name").oninput=check;
+const drop=$("#drop");
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>setFile(e.dataTransfer.files[0]));
+drop.onsubmit=async e=>{e.preventDefault();$("#up").disabled=true;$("#upErr").textContent="";
+  try{const r=await fetch("/api/upload?name="+encodeURIComponent($("#name").value.trim()),{method:"POST",body:file,headers:{"Content-Type":"application/pdf"}});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);
+    slug=d.slug;history.replaceState(null,"","/?p="+slug);editing=true;show("vQ");poll()}
+  catch(err){$("#upErr").textContent=err.message;$("#up").disabled=false}};
+
+/* ---------- questions ---------- */
+function chip(k,label,on,removable){return `<button type="button" class="chip${removable?" x":""}" data-k="${esc(k)}" aria-pressed="${on}">${esc(label)}</button>`}
+function drawRoles(){$("#roles").innerHTML=ROLES.size?[...ROLES].map(([k,v])=>chip(k,k,v.on,v.custom)).join(""):`<span class="muted">Suggestions appear once your CV is read.</span>`}
+function drawPlaces(){$("#places").innerHTML=placeOrder.length?placeOrder.map(k=>{const v=PLACES.get(k);const i=v.on?placeOrder.filter(x=>PLACES.get(x).on).indexOf(k)+1:0;
+  return chip(k,(i===1?"★ ":"")+k,v.on,v.custom)}).join(""):`<span class="muted">Places appear once your CV is read.</span>`}
+$("#roles").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const v=ROLES.get(b.dataset.k);if(v.custom&&v.on){ROLES.delete(b.dataset.k)}else v.on=!v.on;drawRoles()};
+$("#places").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const k=b.dataset.k,v=PLACES.get(k);
+  if(v.custom&&v.on){PLACES.delete(k);placeOrder=placeOrder.filter(x=>x!==k)}else{v.on=!v.on;if(v.on){placeOrder=placeOrder.filter(x=>x!==k);const firstOff=placeOrder.findIndex(x=>!PLACES.get(x).on);placeOrder.splice(firstOff<0?placeOrder.length:firstOff,0,k)}}drawPlaces()};
+const addRole=()=>{const v=$("#roleIn").value.trim();if(v&&!ROLES.has(v)){ROLES.set(v,{on:true,custom:true});drawRoles()}$("#roleIn").value=""};
+$("#roleAdd").onclick=addRole;$("#roleIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addRole()}};
+const addCity=()=>{const v=$("#cityIn").value.trim();if(!v)return;if(!v.includes(",")){$("#qErr").textContent="Write the city as “City, Country”.";return}
+  const k=v.split(",")[0].trim();if(!PLACES.has(k)){PLACES.set(k,{on:true,custom:true,full:v});placeOrder.push(k)}$("#cityIn").value="";$("#qErr").textContent="";drawPlaces()};
+$("#cityAdd").onclick=addCity;$("#cityIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addCity()}};
+$("#pay").oninput=e=>{const v=+e.target.value;$("#payOut").textContent=v?`€${v}k +`:"No minimum"};
+$("#prio").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const on=b.getAttribute("aria-pressed")==="true";
+  if(!on&&$("#prio").querySelectorAll("[aria-pressed=true]").length>=3){$("#qErr").textContent="Pick up to three.";return}
+  $("#qErr").textContent="";b.setAttribute("aria-pressed",String(!on))};
+
+function fillFrom(s){ // suggestions from the CV, then earlier answers on top
+  const P=s.profile||{},A=s.answers;
+  if(!ROLES.size){const sug=P.role_suggestions||P.role_labels||[];const chosen=A?.roles||sug;
+    for(const r of sug)ROLES.set(r,{on:chosen.includes(r),custom:false});for(const r of chosen)if(!ROLES.has(r))ROLES.set(r,{on:true,custom:true});drawRoles()}
+  if(!placeOrder.length&&s.places.length){const pl=s.places.filter(p=>p.bucket!=="remote");const chosen=A?.places||pl.map(p=>p.label);
+    for(const p of pl){PLACES.set(p.label,{on:chosen.includes(p.label),custom:false})}
+    for(const c of A?.extra_cities||[]){const k=c.split(",")[0].trim();PLACES.set(k,{on:true,custom:true,full:c})}
+    placeOrder=[...chosen.filter(k=>PLACES.has(k)),...(A?.extra_cities||[]).map(c=>c.split(",")[0].trim()),...pl.map(p=>p.label).filter(k=>!chosen.includes(k))];
+    placeOrder=[...new Set(placeOrder)];drawPlaces()}
+  if(A&&!fillFrom.done){fillFrom.done=true;
+    $("#remote").checked=A.remote!==false;
+    for(const k of ["stage","level"]){const el=document.querySelector(`input[name=${k}][value="${A[k]}"]`);if(el)el.checked=true}
+    $("#pay").value=A.salary_min_k||0;$("#pay").oninput({target:$("#pay")});
+    for(const b of $("#prio").children)b.setAttribute("aria-pressed",String((A.priorities||[]).includes(b.dataset.k)));
+    $("#avoid").value=A.avoid||""}
+  if(P.first_name){$("#qKick").textContent=`Hi ${P.first_name}`;$("#qTitle").textContent=editing&&A?"Change what you're looking for.":"Your CV is read. Now tell me what you want."}
+  $("#reuseWrap").hidden=!s.has_scan;
+}
+$("#go").onclick=async()=>{
+  const roles=[...ROLES].filter(([,v])=>v.on).map(([k])=>k),on=placeOrder.filter(k=>PLACES.get(k).on);
+  if(!$("#remote").checked&&!on.length&&placeOrder.length){$("#qErr").textContent="Pick at least one place, or say you're open to remote.";return}
+  const a={roles,places:on.filter(k=>!PLACES.get(k).custom),extra_cities:on.filter(k=>PLACES.get(k).custom).map(k=>PLACES.get(k).full),
+    remote:$("#remote").checked,stage:document.querySelector("input[name=stage]:checked").value,level:document.querySelector("input[name=level]:checked").value,
+    salary_min_k:+$("#pay").value,priorities:[...$("#prio").querySelectorAll("[aria-pressed=true]")].map(b=>b.dataset.k),avoid:$("#avoid").value.trim(),
+    reuse_scan:$("#reuse").checked};
+  if(a.places.length===0&&a.extra_cities.length===0&&placeOrder.length===0)delete a.places;
+  $("#go").disabled=true;
+  try{const r=await fetch("/api/answers/"+slug,{method:"POST",body:JSON.stringify(a),headers:{"Content-Type":"application/json"}});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);editing=false;S=d;render()}
+  catch(err){$("#qErr").textContent=err.message}finally{$("#go").disabled=false}};
+
+/* ---------- running ---------- */
+function drawRun(s){const pr=s.progress,st=s.state||{};
+  const reading=st.stage==="reading";
+  const steps=reading?["Reading your CV"]:(st.answered&&!st.read?["Reading your CV",...pr.steps]:pr.steps);
+  $("#runTitle").textContent=reading?"Reading your CV":"Finding your matches";
+  $("#steps").innerHTML=steps.map(l=>{const c=pr.done.includes(l)?"done":(l===pr.current||(reading&&l==="Reading your CV"))?"now":"todo";
+    return `<li class="${c}">${c==="now"?'<span class="spin"></span>':""}${esc(l)}</li>`}).join("");
+  $("#tail").textContent=pr.tail.join("\n");
+  $("#runErr").hidden=st.stage!=="error";$("#runErrMsg").textContent=st.error||"";
+}
+$("#retry").onclick=async()=>{await fetch("/api/retry/"+slug,{method:"POST"});poll()};
+
+function render(){const st=S.state||{};
+  if(st.stage==="done"&&!editing){location.href=`/p/${slug}/`;return}
+  if(editing||st.stage==="questions"||(st.stage==="reading"&&!st.answered)){
+    show("vQ");fillFrom(S);
+    const pill=$("#readPill");
+    if(st.stage==="error"){pill.className="pill";pill.innerHTML=`<span class="err">Couldn't read the CV: ${esc(st.error)}</span>`}
+    else if(st.read||S.profile?.name){pill.className="pill ok";pill.textContent=`✓ CV read: ${S.profile.name||""}`}
+    else{pill.className="pill";pill.innerHTML='<span class="spin"></span> Reading your CV… about a minute'}
+    if(st.answered&&!st.read&&!editing){show("vRun");drawRun(S)}
+  }else{show("vRun");drawRun(S)}
+}
+async function poll(){clearTimeout(timer);
+  try{const r=await fetch("/api/state/"+slug);if(r.status===404){history.replaceState(null,"","/");show("vIntro");return}S=await r.json();render()}catch(e){}
+  const st=S?.state||{};if(!(st.stage==="done"&&!editing)&&st.stage!=="error")timer=setTimeout(poll,2000);
+  else if(st.stage==="error"&&!editing)show("vRun");
+}
+if(slug)poll();else show("vIntro");
+}
+</script>
+</body>
+</html>

@@ -19,10 +19,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, SHARED, SITE, load as _load, profile  # noqa: E402
+from match import CRITERIA, STAGE_TABLE, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
 
 P = profile()
 KEEP_COMPANIES, PER_COMPANY, CLASSIFY_POOL, SHORT_PER_BUCKET = P.get("keep_companies", 50), 3, 300, 9
 LOC = {l["label"]: l for l in P["locations"]}
+PREF = prefs(P)
+WEIGHTS = weights(PREF)
+STEMS = role_stems(PREF["roles"])
 SHARED_FILES = {"companies.json", "growth.json", "salary.json"}
 
 
@@ -48,7 +52,6 @@ STARTUP_TEXT = (r"start-?up|scale-?up|series [a-d]\b|seed (round|stage|funded)|p
 CORP_TEXT = r"fortune 500|multinational|global leader|more than \d{2},?\d{3} (employees|people)|over \d{2},?\d{3} employees|listed on"
 AGENCY_NAME = r"recruit|staffing|talent|hays|randstad|adecco|michael page|page group|robert half|manpower|jobgether|hiring|headhunt|search partners|crossover|outsourc"
 AGENCY_INDUSTRY = r"staffing and recruiting|human resources services"
-TYPE_POINTS = {"startup": 22, "scaleup": 22, "other": 0, "corporate": -10, "agency": -22}
 
 PROFILE_PLUS = [tuple(x) for x in P.get("skills_plus", [])]
 HEAVY_DEV = r"\b(java|kotlin|golang|\bgo\b|c\+\+|c#|\.net|rust|kubernetes|terraform|react native|ios|android|embedded)\b"
@@ -117,82 +120,111 @@ def bucket_of(job, remote, hybrid):
 
 
 def score(job, companies, growth):
+    """Score one job on the match matrix (see match.py). Returns the weighted total and the parts."""
     title, desc = job.get("title") or "", job.get("description") or ""
     tl, dl = title.lower(), desc.lower()
-    s, why = 36, []
+    why = []
     cat = categorize(title)
-    s += {"Other": -25, "Hybrid": 9, "Operations": 4, "Product": 4, "Developer": -2}[cat]
     if cat == "Hybrid":
         why.append("tech × business")
+    # cv: skills, seniority, years, languages
+    cv = 45
     if re.search(INTERN, tl):
-        s -= 30; why.append("internship")
+        if PREF["level"] == "internship":
+            cv += 10; why.append("internship")
+        else:
+            cv -= 35; why.append("internship")
     if re.search(SENIOR_TITLE, tl):
-        s -= 26; why.append("senior title")
+        cv -= 20 if PREF["level"] == "experienced" else 35; why.append("senior title")
     elif re.search(JUNIOR_TITLE, tl):
-        s += 8; why.append("junior-friendly title")
+        cv += 4 if PREF["level"] == "experienced" else 10; why.append("junior-friendly title")
     sen = (job.get("seniority") or "").lower()
-    s += {"entry level": 6, "associate": 6, "director": -25, "executive": -25, "mid-senior level": -4}.get(sen, 0)
+    cv += {"entry level": 6, "associate": 6, "director": -30, "executive": -30, "mid-senior level": -6}.get(sen, 0)
     yrs = years_required(desc)
     have = P.get("years_experience", 1)
     if yrs is not None:
         if yrs <= have + 1:
-            s += 8; why.append(f"asks {yrs}+ yr")
+            cv += 8; why.append(f"asks {yrs}+ yr")
         elif yrs == have + 2:
-            s -= 6; why.append("asks 3+ yrs")
+            cv -= 8; why.append(f"asks {yrs}+ yrs")
         else:
-            s -= 20; why.append(f"asks {yrs}+ yrs")
+            cv -= 25; why.append(f"asks {yrs}+ yrs")
     if cat == "Developer" and P.get("developer_light_only") and re.search(HEAVY_DEV, dl):
-        s -= 10
-    # profile match
+        cv -= 12
     fit = 0
     for rx, pts, label in PROFILE_PLUS:
         if re.search(rx, dl) or re.search(rx, tl):
             fit += pts
             if pts >= 4 and len(why) < 6:
                 why.append(label)
-    s += min(fit, 20)
-    # language gates
+    cv += min(fit, 20) * 2
+    gated = False
     for rx, label in LANG_GATE:
         if re.search(rx, dl):
-            s -= 25; why.insert(0, label); break
+            cv -= 45; gated = True; why.insert(0, label); break
     else:
         sample = dl[:1500]
         if len(re.findall(GERMAN_WORDS, sample)) > 12:
-            s -= 18; why.insert(0, "posting in German")
+            cv -= 35; gated = True; why.insert(0, "posting in German")
         elif len(re.findall(DUTCH_WORDS, sample)) > 10:
-            s -= 18; why.insert(0, "posting in Dutch")
-    # company
+            cv -= 35; gated = True; why.insert(0, "posting in Dutch")
+    # role
+    role = role_score(title, desc, cat, STEMS)
     name = job.get("company") or ""
-    known = companies.get(name) or {}
-    ctype = known.get("type") or company_guess(job)
-    s += TYPE_POINTS.get(ctype, 0)
-    if ctype == "agency" and re.search(r"startup|scale-up|venture", known.get("note", ""), re.I):
-        s += 26; why.insert(0, "recruiter for a startup")
-    if ctype in ("startup", "scaleup"):
-        why.insert(0, ctype)
-    g = (growth.get(name) or {}).get("growth_12m_pct")
-    if isinstance(g, (int, float)):
-        if g >= 20:
-            s += 10; why.insert(0, f"headcount +{g:.0f}% in 12 mo")
-        elif g >= 5:
-            s += 5; why.insert(0, f"headcount +{g:.0f}% in 12 mo")
-        elif g <= -5:
-            s -= 12; why.insert(0, f"headcount {g:.0f}% in 12 mo")
-    # salary
-    sal = salary_eur(job)
-    if sal:
-        s += 8 if sal[1] >= 45 else 4 if sal[1] >= 35 else -6
-    # the person's priority location
-    s += LOC.get(job["region"], {}).get("boost", 0)
-    try:
-        if (date.today() - date.fromisoformat(job.get("posted_on") or "")).days <= 2:
-            s += 3; why.append("fresh")
-    except ValueError:
-        pass
+    avoid_hit = next((w for w in PREF["avoid"] if w in (tl + " " + name.lower() + " " + (job.get("industries") or "").lower())), None)
+    if avoid_hit:
+        role = 0; why.insert(0, f"you said avoid: {avoid_hit}")
+    # place
     blob = (job.get("location") or "") + " " + dl[:2500]
     remote = bool(re.search(r"\bremote\b|remoto|teletrabajo|work from home|fully distributed", blob))
     hybrid = bool(re.search(r"\bhybrid\b|híbrido|hibrido", blob))
-    return max(0, min(100, s)), cat, ctype, why, remote, hybrid, yrs, sal
+    loc = LOC.get(job["region"], {})
+    if remote and PREF["remote"]:
+        place = 90
+    elif loc.get("bucket") == P["buckets"][0]["id"]:
+        place = min(100, 70 + 3 * loc.get("boost", 0))
+    elif loc.get("bucket") == "remote":
+        place = 55
+    else:
+        place = 65 + (10 if hybrid else 0)
+    # stage
+    known = companies.get(name) or {}
+    ctype = known.get("type") or company_guess(job)
+    stage = STAGE_TABLE[PREF["stage"]].get(ctype, 50)
+    startup_recruiter = ctype == "agency" and re.search(r"startup|scale-up|venture", known.get("note", ""), re.I)
+    if startup_recruiter:
+        stage = 70; why.insert(0, "recruiter for a startup")
+    if ctype in ("startup", "scaleup"):
+        why.insert(0, ctype)
+    # growth
+    g = (growth.get(name) or {}).get("growth_12m_pct")
+    if isinstance(g, (int, float)):
+        gr = 100 if g >= 20 else 80 if g >= 5 else 60 if g >= 0 else 35 if g > -5 else 15
+        if abs(g) >= 5:
+            why.insert(0, f"headcount {g:+.0f}% in 12 mo")
+    else:
+        gr = 50
+    # pay
+    sal = salary_eur(job)
+    if sal:
+        floor = PREF["min_k"] or 30
+        pay = 100 if sal[1] >= floor + 10 else 85 if sal[1] >= floor else clamp(85 - (floor - sal[1]) * 4)
+    else:
+        pay = 50
+    m = {"cv": clamp(cv), "role": role, "place": place, "stage": stage, "pay": pay, "growth": gr}
+    s = combine(m, WEIGHTS)
+    if gated:
+        s -= 12
+    if ctype == "agency" and not startup_recruiter:
+        s -= 15
+    if cat == "Other" or avoid_hit:
+        s -= 15
+    try:
+        if (date.today() - date.fromisoformat(job.get("posted_on") or "")).days <= 2:
+            s += 2; why.append("fresh")
+    except ValueError:
+        pass
+    return clamp(s), cat, ctype, why, remote, hybrid, yrs, sal, m
 
 
 def scored_jobs():
@@ -204,8 +236,8 @@ def scored_jobs():
         if key in dupes:
             continue
         dupes.add(key)
-        sc, cat, ctype, why, remote, hybrid, yrs, sal = score(j, companies, growth)
-        rows.append(dict(sc=sc, cat=cat, ctype=ctype, why=why, remote=remote, hybrid=hybrid, yrs=yrs, sal=sal, j=j,
+        sc, cat, ctype, why, remote, hybrid, yrs, sal, m = score(j, companies, growth)
+        rows.append(dict(sc=sc, m=m, cat=cat, ctype=ctype, why=why, remote=remote, hybrid=hybrid, yrs=yrs, sal=sal, j=j,
                          bucket=bucket_of(j, remote, hybrid)))
     rows.sort(key=lambda r: -r["sc"])
     return raw, companies, rows
@@ -235,7 +267,7 @@ def main():
                 b.append({"id": str(j.get("job_id")), "score": r["sc"], "title": j.get("title"), "company": j.get("company"),
                           "location": j.get("location"), "region": j.get("region"), "ctype": r["ctype"],
                           "domain": (companies.get(j.get("company") or "") or {}).get("domain"),
-                          "salary_eur_k": r["sal"], "why": r["why"],
+                          "salary_eur_k": r["sal"], "why": r["why"], "match": r["m"],
                           "desc": re.sub(r"\s+", " ", j.get("description") or "")[:1800], "url": j.get("url")})
         (DATA / "shortlist.json").write_text(json.dumps(short, ensure_ascii=False, indent=1), encoding="utf-8")
         for k, v in short.items():
@@ -264,7 +296,7 @@ def main():
             "id": jid, "title": j.get("title"), "company": j.get("company"), "location": j.get("location"),
             "region": j.get("region"), "bucket": r["bucket"], "url": j.get("url"), "posted": j.get("posted_on"),
             "category": r["cat"], "ctype": r["ctype"], "note": (companies.get(j.get("company") or "") or {}).get("note", ""),
-            "score": r["sc"], "why": r["why"][:6], "remote": r["remote"], "hybrid": r["hybrid"], "years": r["yrs"],
+            "score": r["sc"], "match": r["m"], "why": r["why"][:6], "remote": r["remote"], "hybrid": r["hybrid"], "years": r["yrs"],
             "seniority": j.get("seniority"), "industry": j.get("industries"),
             "salary": None if sal in (None, "None", "") else sal, "salary_eur_k": r["sal"],
             "desc": re.sub(r"\s+", " ", j.get("description") or "")[:900],
@@ -278,6 +310,9 @@ def main():
         "growth": {k: v for k, v in load("growth.json", {}).items() if k.lower() in per_co},
         "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "languages_label", "places_label",
                                          "role_labels", "buckets", "picks_per_bucket")},
+        "preferences": P.get("preferences"),
+        "matrix": {"criteria": [{"id": k, "label": l, "weight": WEIGHTS[k]} for k, l in CRITERIA],
+                   "priorities": PREF["priorities"]},
         "jobs": out,
     }
     (SITE / "jobs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

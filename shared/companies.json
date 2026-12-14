@@ -1362,5 +1362,1060 @@
 "Grand Circle Corporation": {
 "type": "corporate",
 "note": ""
+},
+"Prosper AI": {
+"type": "startup",
+"note": "Healthcare voice AI agents, early-stage",
+"domain": "getprosper.ai"
+},
+"HOLY": {
+"type": "startup",
+"note": "Functional drinks brand, growth-stage",
+"domain": "weareholy.com"
+},
+"Melotech": {
+"type": "startup",
+"note": "AI music/media creation startup"
+},
+"Emerton": {
+"type": "corporate",
+"note": "Strategy consulting group, data unit",
+"domain": "emerton.co"
+},
+"Ortus Health": {
+"type": "startup",
+"note": "GP practice admin services startup"
+},
+"Viamedis": {
+"type": "corporate",
+"note": "Health third-party payment operator",
+"domain": "viamedis.fr"
+},
+"AGM SOLUTIONS": {
+"type": "agency",
+"note": "Italian IT consulting services"
+},
+"THEKER Robotics": {
+"type": "startup",
+"note": "AI robotics, early-stage"
+},
+"HARTING Technology Group": {
+"type": "corporate",
+"note": "Industrial connectivity manufacturer",
+"domain": "harting.com"
+},
+"Havas Business Science": {
+"type": "corporate",
+"note": "Havas data marketing agency"
+},
+"Civitta": {
+"type": "corporate",
+"note": "CEE management consulting firm",
+"domain": "civitta.com"
+},
+"Redslim": {
+"type": "other",
+"note": "Market data management services",
+"domain": "redslim.com"
+},
+"Puig": {
+"type": "corporate",
+"note": "Listed beauty and fashion group",
+"domain": "puig.com"
+},
+"Spaulding Ridge": {
+"type": "corporate",
+"note": "Business and tech consultancy",
+"domain": "spauldingridge.com"
+},
+"Eurofins": {
+"type": "corporate",
+"note": "Listed testing laboratories group",
+"domain": "eurofins.com"
+},
+"Crédit Mutuel Asset Management": {
+"type": "corporate",
+"note": "Bank-owned asset manager",
+"domain": "creditmutuel-am.eu"
+},
+"28X": {
+"type": "startup",
+"note": "Women's health tracking app"
+},
+"Foot Locker EMEA": {
+"type": "corporate",
+"note": "Sneaker retail chain",
+"domain": "footlocker.com"
+},
+"STORM GROUP": {
+"type": "agency",
+"note": "IT/data consulting services"
+},
+"Lexroom": {
+"type": "startup",
+"note": "Legal AI startup, Italy",
+"domain": "lexroom.ai"
+},
+"Celonis": {
+"type": "scaleup",
+"note": "Process mining software scaleup",
+"domain": "celonis.com"
+},
+"Air France": {
+"type": "corporate",
+"note": "National airline",
+"domain": "airfrance.com"
+},
+"Bertrandt Group": {
+"type": "corporate",
+"note": "Engineering services provider",
+"domain": "bertrandt.com"
+},
+"Actinvision": {
+"type": "agency",
+"note": "Data/BI consulting firm",
+"domain": "actinvision.com"
+},
+"Munich Re": {
+"type": "corporate",
+"note": "Global reinsurance group",
+"domain": "munichre.com"
+},
+"Johnson & Johnson Innovative Medicine": {
+"type": "corporate",
+"note": "Pharma division of J&J",
+"domain": "jnj.com"
+},
+"Sage": {
+"type": "corporate",
+"note": "Listed business software company",
+"domain": "sage.com"
+},
+"Deutsche Bank": {
+"type": "corporate",
+"note": "Global investment bank",
+"domain": "db.com"
+},
+"UNIQLO": {
+"type": "corporate",
+"note": "Global apparel retailer",
+"domain": "uniqlo.com"
+},
+"OECD - OCDE": {
+"type": "other",
+"note": "International policy organisation",
+"domain": "oecd.org"
+},
+"ALTEN": {
+"type": "corporate",
+"note": "Engineering and IT consulting",
+"domain": "alten.com"
+},
+"Airbus Defence and Space": {
+"type": "corporate",
+"note": "Aerospace and defence division",
+"domain": "airbus.com"
+},
+"OCX": {
+"type": "other",
+"note": "Unclear data employer"
+},
+"Business Software Group (BSG)": {
+"type": "other",
+"note": "Business software group"
+},
+"Vialto Poland": {
+"type": "corporate",
+"note": "Global mobility tax services",
+"domain": "vialtopartners.com"
+},
+"LHH": {
+"type": "agency",
+"note": "Recruitment and staffing firm",
+"domain": "lhh.com"
+},
+"Volkswagen Financial Services Spain": {
+"type": "corporate",
+"note": "Automotive financial services",
+"domain": "vwfs.es"
+},
+"Ubisoft": {
+"type": "corporate",
+"note": "Listed video game publisher",
+"domain": "ubisoft.com"
+},
+"Seequalis": {
+"type": "agency",
+"note": "AI adoption consultancy"
+},
+"Refresco": {
+"type": "corporate",
+"note": "Beverage bottling manufacturer",
+"domain": "refresco.com"
+},
+"TotalEnergies": {
+"type": "corporate",
+"note": "Global energy major",
+"domain": "totalenergies.com"
+},
+"Compass Lexecon": {
+"type": "corporate",
+"note": "Economic consulting firm",
+"domain": "compasslexecon.com"
+},
+"Tetra Pak": {
+"type": "corporate",
+"note": "Food packaging multinational",
+"domain": "tetrapak.com"
+},
+"Glovo": {
+"type": "scaleup",
+"note": "Delivery app, Delivery Hero-owned",
+"domain": "glovoapp.com"
+},
+"Bunge": {
+"type": "corporate",
+"note": "Agribusiness commodities giant",
+"domain": "bunge.com"
+},
+"Synopsys Inc": {
+"type": "corporate",
+"note": "Listed EDA software company",
+"domain": "synopsys.com"
+},
+"PwC España": {
+"type": "corporate",
+"note": "Big Four professional services",
+"domain": "pwc.es"
+},
+"AIT Worldwide Logistics": {
+"type": "corporate",
+"note": "Global freight forwarder",
+"domain": "aitworldwide.com"
+},
+"Visa": {
+"type": "corporate",
+"note": "Global payments network",
+"domain": "visa.com"
+},
+"Sibylone": {
+"type": "agency",
+"note": "IT/finance consulting firm",
+"domain": "sibylone.com"
+},
+"Agilent Technologies": {
+"type": "corporate",
+"note": "Life science instruments maker",
+"domain": "agilent.com"
+},
+"NielsenIQ": {
+"type": "corporate",
+"note": "Consumer market research",
+"domain": "nielseniq.com"
+},
+"Ipsen": {
+"type": "corporate",
+"note": "Listed biopharma company",
+"domain": "ipsen.com"
+},
+"Schneider Electric": {
+"type": "corporate",
+"note": "Energy management multinational",
+"domain": "se.com"
+},
+"RED Global": {
+"type": "agency",
+"note": "SAP IT staffing firm",
+"domain": "redglobal.com"
+},
+"Brooks Running": {
+"type": "corporate",
+"note": "Running shoe brand",
+"domain": "brooksrunning.com"
+},
+"MN8 Energy": {
+"type": "corporate",
+"note": "US renewable energy producer",
+"domain": "mn8energy.com"
+},
+"BBVA": {
+"type": "corporate",
+"note": "Spanish multinational bank",
+"domain": "bbva.com"
+},
+"Greenvolt Group": {
+"type": "corporate",
+"note": "Renewable energy group",
+"domain": "greenvolt.com"
+},
+"Oesia": {
+"type": "corporate",
+"note": "Spanish tech and engineering group",
+"domain": "oesia.com"
+},
+"ECOEMBES": {
+"type": "other",
+"note": "Non-profit packaging recycling",
+"domain": "ecoembes.com"
+},
+"Keylime Consultants": {
+"type": "agency",
+"note": "Workday consulting partner"
+},
+"Minsait": {
+"type": "corporate",
+"note": "Indra's IT consulting arm",
+"domain": "minsait.com"
+},
+"Cegid": {
+"type": "corporate",
+"note": "Business management software",
+"domain": "cegid.com"
+},
+"Invenia Search": {
+"type": "agency",
+"note": "Executive search recruiter"
+},
+"Talan": {
+"type": "corporate",
+"note": "Tech consulting group",
+"domain": "talan.com"
+},
+"Medtronic": {
+"type": "corporate",
+"note": "Medical device multinational",
+"domain": "medtronic.com"
+},
+"Sonova Group": {
+"type": "corporate",
+"note": "Hearing care multinational",
+"domain": "sonova.com"
+},
+"agap2 Spain": {
+"type": "agency",
+"note": "Engineering/IT consulting staffing",
+"domain": "agap2.es"
+},
+"Thunes": {
+"type": "scaleup",
+"note": "Cross-border payments network",
+"domain": "thunes.com"
+},
+"EY": {
+"type": "corporate",
+"note": "Big Four professional services",
+"domain": "ey.com"
+},
+"LCL": {
+"type": "corporate",
+"note": "French retail bank",
+"domain": "lcl.fr"
+},
+"BPCE Solutions informatiques": {
+"type": "corporate",
+"note": "BPCE group IT subsidiary"
+},
+"Parfums Christian Dior": {
+"type": "corporate",
+"note": "LVMH luxury fragrance house",
+"domain": "dior.com"
+},
+"Akiem": {
+"type": "corporate",
+"note": "Rolling stock leasing company",
+"domain": "akiem.com"
+},
+"Deliveroo": {
+"type": "corporate",
+"note": "Listed food delivery platform",
+"domain": "deliveroo.com"
+},
+"IBM": {
+"type": "corporate",
+"note": "Global technology company",
+"domain": "ibm.com"
+},
+"Cognizant": {
+"type": "corporate",
+"note": "IT services multinational",
+"domain": "cognizant.com"
+},
+"Reed Professional Services": {
+"type": "agency",
+"note": "Recruitment/outsourcing services",
+"domain": "reed.com"
+},
+"3HORIZONS": {
+"type": "other",
+"note": "Unclear consultancy employer"
+},
+"Creative Artists Agency": {
+"type": "corporate",
+"note": "Talent and sports agency",
+"domain": "caa.com"
+},
+"STRATOS Technologies": {
+"type": "startup",
+"note": "Early-stage tech startup"
+},
+"Flow Traders": {
+"type": "corporate",
+"note": "Listed proprietary trading firm",
+"domain": "flowtraders.com"
+},
+"Alistar": {
+"type": "other",
+"note": "Unclear employer"
+},
+"APG": {
+"type": "corporate",
+"note": "Dutch pension fund manager",
+"domain": "apg.nl"
+},
+"DRiV": {
+"type": "corporate",
+"note": "Auto parts, Tenneco unit"
+},
+"Trengo": {
+"type": "scaleup",
+"note": "Customer messaging SaaS",
+"domain": "trengo.com"
+},
+"R+V Versicherung": {
+"type": "corporate",
+"note": "German insurance group",
+"domain": "ruv.de"
+},
+"Beter Horen": {
+"type": "corporate",
+"note": "Dutch hearing care retailer",
+"domain": "beterhoren.nl"
+},
+"Capgemini Engineering": {
+"type": "corporate",
+"note": "Engineering services, Capgemini",
+"domain": "capgemini.com"
+},
+"dnevo Partners": {
+"type": "agency",
+"note": "Recruitment agency",
+"domain": "dnevopartners.com"
+},
+"Pulse Group": {
+"type": "other",
+"note": "Unclear employer"
+},
+"UK Ministry of Defence": {
+"type": "other",
+"note": "UK government department",
+"domain": "gov.uk"
+},
+"Defence Infrastructure Organisation (DIO)": {
+"type": "other",
+"note": "UK MoD estate agency",
+"domain": "gov.uk"
+},
+"Gómez-Acebo & Pombo": {
+"type": "corporate",
+"note": "Spanish law firm",
+"domain": "ga-p.com"
+},
+"Vallourec": {
+"type": "corporate",
+"note": "Listed steel tubes maker",
+"domain": "vallourec.com"
+},
+"Charlotte Simone": {
+"type": "startup",
+"note": "Small fashion accessories brand",
+"domain": "charlottesimone.com"
+},
+"Alsa": {
+"type": "corporate",
+"note": "Spanish bus transport operator",
+"domain": "alsa.es"
+},
+"ADM": {
+"type": "corporate",
+"note": "Agricultural commodities giant",
+"domain": "adm.com"
+},
+"NTT DATA Europe & Latam": {
+"type": "corporate",
+"note": "IT services multinational",
+"domain": "nttdata.com"
+},
+"farla": {
+"type": "startup",
+"note": "Early-stage startup, Germany"
+},
+"Fusion Consulting": {
+"type": "agency",
+"note": "Life sciences IT consulting"
+},
+"Viseven": {
+"type": "corporate",
+"note": "Pharma martech services",
+"domain": "viseven.com"
+},
+"Energent S.p.A.": {
+"type": "agency",
+"note": "Italian IT consulting"
+},
+"DecisionPoint Corporation": {
+"type": "other",
+"note": "Unclear employer"
+},
+"MUGENIO GmbH": {
+"type": "startup",
+"note": "Early-stage German startup"
+},
+"Davidson consulting": {
+"type": "agency",
+"note": "French IT consulting firm",
+"domain": "davidson.fr"
+},
+"Accenture DACH": {
+"type": "corporate",
+"note": "Global consulting firm",
+"domain": "accenture.com"
+},
+"EVEX Group": {
+"type": "other",
+"note": "Unclear employer, Germany"
+},
+"Huron": {
+"type": "corporate",
+"note": "Listed consulting firm",
+"domain": "huronconsultinggroup.com"
+},
+"Pillar": {
+"type": "startup",
+"note": "Early-stage startup"
+},
+"T-Systems Iberia": {
+"type": "corporate",
+"note": "Deutsche Telekom IT services",
+"domain": "t-systems.com"
+},
+"ACCA Careers": {
+"type": "agency",
+"note": "Job board for accountants",
+"domain": "accaglobal.com"
+},
+"Criteo": {
+"type": "corporate",
+"note": "Listed adtech company",
+"domain": "criteo.com"
+},
+"BETWEEN Group": {
+"type": "agency",
+"note": "Spanish IT consulting/staffing"
+},
+"EBRO": {
+"type": "corporate",
+"note": "Ebro Foods, listed food group",
+"domain": "ebrofoods.es"
+},
+"NEXTON": {
+"type": "agency",
+"note": "French IT consulting"
+},
+"INFOGENE": {
+"type": "agency",
+"note": "French IT consulting"
+},
+"Banque de France": {
+"type": "other",
+"note": "French central bank",
+"domain": "banque-france.fr"
+},
+"BEHIVE": {
+"type": "agency",
+"note": "IT consulting firm"
+},
+"Docplanner": {
+"type": "scaleup",
+"note": "Healthcare booking platform, late-stage",
+"domain": "docplanner.com"
+},
+"Capitole": {
+"type": "agency",
+"note": "IT consulting and outsourcing",
+"domain": "capitole-consulting.com"
+},
+"Accenture France": {
+"type": "corporate",
+"note": "Global consulting firm",
+"domain": "accenture.com"
+},
+"MERITIS": {
+"type": "agency",
+"note": "IT consulting firm",
+"domain": "meritis.fr"
+},
+"Metaview": {
+"type": "startup",
+"note": "AI interview notes, venture-backed",
+"domain": "metaview.ai"
+},
+"Van Lanschot Kempen": {
+"type": "corporate",
+"note": "Dutch private bank, listed",
+"domain": "vanlanschotkempen.com"
+},
+"Franprix": {
+"type": "corporate",
+"note": "French grocery retail chain",
+"domain": "franprix.fr"
+},
+"AWE": {
+"type": "corporate",
+"note": "UK nuclear weapons establishment",
+"domain": "awe.co.uk"
+},
+"Liberis": {
+"type": "scaleup",
+"note": "SME embedded finance fintech",
+"domain": "liberis.com"
+},
+"Tabby | تابي": {
+"type": "scaleup",
+"note": "BNPL fintech, late-stage",
+"domain": "tabby.ai"
+},
+"DIGITAL55": {
+"type": "agency",
+"note": "Tech recruitment agency"
+},
+"B2Spin Limited": {
+"type": "other",
+"note": "Gaming/payments company"
+},
+"YunoJuno": {
+"type": "startup",
+"note": "Freelancer marketplace platform",
+"domain": "yunojuno.com"
+},
+"Scalian": {
+"type": "agency",
+"note": "Engineering and IT consulting",
+"domain": "scalian.com"
+},
+"Altman Solon": {
+"type": "corporate",
+"note": "TMT strategy consulting",
+"domain": "altmansolon.com"
+},
+"Highberg": {
+"type": "agency",
+"note": "Dutch management consultancy",
+"domain": "highberg.com"
+},
+"PwC Deutschland": {
+"type": "corporate",
+"note": "Big Four professional services",
+"domain": "pwc.de"
+},
+"Quantium": {
+"type": "corporate",
+"note": "Data science and AI consultancy",
+"domain": "quantium.com"
+},
+"medflex.de": {
+"type": "startup",
+"note": "Healthcare communication software",
+"domain": "medflex.de"
+},
+"Workwize": {
+"type": "startup",
+"note": "IT equipment management, venture-backed",
+"domain": "goworkwize.com"
+},
+"KPMG Italy": {
+"type": "corporate",
+"note": "Big Four professional services",
+"domain": "kpmg.com"
+},
+"Ignite Group": {
+"type": "other",
+"note": "Dutch subsidy advisory firm"
+},
+"astara": {
+"type": "corporate",
+"note": "Mobility and car distribution",
+"domain": "astara.com"
+},
+"Euronext": {
+"type": "corporate",
+"note": "European stock exchange operator",
+"domain": "euronext.com"
+},
+"Atlays": {
+"type": "agency",
+"note": "Recruitment firm for clients"
+},
+"PAPREC": {
+"type": "corporate",
+"note": "French recycling leader",
+"domain": "paprec.com"
+},
+"Vodafone España": {
+"type": "corporate",
+"note": "Telecom operator",
+"domain": "vodafone.es"
+},
+"C&F": {
+"type": "agency",
+"note": "IT consulting and services",
+"domain": "candf.com"
+},
+"Oventi": {
+"type": "agency",
+"note": "IT consulting firm"
+},
+"Jems Group": {
+"type": "agency",
+"note": "Data consulting services",
+"domain": "jems-group.com"
+},
+"SOLUTEC": {
+"type": "agency",
+"note": "IT consulting firm"
+},
+"Demant Aides Auditives": {
+"type": "corporate",
+"note": "Hearing aids, Demant subsidiary"
+},
+"Econocom": {
+"type": "corporate",
+"note": "Digital services, listed",
+"domain": "econocom.com"
+},
+"Cargill": {
+"type": "corporate",
+"note": "Global agribusiness",
+"domain": "cargill.com"
+},
+"Chatham Financial": {
+"type": "corporate",
+"note": "Financial risk advisory",
+"domain": "chathamfinancial.com"
+},
+"Laundryheap": {
+"type": "startup",
+"note": "On-demand laundry service",
+"domain": "laundryheap.com"
+},
+"Zesty Lemons": {
+"type": "startup",
+"note": "Small consumer goods business"
+},
+"GRAYCE": {
+"type": "agency",
+"note": "Graduate talent outsourcing",
+"domain": "grayce.co.uk"
+},
+"Inner Circle Consulting": {
+"type": "agency",
+"note": "Public sector consultancy"
+},
+"LGT Capital Partners": {
+"type": "corporate",
+"note": "Alternative asset manager",
+"domain": "lgtcp.com"
+},
+"Lockton": {
+"type": "corporate",
+"note": "Insurance brokerage",
+"domain": "lockton.com"
+},
+"innocent drinks": {
+"type": "corporate",
+"note": "Smoothie brand, Coca-Cola owned",
+"domain": "innocentdrinks.co.uk"
+},
+"Vista": {
+"type": "corporate",
+"note": "Vistaprint marketing products",
+"domain": "vista.com"
+},
+"Sompo": {
+"type": "corporate",
+"note": "Japanese insurance group",
+"domain": "sompo-intl.com"
+},
+"Exadel": {
+"type": "corporate",
+"note": "Software engineering services",
+"domain": "exadel.com"
+},
+"ATP Tour": {
+"type": "other",
+"note": "Men's tennis governing body",
+"domain": "atptour.com"
+},
+"Meyn Food Processing Technology B.V.": {
+"type": "corporate",
+"note": "Poultry processing equipment",
+"domain": "meyn.com"
+},
+"Mammoet": {
+"type": "corporate",
+"note": "Heavy lifting and transport",
+"domain": "mammoet.com"
+},
+"Moore Belgium": {
+"type": "corporate",
+"note": "Accounting and advisory"
+},
+"KWS Group": {
+"type": "corporate",
+"note": "Seed breeding, listed",
+"domain": "kws.com"
+},
+"Iberia": {
+"type": "corporate",
+"note": "Spanish airline, IAG",
+"domain": "iberia.com"
+},
+"WEB3 Partners": {
+"type": "agency",
+"note": "Web3 recruitment"
+},
+"Huzzle.com": {
+"type": "agency",
+"note": "Remote talent job platform",
+"domain": "huzzle.com"
+},
+"Canadian Solar Inc.": {
+"type": "corporate",
+"note": "Listed solar manufacturer",
+"domain": "canadiansolar.com"
+},
+"Financial Intelligence Analysis Unit (FIAU) Malta": {
+"type": "other",
+"note": "Government AML agency",
+"domain": "fiaumalta.org"
+},
+"Digital Waffle": {
+"type": "agency",
+"note": "Tech recruitment agency",
+"domain": "digitalwaffle.co"
+},
+"DataDome": {
+"type": "scaleup",
+"note": "Bot protection cybersecurity",
+"domain": "datadome.co"
+},
+"Amadeus Fire": {
+"type": "agency",
+"note": "German staffing firm",
+"domain": "amadeus-fire.de"
+},
+"ALS": {
+"type": "corporate",
+"note": "Testing and lab services",
+"domain": "alsglobal.com"
+},
+"Ryft": {
+"type": "startup",
+"note": "Payments fintech",
+"domain": "ryftpay.com"
+},
+"NETGEAR": {
+"type": "corporate",
+"note": "Networking hardware, listed",
+"domain": "netgear.com"
+},
+"Aubay Portugal": {
+"type": "agency",
+"note": "IT consulting outsourcing",
+"domain": "aubay.pt"
+},
+"Relativity": {
+"type": "scaleup",
+"note": "Legal e-discovery software",
+"domain": "relativity.com"
+},
+"Lenovo": {
+"type": "corporate",
+"note": "Global PC manufacturer",
+"domain": "lenovo.com"
+},
+"AstraZeneca": {
+"type": "corporate",
+"note": "Global pharmaceutical company",
+"domain": "astrazeneca.com"
+},
+"Vueling Airlines": {
+"type": "corporate",
+"note": "Low-cost airline, IAG",
+"domain": "vueling.com"
+},
+"Everpure": {
+"type": "corporate",
+"note": "Listed data storage platform"
+},
+"Undisclosed": {
+"type": "other",
+"note": "Unknown employer"
+},
+"Booking.com": {
+"type": "corporate",
+"note": "Online travel platform",
+"domain": "booking.com"
+},
+"Amphora Logistics": {
+"type": "startup",
+"note": "Logistics SaaS"
+},
+"Archroma": {
+"type": "corporate",
+"note": "Specialty chemicals",
+"domain": "archroma.com"
+},
+"Supratec": {
+"type": "other",
+"note": "M&A/strategy firm"
+},
+"Valeo": {
+"type": "corporate",
+"note": "Automotive supplier, listed",
+"domain": "valeo.com"
+},
+"Charles River Associates": {
+"type": "corporate",
+"note": "Economic consulting, listed",
+"domain": "crai.com"
+},
+"Vortexa": {
+"type": "scaleup",
+"note": "Energy cargo analytics",
+"domain": "vortexa.com"
+},
+"Hunter Bond": {
+"type": "agency",
+"note": "Tech and finance recruiter",
+"domain": "hunterbond.com"
+},
+"Profitero+": {
+"type": "corporate",
+"note": "Ecommerce analytics, Publicis",
+"domain": "profitero.com"
+},
+"Palladium Digital": {
+"type": "other",
+"note": "Digital consultancy"
+},
+"IG Group": {
+"type": "corporate",
+"note": "Listed online trading",
+"domain": "iggroup.com"
+},
+"Via": {
+"type": "scaleup",
+"note": "Transit technology software",
+"domain": "ridewithvia.com"
+},
+"Sharp Resources": {
+"type": "agency",
+"note": "Recruitment firm"
+},
+"MVGM Nederland": {
+"type": "corporate",
+"note": "Property management firm",
+"domain": "mvgm.com"
+},
+"ASSA ABLOY Group": {
+"type": "corporate",
+"note": "Access solutions, listed",
+"domain": "assaabloy.com"
+},
+"JLL": {
+"type": "corporate",
+"note": "Real estate services",
+"domain": "jll.com"
+},
+"Remote Leverage": {
+"type": "agency",
+"note": "Remote staffing outsourcing"
+},
+"Bluefish Pharmaceuticals": {
+"type": "corporate",
+"note": "Generic pharmaceuticals",
+"domain": "bluefishpharma.com"
+},
+"selectry GmbH": {
+"type": "startup",
+"note": "Energy comparison startup",
+"domain": "selectry.de"
+},
+"SIV.AG": {
+"type": "corporate",
+"note": "Utility software provider",
+"domain": "siv.de"
+},
+"Kydea": {
+"type": "other",
+"note": "Small performance firm"
+},
+"Accenture Romania": {
+"type": "corporate",
+"note": "Global consulting firm",
+"domain": "accenture.com"
+},
+"HAVI Logistics Poland": {
+"type": "corporate",
+"note": "Food service logistics",
+"domain": "havi.com"
+},
+"TheFork": {
+"type": "scaleup",
+"note": "Restaurant booking, Tripadvisor-owned",
+"domain": "thefork.com"
+},
+"Deutsche Börse Group": {
+"type": "corporate",
+"note": "Exchange operator",
+"domain": "deutsche-boerse.com"
+},
+"VIAMA": {
+"type": "startup",
+"note": "Small German company"
+},
+"KraftPeak": {
+"type": "startup",
+"note": "Small early-stage company"
+},
+"Cribl": {
+"type": "scaleup",
+"note": "Observability data platform",
+"domain": "cribl.io"
+},
+"Wave Mobile Money": {
+"type": "scaleup",
+"note": "African mobile money fintech",
+"domain": "wave.com"
+},
+"Euromonitor International": {
+"type": "corporate",
+"note": "Market research firm",
+"domain": "euromonitor.com"
+},
+"Opcharge": {
+"type": "startup",
+"note": "EV charging solutions",
+"domain": "opcharge.nl"
+},
+"Zimmer Biomet": {
+"type": "corporate",
+"note": "Medical devices, listed",
+"domain": "zimmerbiomet.com"
+},
+"KPMG España": {
+"type": "corporate",
+"note": "Big Four professional services",
+"domain": "kpmg.es"
 }
 }

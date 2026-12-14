@@ -1,5 +1,6 @@
 """radar: a job-search assistant you run on your own computer, from your own CV.
 
+  python -m radar app                                  the easy way: open the app in your browser
   python -m radar init  <name> --cv path/to/cv.pdf   read the CV, set up the search, render your CV to check
   python -m radar run   <name> [--contacts]           scan, research, pick 15, tailor CVs, build the site
   python -m radar serve <name> [--port 8770]          open your results at http://localhost:8770
@@ -82,7 +83,8 @@ def cmd_init(a):
     src = Path(a.cv).expanduser()
     if src.suffix.lower() != ".pdf" or not src.exists():
         sys.exit("--cv must be an existing PDF file.")
-    shutil.copy2(src, pdir / "cv.pdf")
+    if src.resolve() != (pdir / "cv.pdf").resolve():
+        shutil.copy2(src, pdir / "cv.pdf")
     try:
         extract(pdir)
     except LLMError as e:
@@ -140,6 +142,11 @@ def cmd_run(a):
     print(f"\nDone. See it with: python -m radar serve {a.name}\nCV PDFs: people/{a.name}/output/cv/")
 
 
+def cmd_app(a):
+    from .app import serve
+    serve(a.port, not a.no_browser)
+
+
 def cmd_serve(a):
     site = pdir_of(a.name) / "site"
     if not (site / "index.html").exists():
@@ -161,6 +168,10 @@ def main():
     ap = argparse.ArgumentParser(prog="radar", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="check keys and tools").set_defaults(f=cmd_check)
+    p = sub.add_parser("app", help="open the app: upload a CV, answer six questions, see results")
+    p.add_argument("--port", type=int, default=8770)
+    p.add_argument("--no-browser", action="store_true")
+    p.set_defaults(f=cmd_app)
     p = sub.add_parser("init", help="read a CV and set up the search")
     p.add_argument("name")
     p.add_argument("--cv", required=True)

@@ -390,5 +390,417 @@
  "destinus|": {
   "checked": "2026-12-12",
   "miss": true
+ },
+ "prosper ai|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "lexroom|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "holy|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "celonis|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.448303,
+  "lon": -3.69381,
+  "address": "Pl. de Manuel Gómez-Moreno, 2, 28020 Madrid",
+  "website": "https://www.celonis.com/es/",
+  "place": "Celonis SL"
+ },
+ "melotech|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "sofee ai|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "glovo|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.418575,
+  "lon": -3.7082896,
+  "address": "Cost.ª de los Ángeles, 12, 28013 Madrid",
+  "website": "",
+  "place": "Glovo"
+ },
+ "qonto|paris": {
+  "checked": "2026-12-14",
+  "lat": 48.8706,
+  "lon": 2.3507507,
+  "address": "6 Imp. Bonne Nouvelle, 75010 Paris, France",
+  "website": "https://qonto.com/",
+  "place": "Qonto"
+ },
+ "targetjobs uk|guildford": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "picnic technologies|dusseldorf": {
+  "checked": "2026-12-14",
+  "lat": 51.252228,
+  "lon": 6.7871094,
+  "address": "Rather Str. 49d, 40476 Düsseldorf, Germany",
+  "website": "https://jobs.picnic.app/en",
+  "place": "Picnic Germany"
+ },
+ "thunes|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 1.2844024,
+  "lon": 103.85098,
+  "address": "1 Raffles Pl, Tower 2 28-61, Singapore 048616",
+  "website": "http://www.thunes.com/",
+  "place": "Thunes"
+ },
+ "targetjobs uk|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "stratos technologies|london": {
+  "checked": "2026-12-14",
+  "lat": 47.389755,
+  "lon": 8.516312,
+  "address": "Technoparkstrasse 1, 8005 Zürich, Switzerland",
+  "website": "https://www.stratos-tech.ch/",
+  "place": "Stratos Technologies AG"
+ },
+ "euphoric|london": {
+  "checked": "2026-12-14",
+  "lat": 51.518486,
+  "lon": -0.1422139,
+  "address": "85 Great Portland St, London W1W 7LT, United Kingdom",
+  "website": "http://www.euphoric.agency/",
+  "place": "Euphoric Agency"
+ },
+ "trengo|utrecht": {
+  "checked": "2026-12-14",
+  "lat": 52.090206,
+  "lon": 5.107376,
+  "address": "Stadsplateau 30, 3521 AZ Utrecht, Netherlands",
+  "website": "http://www.trengo.com/",
+  "place": "Trengo"
+ },
+ "ortus health|london": {
+  "checked": "2026-12-14",
+  "lat": 51.51445,
+  "lon": -0.1048596,
+  "address": "107-111 Fleet St, London EC4A 2AB, United Kingdom",
+  "website": "http://www.ortusrecruitment.com/",
+  "place": "Ortus Recruitment - Education Specialists"
+ },
+ "charlotte simone|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "jupus|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "farla|germany": {
+  "checked": "2026-12-14",
+  "lat": 40.476837,
+  "lon": -3.633529,
+  "address": "C. Vía de los Poblados, 3, 28033 Madrid",
+  "website": "https://www.google.com/goto?url=CAESTwHEIkXXl69UilokRoXxsX5cMe-amYE0Dh_Y_IWanpj8FBkz52STTdf4Z9LD23CMcr9syVa0kSptc2ETl3hWVillXCh8gSGB4JKQ3Z0W2F8",
+  "place": "FARLABO"
+ },
+ "planeco building|germany": {
+  "checked": "2026-12-14",
+  "lat": 53.572266,
+  "lon": 10.059483,
+  "address": "Brauhausstraße 19, 22041 Hamburg, Germany",
+  "website": "https://www.planecobuilding.de/",
+  "place": "Planeco Building GmbH"
+ },
+ "revolut|portugal": {
+  "checked": "2026-12-14",
+  "lat": 51.50445,
+  "lon": -0.0201118,
+  "address": "30 S Colonnade, London E14 5HX, United Kingdom",
+  "website": "https://www.revolut.com/",
+  "place": "Revolut"
+ },
+ "mugenio gmbh|munich": {
+  "checked": "2026-12-14",
+  "lat": 48.137745,
+  "lon": 11.623825,
+  "address": "Einsteinstraße 174, 81677 München-Bogenhausen, Germany",
+  "website": "http://www.mugenio.com/",
+  "place": "Mugenio GmbH"
+ },
+ "pillar|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 45.460575,
+  "lon": 9.224493,
+  "address": "Via Giovanni Battista Piranesi, 2, 20137 Milano MI, Italy",
+  "website": "https://www.google.com/goto?url=CAESUgHEIkXXBmU8ZJMciVIdwm8RE7N4jpzes9OOabR-L_wVcxkg2qSEpELG5UXY8MyOup2XhDjqHKueWC53SyF483-6AWxkUEgorX4K0rxFi_3FGBs",
+  "place": "Pillar"
+ },
+ "voy|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "archways|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "theker robotics|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.39738,
+  "lon": 2.1936128,
+  "address": "Carrer de Pere IV, 78, Planta 1, 08005 Barcelona",
+  "website": "https://www.theker.eu/",
+  "place": "THEKER ROBOTICS"
+ },
+ "redslim|portugal": {
+  "checked": "2026-12-14",
+  "lat": 47.172745,
+  "lon": 8.514052,
+  "address": "Gotthardstrasse 20, 6300 Zug, Switzerland",
+  "website": "http://www.redslim.net/",
+  "place": "Redslim AG"
+ },
+ "emerton|paris": {
+  "checked": "2026-12-14",
+  "lat": 48.876873,
+  "lon": 2.301494,
+  "address": "16 Av. Hoche, 75008 Paris, France",
+  "website": "http://www.emerton.co/",
+  "place": "EMERTON"
+ },
+ "huspy|hungary": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "28x|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "viamedis|paris": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "harting technology group|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.38087,
+  "lon": 2.1412375,
+  "address": "Carrer de Viriat, 47, 8ª planta, 08014 Barcelona",
+  "website": "https://www.harting.com/es-ES",
+  "place": "HARTING Iberia S.A.U."
+ },
+ "havas business science|puteaux": {
+  "checked": "2026-12-14",
+  "lat": 48.880684,
+  "lon": 2.2444372,
+  "address": "29-30 Quai de Dion Bouton, 92800 Puteaux, France",
+  "website": "https://www.google.com/goto?url=CAESWgHEIkXXWMPh7nh9MEbb5szn-68harTmkXg2P0P7NCkUYHb1v6VwFvstpHN06DvQgJfehmaD0q25nMMMgAkOdyGYpO8J3m0ULvsdXclBH9FHe6ADWDr7OhEPog",
+  "place": "Havas Life Paris"
+ },
+ "civitta|vilnius": {
+  "checked": "2026-12-14",
+  "lat": 54.688187,
+  "lon": 25.274744,
+  "address": "Gedimino pr. 27, 01104 Vilnius, Lithuania",
+  "website": "http://www.civitta.lt/",
+  "place": "Civitta"
+ },
+ "alassio|paris": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "oecd   ocde|paris": {
+  "checked": "2026-12-14",
+  "lat": 48.83741,
+  "lon": 2.224627,
+  "address": "46 Quai Alphonse le Gallo, 92100 Boulogne-Billancourt, France",
+  "website": "https://www.oecd.org/fr/about/locations.html",
+  "place": "OECD"
+ },
+ "ocx|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "business software group  bsg|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "amazon|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.40156,
+  "lon": 2.1920702,
+  "address": "Carrer de Tànger, 76, Sant Martí, 08018 Barcelona",
+  "website": "",
+  "place": "Amazon BCN10 Office"
+ },
+ "puig|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.3574,
+  "lon": 2.1221833,
+  "address": "Pl. d'Europa, 46, 48, 08902 L'Hospitalet de Llobregat, Barcelona",
+  "website": "http://www.puig.com/",
+  "place": "Puig"
+ },
+ "glovo|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.644085,
+  "lon": -0.8881645,
+  "address": "C. del Arzobispo Doménech, 50006 Zaragoza",
+  "website": "",
+  "place": "Oficina Glovo"
+ },
+ "metaview|london": {
+  "checked": "2026-12-14",
+  "lat": 51.52197,
+  "lon": -0.0767212,
+  "address": "Floor 8, 4 Elder St, London E1 6BT, United Kingdom",
+  "website": "https://www.metaview.ai/",
+  "place": "Metaview"
+ },
+ "yunojuno|european union": {
+  "checked": "2026-12-14",
+  "lat": 51.519165,
+  "lon": -0.1402784,
+  "address": "Work.Life Fitzrovia, 33 Foley St, London W1W 7TL, United Kingdom",
+  "website": "https://www.yunojuno.com/",
+  "place": "YunoJuno"
+ },
+ "docplanner|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "eurofins|iasi": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "air france|roissy en france": {
+  "checked": "2026-12-14",
+  "lat": 49.00328,
+  "lon": 2.5770838,
+  "address": "Aéroport de Paris-Charles de Gaulle, Terminal 2E, 95700, Roissy-en-France, France",
+  "website": "https://www.airfrance.fr/",
+  "place": "Air France"
+ },
+ "credit mutuel asset management|paris": {
+  "checked": "2026-12-14",
+  "lat": 48.843174,
+  "lon": 2.3289118,
+  "address": "128 Bd Raspail, 75006 Paris, France",
+  "website": "https://www.creditmutuel-am.eu/",
+  "place": "Crédit Mutuel Asset Management (CMAM)"
+ },
+ "medflex de|constance": {
+  "checked": "2026-12-14",
+  "lat": 47.671803,
+  "lon": 9.161834,
+  "address": "Reichenaustraße 39A, 78467 Konstanz, Germany",
+  "website": "https://www.medflex.de/",
+  "place": "medflex GmbH"
+ },
+ "workwize|amsterdam": {
+  "checked": "2026-12-14",
+  "lat": 52.363277,
+  "lon": 4.8792257,
+  "address": "Stadhouderskade 5, 1054 ES Amsterdam, Netherlands",
+  "website": "https://www.goworkwize.com/",
+  "place": "Workwize"
+ },
+ "nielseniq|paris": {
+  "checked": "2026-12-14",
+  "lat": 48.923077,
+  "lon": 2.2170467,
+  "address": "1 Rue Julius et Ethel Rosenberg, 95870 Bezons, France",
+  "website": "https://nielseniq.com/global/fr/",
+  "place": "NielsenIQ"
+ },
+ "pulse group|london": {
+  "checked": "2026-12-14",
+  "lat": 51.507515,
+  "lon": -0.073805,
+  "address": "",
+  "website": "https://www.pulsegroup.com/",
+  "place": "The Pulse Group"
+ },
+ "uk ministry of defence|london": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "defence infrastructure organisation  dio|london": {
+  "checked": "2026-12-14",
+  "lat": 52.657913,
+  "lon": -1.7732738,
+  "address": "Ladysmith Field Gun Path, Whittington, Lichfield WS14 9PY, United Kingdom",
+  "website": "https://www.gov.uk/government/organisations/defence-infrastructure-organisation",
+  "place": "Defence Infrastructure Organisation HQ"
+ },
+ "liberis|london": {
+  "checked": "2026-12-14",
+  "lat": 51.51309,
+  "lon": -0.2234924,
+  "address": "Scale Space, 58 Wood Ln, London W12 7RZ, United Kingdom",
+  "website": "http://www.liberis.com/",
+  "place": "Liberis"
+ },
+ "bnp paribas cib|madrid": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "tabby|lisboa": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "agilent technologies|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.37091,
+  "lon": 2.1813953,
+  "address": "Moll de Barcelona, s/n, 08039 Barcelona",
+  "website": "",
+  "place": "Agilent Technologies Spain S L"
+ },
+ "ubisoft|saint mande": {
+  "checked": "2026-12-14",
+  "lat": 48.84413,
+  "lon": 2.4234855,
+  "address": "2 Av. Pasteur, 94160 Saint-Mandé, France",
+  "website": "https://www.ubisoft.com/fr-fr/",
+  "place": "Ubisoft"
+ },
+ "refresco|rotterdam": {
+  "checked": "2026-12-14",
+  "lat": 51.91757,
+  "lon": 4.535856,
+  "address": "Fascinatio Boulevard 264, 3065 WB Rotterdam, Netherlands",
+  "website": "http://www.refresco.com/",
+  "place": "Refresco Holding"
+ },
+ "alten|getafe": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "airbus defence and space|getafe": {
+  "checked": "2026-12-14",
+  "lat": 40.29565,
+  "lon": -3.708994,
+  "address": "P.º John Lennon, s/n, 28906 Getafe, Madrid",
+  "website": "https://www.airbus.com/",
+  "place": "Airbus (South Entrance)"
+ },
+ "docplanner|spain": {
+  "checked": "2026-12-14",
+  "lat": 41.407513,
+  "lon": 2.21821,
+  "address": "Carrer de Josep Pla, 2, 08019 Barcelona",
+  "website": "http://www.docplanner.com/",
+  "place": "Docplanner BCN"
+ },
+ "eurofins|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.397995,
+  "lon": 2.1846986,
+  "address": "Carrer d'Ausiàs Marc, 148, Entlo 3ª, 08013 Barcelona",
+  "website": "https://test-cosmetics.com/spain-bcn/home",
+  "place": "Eurofins Product Testing, Cosmetics & Personal Care Spain, S.L.U."
  }
 }

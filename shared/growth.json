@@ -308,5 +308,175 @@
   "domain": "lodgify.com",
   "source": "companyenrich via treg",
   "checked": "2026-12-11"
+ },
+ "Celonis": {
+  "employees": 3388,
+  "employees_12m_ago": 3378,
+  "months_compared": 11,
+  "growth_12m_pct": 0.3,
+  "as_of": "2026-12-01",
+  "domain": "celonis.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Glovo": {
+  "employees": 4430,
+  "employees_12m_ago": 4463,
+  "months_compared": 11,
+  "growth_12m_pct": -0.8,
+  "as_of": "2026-12-01",
+  "domain": "glovoapp.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "HOLY": {
+  "employees": 18,
+  "employees_12m_ago": 18,
+  "months_compared": 6,
+  "growth_12m_pct": 0.0,
+  "as_of": "2026-07-01",
+  "domain": "weareholy.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Lexroom": {
+  "employees": 127,
+  "employees_12m_ago": 85,
+  "months_compared": 8,
+  "growth_12m_pct": 74.1,
+  "as_of": "2026-09-01",
+  "domain": "lexroom.ai",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Prosper AI": {
+  "employees": 34,
+  "employees_12m_ago": 19,
+  "months_compared": 8,
+  "growth_12m_pct": 118.4,
+  "as_of": "2026-09-01",
+  "domain": "getprosper.ai",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Thunes": {
+  "employees": 436,
+  "employees_12m_ago": 426,
+  "months_compared": 10,
+  "growth_12m_pct": 2.8,
+  "as_of": "2026-11-01",
+  "domain": "thunes.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Trengo": {
+  "employees": 88,
+  "employees_12m_ago": 89,
+  "months_compared": 8,
+  "growth_12m_pct": -1.7,
+  "as_of": "2026-09-01",
+  "domain": "trengo.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Bertrandt Group": {
+  "employees": 5337,
+  "employees_12m_ago": 5396,
+  "months_compared": 7,
+  "growth_12m_pct": -1.9,
+  "as_of": "2026-08-01",
+  "domain": "bertrandt.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Civitta": {
+  "employees": 574,
+  "employees_12m_ago": 577,
+  "months_compared": 5,
+  "growth_12m_pct": -1.2,
+  "as_of": "2026-06-01",
+  "domain": "civitta.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Docplanner": {
+  "employees": 850,
+  "employees_12m_ago": 838,
+  "months_compared": 10,
+  "growth_12m_pct": 1.7,
+  "as_of": "2026-11-01",
+  "domain": "docplanner.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Eurofins": {
+  "employees": 8823,
+  "employees_12m_ago": 8822,
+  "months_compared": 9,
+  "growth_12m_pct": 0.0,
+  "as_of": "2026-10-01",
+  "domain": "eurofins.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "HARTING Technology Group": {
+  "employees": 1197,
+  "employees_12m_ago": 1176,
+  "months_compared": 6,
+  "growth_12m_pct": 3.6,
+  "as_of": "2026-07-01",
+  "domain": "harting.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Liberis": {
+  "employees": 271,
+  "employees_12m_ago": 274,
+  "months_compared": 8,
+  "growth_12m_pct": -1.6,
+  "as_of": "2026-09-01",
+  "domain": "liberis.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Metaview": {
+  "employees": 77,
+  "employees_12m_ago": 58,
+  "months_compared": 10,
+  "growth_12m_pct": 39.3,
+  "as_of": "2026-11-01",
+  "domain": "metaview.ai",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Tabby | تابي": {
+  "employees": 1761,
+  "employees_12m_ago": 1785,
+  "months_compared": 6,
+  "growth_12m_pct": -2.7,
+  "as_of": "2026-07-01",
+  "domain": "tabby.ai",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Viamedis": {
+  "employees": 132,
+  "employees_12m_ago": 131,
+  "months_compared": 3,
+  "growth_12m_pct": 3.1,
+  "as_of": "2026-04-01",
+  "domain": "viamedis.fr",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "YunoJuno": {
+  "employees": 70,
+  "employees_12m_ago": 68,
+  "months_compared": 4,
+  "growth_12m_pct": 8.8,
+  "as_of": "2026-05-01",
+  "domain": "yunojuno.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
  }
 }

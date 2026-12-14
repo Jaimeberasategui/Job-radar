@@ -11,7 +11,6 @@ import json
 import re
 from pathlib import Path
 
-from .llm import ask_json, pdf_block
 
 ROOT = Path(__file__).resolve().parent.parent
 SHARED = ROOT / "shared"
@@ -125,6 +124,7 @@ PROFILE_SYSTEM = f"""You set up a startup job search from a CV. {NO_FACTS}
 
 
 def extract(pdir):
+    from .llm import ask_json, pdf_block
     pdf = pdir / "cv.pdf"
     style = measure_style(pdf)
     if style.pop("pages") > 1:
@@ -133,6 +133,7 @@ def extract(pdir):
     cv = ask_json(CV_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Make the structured copy of this CV."}],
                   CV_SCHEMA, effort="high", label="read CV")
     cv = _clean_cv(cv)
+    _add_pdf_links(pdf, cv)
     cv = {"_note": "Word-for-word copy of cv.pdf. Check it against the PDF; fix anything here, not in the tailored CVs.",
           "style": style, **cv}
     save(pdir / "data" / "cv_base.json", cv)
@@ -167,6 +168,22 @@ def _clean_cv(cv):
     return cv
 
 
+def _add_pdf_links(pdf, cv):
+    """Links (LinkedIn, email, portfolio) live in the PDF's annotations, not its text: copy them onto the contact line."""
+    import fitz
+    page = fitz.open(pdf)[0]
+    links = [(page.get_textbox(l["from"]).strip().lower(), l["uri"]) for l in page.get_links() if l.get("uri")]
+    for c in cv["contact"]:
+        if c.get("href"):
+            continue
+        t = c["text"].strip().lower()
+        hit = next((u for box, u in links if box and (box == t or t in box or box in t)), None)
+        if hit:
+            c["href"] = hit
+        elif "@" in t and " " not in t:
+            c["href"] = "mailto:" + c["text"].strip()
+
+
 def _clean_profile(p):
     home = p.pop("home_country", "") or ""
     p["skills_plus"] = [[s["regex"], s["points"], s["label"]] for s in p["skills_plus"] if _ok_regex(s["regex"])]
@@ -174,7 +191,7 @@ def _clean_profile(p):
                   "GB": "UK", "IE": "Ireland", "BE": "Belgium", "PL": "Poland", "SE": "Sweden"}.get(home.upper(), "Home")
     hid = re.sub(r"[^a-z]", "", home_label.lower()) or "home"
     for loc in p["locations"]:
-        if loc["bucket"] == "home":
+        if loc["bucket"] == "home" or (home and loc["bucket"] == "europe" and loc.get("country", "").upper() == home.upper()):
             loc["bucket"] = hid
         for k in ("suffix", "country"):
             if not loc.get(k):
@@ -195,6 +212,77 @@ def _ok_regex(rx):
         return False
 
 
+# ---------------------------------------------------------------- answers from the app's questions
+STAGE_LABEL = {"early": "early-stage startups", "scaleup": "scale-ups", "startups": "startups or scale-ups",
+               "any": "any kind of company"}
+LEVEL_LABEL = {"internship": "internships welcome", "entry": "entry-level", "experienced": "a few years' experience"}
+PRIORITY_LABEL = {"cv": "fit with my experience", "role": "the right role", "place": "location",
+                  "stage": "company type", "pay": "pay", "growth": "a fast-growing company"}
+
+
+def apply_answers(pdir, a):
+    """Write the person's answers into profile.json: what to search, where, and how to weigh the match matrix."""
+    path = pdir / "data" / "profile.json"
+    P = load(path)
+    P.setdefault("locations_suggested", P["locations"])
+    P.setdefault("role_suggestions", P.get("role_labels", []))
+    P.setdefault("queries_core_suggested", P["queries_core"])
+    P.setdefault("queries_hubs_suggested", P["queries_hubs"])
+    allowed = {l["label"]: l for l in P["locations_suggested"]}
+    keep = [allowed[x] for x in a.get("places", []) if x in allowed and allowed[x]["bucket"] != "remote"]
+    home = P["buckets"][0]
+    for city in [c.strip() for c in a.get("extra_cities", []) if c.strip()][:3]:
+        label = city.split(",")[0].strip()[:40]
+        if label and label not in {l["label"] for l in keep}:
+            at_home = home["label"].lower() in city.lower()
+            keep.append({"label": label, "linkedin": city[:80], "queries": "core" if at_home else "hubs",
+                         "bucket": home["id"] if at_home else "europe"})
+    if a.get("remote", True):
+        keep += [l for l in P["locations_suggested"] if l["bucket"] == "remote"]
+    if keep:
+        if keep[0]["bucket"] == home["id"]:
+            keep[0] = {**keep[0], "boost": max(keep[0].get("boost", 0), 8), "queries": "core"}
+        P["locations"] = keep
+    roles = [r.strip()[:60] for r in a.get("roles", []) if r.strip()][:8]
+    if roles:
+        P["role_labels"] = roles
+        new = [r.lower() for r in roles if r not in P["role_suggestions"]]
+        P["queries_core"] = list(dict.fromkeys(new + P["queries_core_suggested"]))[:18]
+        P["queries_hubs"] = list(dict.fromkeys(new[:3] + P["queries_hubs_suggested"]))[:9]
+    P["preferences"] = {
+        "roles": roles or P.get("role_labels", []),
+        "stage": a.get("stage", "startups"), "salary_min_k": int(a.get("salary_min_k") or 0),
+        "level": a.get("level", "entry"), "priorities": list(a.get("priorities", []))[:3],
+        "avoid": str(a.get("avoid", ""))[:300], "remote": bool(a.get("remote", True)),
+    }
+    if roles:
+        names = [" ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in r.split()) for r in roles]
+        what = ", ".join(names[:-1]) + (" and " if len(names) > 1 else "") + names[-1]
+        where = {"early": "early-stage startups", "scaleup": "scale-ups", "any": "growing companies"}.get(a.get("stage"), "growing startups")
+        P["looking_for"] = f"{what[0].upper() + what[1:]} roles at {where}"
+    first = P["locations"][0]["label"] if P["locations"] else ""
+    others = [l["label"] for l in P["locations"][1:] if l["bucket"] != "remote"]
+    P["places_label"] = ", ".join([f"{first} first"] + others[:4]) + (", remote" if a.get("remote", True) else "")
+    save(path, P)
+    return P
+
+
+def preferences_text(P):
+    p = P.get("preferences")
+    if not p:
+        return ""
+    bits = [f"Roles they want: {', '.join(p['roles'])}.", f"Company type: {STAGE_LABEL.get(p['stage'], p['stage'])}.",
+            f"Level: {LEVEL_LABEL.get(p['level'], p['level'])}."]
+    if p.get("salary_min_k"):
+        bits.append(f"Minimum pay: EUR {p['salary_min_k']}k a year (prefer roles at or above it; unknown pay is fine).")
+    if p.get("priorities"):
+        bits.append("What matters most to them: " + ", ".join(PRIORITY_LABEL.get(x, x) for x in p["priorities"]) + ".")
+    if p.get("avoid"):
+        bits.append(f"Avoid: {p['avoid']}.")
+    bits.append("Open to remote." if p.get("remote") else "Not interested in remote roles.")
+    return "What the person told us they want (weigh this as much as the CV):\n" + " ".join(bits)
+
+
 # ---------------------------------------------------------------- classify
 CLASSIFY_SCHEMA = obj({"companies": arr(obj({
     "name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "agency", "other"]},
@@ -206,6 +294,7 @@ domain: the company's main website domain if you are confident (e.g. "embat.io")
 
 
 def classify(pdir, limit=120):
+    from .llm import ask_json
     todo = load(pdir / "data" / "to_classify.json", {})
     if not todo:
         print("  nothing new to classify")
@@ -251,6 +340,7 @@ Rank 1 = best in that area. For each pick:
 
 
 def pick(pdir):
+    from .llm import ask_json
     prof, cv = load(pdir / "data" / "profile.json"), load(pdir / "data" / "cv_base.json")
     short = load(pdir / "data" / "shortlist.json", {})
     growth, salary = load(SHARED / "growth.json", {}), load(SHARED / "salary.json", {})
@@ -264,10 +354,11 @@ def pick(pdir):
             lines.append(json.dumps({"id": r["id"], "area": b, "title": r["title"], "company": r["company"],
                                      "location": r["location"], "stage": r["ctype"], "score": r["score"],
                                      "headcount": g.get("employees"), "growth_12m_pct": g.get("growth_12m_pct"),
+                                     "match_matrix": r.get("match"),
                                      "salary_eur_k": r.get("salary_eur_k"), "posting": r["desc"]}, ensure_ascii=False))
     cvtxt = json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
-    msg = (f"Areas: {areas}. Pick {per} per area.\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
+    msg = (f"Areas: {areas}. Pick {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
            f"CV (structured):\n{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines))
     out = ask_json(pick_system(per), msg, PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")
     top, used = [], set()

@@ -151,6 +151,23 @@ dialog.cvd{width:min(900px,96vw);height:min(94vh,1200px);padding:0;border:0;back
 dialog.cvd::backdrop{background:rgba(0,0,0,.55)}
 .cvbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--rule)}
 dialog.cvd iframe{width:100%;height:calc(100% - 62px);border:0;background:#fff}
+.mx{margin-top:18px;overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--card)}
+.mx table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+.mx th{position:sticky;top:0;background:var(--card);text-align:center;font-size:13px;font-weight:700;padding:8px 6px;border-bottom:1px solid var(--rule);cursor:pointer;white-space:nowrap}
+.mx th:first-child{text-align:left;padding-left:12px}
+.mx th small{display:block;font-weight:600;color:var(--mute)}
+.mx th[aria-sort]{color:var(--mag)}
+.mx td{padding:0;border-bottom:1px solid var(--rule);text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.mx td.j{text-align:left;padding:6px 12px;font-weight:400;max-width:340px}
+.mx td.j b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mx td.j span{color:var(--mute);font-size:13px}
+.mx td.c{width:84px;height:44px;color:var(--ink)}
+.mx td.t{width:84px;font-size:16px}
+.mx tr{cursor:pointer}.mx tbody tr:hover td.j{background:color-mix(in srgb,var(--mag) 6%,transparent)}
+.mx .star{color:var(--mag);margin-right:4px}
+.wts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.wts span{font-size:13px;font-weight:700;padding:4px 10px;border-radius:14px;border:1px solid var(--rule);background:var(--card)}
+.wts span.p{border-color:var(--mag);color:var(--mag)}
+.mxbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 footer{font-size:14px;color:var(--mute)}
 footer p{margin:4px 0;max-width:80ch}
 :focus-visible{outline:3px solid var(--mag);outline-offset:2px}
@@ -169,6 +186,13 @@ footer p{margin:4px 0;max-width:80ch}
 <section class="band picks" id="topBand" hidden><div class="wrap">
   <div class="phead"><div><h2 id="topTitle">Your 15 best opportunities</h2><p class="lede" id="topLede"></p></div><div class="ttabs" role="tablist" id="ttabs"></div></div>
   <div class="tgrid" id="tgrid"></div>
+</div></section>
+
+<section class="band" id="mxSec" hidden style="padding-top:8px"><div class="wrap">
+  <div class="phead"><div><h2>Your match matrix</h2><p class="lede" id="mxLede"></p></div><a class="btn" id="editAns" hidden>Change my answers</a></div>
+  <div class="wts" id="wts"></div>
+  <div class="mx"><table><thead id="mxH"></thead><tbody id="mxB"></tbody></table></div>
+  <div class="mxbar"><button type="button" class="btn" id="mxMore"></button><span class="count" id="mxCount"></span></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -251,7 +275,11 @@ function renderHeader(){
   const cos=[...CO.values()];
   $("#kicker").textContent=P.first_name?`${P.first_name}'s job search assistant`:"Your job search assistant";
   $("#headline").textContent=P.looking_for||"Roles that fit your CV";
-  const want=[["Roles",(P.role_labels||[]).join(", ")],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label]].filter(x=>x[1]);
+  const R=data.preferences||{},STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",any:"Any company"},
+    PRI=Object.fromEntries((data.matrix?.criteria||[]).map(c=>[c.id,c.label]));
+  const want=[["Roles",(P.role_labels||[]).join(", ")],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label],
+    ["Company type",STG[R.stage]],["Minimum pay",R.salary_min_k?`€${R.salary_min_k}k a year`:(data.preferences?"No minimum":"")],
+    ["Matters most",(R.priorities||[]).map(k=>PRI[k]).join(", ")]].filter(x=>x[1]);
   $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
   const n=(data.top15||[]).length,per=P.picks_per_bucket||5;
   $("#topTitle").textContent=`Your ${n} best opportunities`;
@@ -451,8 +479,27 @@ $("#cvClose").addEventListener("click",()=>$("#cvd").close());
 window.addEventListener("hashchange",renderList);
 $("#q").value=F.q;$("#ctype").value=F.ctype;$("#sort").value=F.sort;
 
+
+let MXS="score",MXALL=false;
+function renderMatrix(){
+  const M=data.matrix;if(!M)return;$("#mxSec").hidden=false;
+  const C=M.criteria,tot=C.reduce((a,c)=>a+c.weight,0),top=new Set((data.top15||[]).map(t=>t.id));
+  $("#mxLede").textContent=`Every role scored 0–100 on six things, from your CV and your answers. The total weighs them by what you said matters most${M.priorities?.length?"":" (you picked nothing, so the CV and the role weigh most)"}. Click a column to sort, a row for the company.`;
+  $("#wts").innerHTML=C.map(c=>`<span class="${M.priorities?.includes(c.id)?"p":""}">${esc(c.label)} · ${Math.round(c.weight/tot*100)}%</span>`).join("");
+  $("#mxH").innerHTML=`<tr><th data-s="company">Role</th>${C.map(c=>`<th data-s="${c.id}"${MXS===c.id?' aria-sort="descending"':""}>${esc(c.label)}<small>${Math.round(c.weight/tot*100)}%</small></th>`).join("")}<th data-s="score"${MXS==="score"?' aria-sort="descending"':""}>Match<small>total</small></th></tr>`;
+  let rows=data.jobs.filter(j=>j.match&&j.source!=="firecrawl");
+  rows.sort((a,b)=>MXS==="company"?a.company.localeCompare(b.company):MXS==="score"?(top.has(b.id)-top.has(a.id))||b.score-a.score:b.match[MXS]-a.match[MXS]);
+  const n=rows.length;if(!MXALL)rows=rows.slice(0,20);
+  const heat=v=>`background:color-mix(in srgb,var(--mag) ${Math.round(Math.max(0,v-30)*0.75)}%,var(--card))${v>=78?";color:#fff":""}`;
+  $("#mxB").innerHTML=rows.map(j=>`<tr data-rep="${esc(j.company)}"><td class="j"><b>${top.has(j.id)?'<span class="star" title="One of your 15 picks">★</span>':""}${esc(j.title)}</b><span>${esc(j.company)} · ${esc(j.location||"")}</span></td>${C.map(c=>`<td class="c" style="${heat(j.match[c.id])}">${j.match[c.id]}</td>`).join("")}<td class="t" style="${heat(j.score)}">${j.score}</td></tr>`).join("");
+  $("#mxMore").textContent=MXALL?"Show top 20":`Show all ${n} roles`;$("#mxMore").hidden=n<=20;
+  $("#mxCount").textContent=`★ = one of your 15 picks.`;
+}
+$("#mxH").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;MXS=th.dataset.s;renderMatrix()});
+$("#mxMore").onclick=()=>{MXALL=!MXALL;renderMatrix()};
+{const m=location.pathname.match(/^\/p\/([a-z0-9_-]+)\//);if(m){const a=$("#editAns");a.href=`/?p=${m[1]}&edit=1`;a.hidden=false}}
 fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
-  data=d;buildCompanies();renderHeader();renderTop15();renderList();go("es");
+  data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderList();go("es");
   $("#foot").innerHTML=`<p>Jobs: LinkedIn search through treg (${esc(d.searches)} searches of the past week's posts). Headcount growth: companyenrich via treg. Offices: Google Maps via treg; a pin without an exact office sits on the city named in the posting. Contacts, verified emails and recent posts: Firecrawl. Map outlines: es-atlas and world-atlas (Natural Earth). Agent spend on treg this run: $${esc(d.agent?.treg_usd??d.cost_usd)}.</p><p>Saved jobs and statuses are stored with this page. Drafts are never sent for you.</p>`;
 }).catch(err=>{$("#headline").textContent="Couldn't load your results ("+err.message+"). Reload the page to try again."});
 
