@@ -2,10 +2,12 @@
 
 A job-search assistant you run on your own computer, from your own CV.
 
-Open the app, drop in your CV and answer six quick questions about what you want. It finds startup and scale-up roles,
-scores every one on a **match matrix** built from your CV and your answers, checks which companies are growing, and picks your
-**15 best opportunities** (5 in your home country, 5 in Europe's hubs, 5 remote or hybrid), each with the reasons.
-For each pick it writes **a version of your CV tailored to that role, in your CV's own format**. Then it builds a page with:
+Open the app, drop in your CV and answer six quick questions about what you want. It works for any field and any
+country: nursing in Texas, engineering in Stuttgart, teaching in Seville or data roles in Madrid. It finds roles that fit,
+scores every one on a **match matrix** built from your CV and your answers, checks which employers are growing, and picks
+your **15 best opportunities** (5 in your home country, 5 elsewhere in your region, 5 remote or hybrid), each with the reasons.
+For each pick it makes **a tailored copy of your own CV PDF**: same file, same layout and fonts, with a few lines lightly
+reworded and your bullets reordered for that role. Then it builds a page with:
 
 - what you're looking for, and your 15 picks with reasons, growth, pay and the tailored CV;
 - your match matrix: every role scored on six criteria, weighted by what you said matters most, sortable;
@@ -64,10 +66,10 @@ Every role gets six scores from 0 to 100:
 | Criterion | From |
 |---|---|
 | Fits your CV | skills from your CV in the posting, seniority and years asked, languages required |
-| Role you want | how close the title is to the roles you picked |
+| Role you want | how close the title is to the roles you picked, using role families written for your field |
 | Where you want | your priority city, other places you picked, remote |
-| Company type | startup / scale-up / corporate, against your answer |
-| Pay | posted pay against your minimum (unknown pay is neutral) |
+| Employer type | startup / scale-up / established company / public sector or non-profit, against your answer |
+| Pay | posted pay (yearly, monthly or hourly, in ~40 currencies) against your minimum, given in your currency; unknown is neutral |
 | Company growth | headcount change over 12 months (unknown is neutral) |
 
 The match is a weighted average. Your CV and the role weigh most by default; each of your "what matters most" picks
@@ -100,14 +102,32 @@ say *"run the radar for ~/Documents/my_cv.pdf"*. Claude does the judgement steps
 
 ## How tailoring stays honest
 
-The tailored CVs keep your layout, fonts, sections and wording. Only four things can change, and code checks each one:
+Tailored CVs are your own PDF, edited in place (`engine/cvdoc.py`). Nothing is re-typeset: fonts, colours, columns,
+lines, photos and links stay exactly as they were. Only two kinds of change are possible, and code checks every one:
 
-1. **one sentence** of your summary or objective (usually the "seeking" sentence) — rejected if more than one changes;
-2. **the order of your own bullets** within each job — they must be a reordering of your exact sentences;
-3. **the order of your further-experience items**;
-4. **the order of your skills** — a new skill is accepted only if that word already appears in your CV.
+1. **Light rewording of up to 4 lines** (your summary or objective, a bullet, a skills line), to echo the posting's
+   language. Rejected if it changes or drops a number, adds a name, tool or term that isn't already in your CV, rewrites
+   too much (most words must stay), moves a bold lead-in, or no longer fits in the same lines.
+2. **Reordering** the bullets in a list, or the items in a skills line, so the most relevant come first.
 
-Nothing else from the model reaches your CV.
+Every tailored PDF is then read back and compared word by word with your CV; if anything differs from what was
+allowed, that change is dropped and the rest is kept. On the results page, "What changed from your CV" lists each
+reworded line next to the original.
+
+If your PDF has no text layer (a scanned image), the older route is used: your CV is rebuilt from a structured copy in
+a matching layout, and only the objective's "seeking" sentence and the order of bullets and skills can change.
+
+To check the editor on many layouts at once: `python tests/check_tailoring.py [more.pdf ...]` reorders every list and
+rewords a line in each CV in `tests/cvs/` (eight fictional CVs: US, German, French, UK, Mexican, Brazilian, Indian and
+Spanish layouts, one or two columns, with and without bullets) and writes before/after images to `tests/out/`.
+
+## Help make it work for more CVs
+
+CV layouts vary a lot. The most useful contribution is **real CVs, anonymised and shared with the owner's consent**, from
+fields and countries not yet covered, especially ones made in Word, Google Docs, Canva, LaTeX, Europass, Pages or
+Overleaf, with two columns, tables, icons or photos. Replace names, contact details and employers with fictional ones
+(keep the layout), run `python tests/check_tailoring.py your.pdf`, and open an issue with the before/after image if
+anything looks off.
 
 ## Contacts (optional, off by default)
 
@@ -131,7 +151,8 @@ engine/           the mechanical steps:
   fetch_jobs.py     LinkedIn searches from profile.json (treg)
   build.py          scoring against the profile; candidates, shortlist, final list of 50 companies
   research_growth.py  headcount growth (treg, cached 60 days in shared/)
-  cv_render.py      renders CVs in the person's own layout; HTML + PDF
+  cvdoc.py          edits the person's own CV PDF in place (reword / reorder, with checks)
+  cv_render.py      makes the tailored PDFs (cvdoc), or re-renders a structured copy for scanned CVs
   enrich_site.py    office locations and logos (treg places, cached in shared/)
   outreach_render.py  Outreach.md from the contacts
   site.py           assembles people/<name>/site/
@@ -142,7 +163,8 @@ shared/           company caches and map files every person reuses
 people/<name>/    one folder per person: cv.pdf, data/, output/, site/  (ignored by git, except people/example/)
 ```
 
-The map's detailed level (communities and municipalities) covers Spain. Other countries appear on the Europe map.
+The map's detailed level (communities and municipalities) covers Spain. Other European countries appear on the Europe
+map; outside Europe the map has no outline yet, so use the list and the matrix there.
 
 ## Credits and licenses
 

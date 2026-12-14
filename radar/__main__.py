@@ -68,7 +68,7 @@ def cmd_check(_):
     ok &= bool(treg)
     sys.path.insert(0, str(ENGINE))
     os.environ.setdefault("RADAR_PERSON", "_check")
-    from cv_render import find_browser  # noqa: E402
+    from browser import find_browser  # noqa: E402
     b = find_browser()
     print(("ok  " if b else "??  ") + "browser for PDFs: " + (str(b) if b else "none; CVs will be HTML only"))
     shutil.rmtree(ROOT / "people" / "_check", ignore_errors=True)

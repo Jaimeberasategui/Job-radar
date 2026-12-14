@@ -8,11 +8,14 @@ name, contact, and sections of four kinds, in the CV's own order:
   entries  {id, title, entries: [{id, left, right, sub?, sub_right?, sub_style: bold|bolditalic|italic, bullets: [str | {text, right}]}]}
   leads    {id, title, items: [{id, lead, text}]}          (bold lead-in, then text; <i> allowed)
   labels   {id, title, items: [{id, label, text}]}
-A top-15 entry with "tailor": true carries "tailoring": {objective?, bullets?: {entry_id: [...]}, further_order?: [item ids],
-skills?: str}. Nothing else can change, so every tailored CV keeps the original format exactly.
+Tailored CVs are normally the person's own cv.pdf edited in place (engine/cvdoc.py): a top-15 entry's "tailoring" is
+{pdf_edits: {piece_id: text}, pdf_orders: {list_id: [piece ids]}}, so fonts, layout and graphics stay exactly as they are.
+When the PDF has no usable text layer (a scan), the older route is used: cv_base.json re-rendered with
+"tailoring": {objective?, bullets?: {entry_id: [...]}, further_order?: [item ids], skills?: str}.
 Writes site/cv/base.html, site/cv/<bucket>-<rank>-<company>.html and PDFs in output/cv/ (Chrome, Chromium or Edge, headless; set BROWSER_BIN to choose).
 """
 import copy
+import shutil
 import html
 import re
 import subprocess
@@ -23,29 +26,13 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA, OUT, SITE, load, save  # noqa: E402
+from common import DATA, OUT, PDIR, SITE, load, save  # noqa: E402
+import cvdoc  # noqa: E402
 
 CVDIR, PDFDIR = SITE / "cv", OUT / "cv"
 
 
-def find_browser():
-    """A Chromium-family browser that can print PDFs headless: BROWSER_BIN, then Chrome/Chromium/Edge."""
-    import os
-    import shutil
-    if os.environ.get("BROWSER_BIN"):
-        return Path(os.environ["BROWSER_BIN"])
-    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
-        if shutil.which(name):
-            return Path(shutil.which(name))
-    for p in [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-              r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-              "/Applications/Chromium.app/Contents/MacOS/Chromium",
-              "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]:
-        if Path(p).exists():
-            return Path(p)
-    return None
+from browser import find_browser  # noqa: E402
 
 
 EDGE = find_browser()
@@ -165,22 +152,52 @@ def main():
     top = load(DATA / "top15.json", [])
     CVDIR.mkdir(parents=True, exist_ok=True)
     PDFDIR.mkdir(parents=True, exist_ok=True)
-    for f in list(CVDIR.glob("*.html")) + list(PDFDIR.glob("*.pdf")):
+    for f in list(CVDIR.glob("*.html")) + list(CVDIR.glob("*.pdf")) + list(PDFDIR.glob("*.pdf")):
         f.unlink()
     who = re.sub(r"\s+", " ", base["name"]).title()
-    b = CVDIR / "base.html"
-    b.write_text(render(base, f"CV {who}"), encoding="utf-8")
-    if not EDGE:
-        print("No Chrome, Chromium or Edge found: HTML CVs only. Set BROWSER_BIN in .env to get PDFs.")
-    bp = pdf(b, PDFDIR / f"CV {who} - standard.pdf")
-    print(f"STANDARD {pages(bp) if bp else 'no PDF'} page(s)")
+    src = PDIR / "cv.pdf"
+    in_place = any("pdf_edits" in (t.get("tailoring") or {}) for t in top)
+    if in_place or not EDGE:
+        # the person's own PDF is the standard CV; tailored ones are that same file with a few pieces changed
+        shutil.copyfile(src, CVDIR / "base.pdf")
+        shutil.copyfile(src, PDFDIR / f"CV {who} - standard.pdf")
+        print("STANDARD your own PDF")
+        U = cvdoc.units(src) if in_place else None
+    else:
+        b = CVDIR / "base.html"
+        b.write_text(render(base, f"CV {who}"), encoding="utf-8")
+        bp = pdf(b, PDFDIR / f"CV {who} - standard.pdf")
+        print(f"STANDARD {pages(bp) if bp else 'no PDF'} page(s)")
     for t in top:
+        tail = t.get("tailoring") or {}
+        std = "cv/base.pdf" if (in_place or not EDGE) else "cv/base.html"
         if not t.get("tailor"):
-            t["cv"], t["pdf"] = "cv/base.html", None
+            t["cv"], t["pdf"], t["changes"] = std, None, None
             continue
         name = f"{t['bucket']}-{t.get('rank')}-{slug(t['company'])}"
+        if "pdf_edits" in tail:
+            out = CVDIR / f"{name}.pdf"
+            ok, notes, kept_e, kept_o = cvdoc.tailor(src, U, tail.get("pdf_edits", {}), tail.get("pdf_orders", {}), str(out))
+            for n in notes:
+                print(f"  {t['company']}: {n}")
+            if ok:
+                dst = PDFDIR / f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf"
+                shutil.copyfile(out, dst)
+                t["cv"], t["pdf"] = f"cv/{name}.pdf", str(dst)
+                t["tailoring"] = {"pdf_edits": kept_e, "pdf_orders": kept_o}
+                was = {it["id"]: it["text"] for it in U["items"]}
+                t["changes"] = {"reworded": [{"before": was[i], "after": x} for i, x in kept_e.items()],
+                                "reordered": [[was[i] for i in ids] for ids in kept_o.values()]}
+                print(f"OK   {name} ({len(kept_e)} reworded, {len(kept_o)} lists reordered)")
+            else:
+                t["cv"], t["pdf"], t["tailor"] = std, None, False
+                print(f"SAME {name}: kept your standard CV")
+            continue
+        if not EDGE:
+            t["cv"], t["pdf"], t["tailor"] = std, None, False
+            continue
         page = CVDIR / f"{name}.html"
-        page.write_text(render(apply(base, t.get("tailoring")), f"CV {who} - {t['company']}"), encoding="utf-8")
+        page.write_text(render(apply(base, tail), f"CV {who} - {t['company']}"), encoding="utf-8")
         p = pdf(page, PDFDIR / f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf")
         t["cv"], t["pdf"] = f"cv/{name}.html", (str(p) if p else None)
         n = pages(p) if p else 0

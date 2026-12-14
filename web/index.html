@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Startup jobs radar</title>
-<meta name="claude:search" content="A job-search assistant built from one person's CV: what they are looking for, their 15 best startup opportunities (5 per area) with reasons and tailored CVs, the companies hiring and the people to write to. An interactive map of Spain and Europe shows each company's logo at its office; click a region to zoom into its municipalities and a company to open its report with roles, growth, tailored CV, contacts and drafts. Also a job tracker with saved and applied roles.">
+<title>Job radar</title>
+<meta name="claude:search" content="A job-search assistant built from one person's CV: what they are looking for, their 15 best job opportunities (5 per area) with reasons and tailored CVs, the companies hiring and the people to write to. An interactive map of Spain and Europe shows each company's logo at its office; click a region to zoom into its municipalities and a company to open its report with roles, growth, tailored CV, contacts and drafts. Also a job tracker with saved and applied roles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -150,7 +150,10 @@ select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 
 dialog.cvd{width:min(900px,96vw);height:min(94vh,1200px);padding:0;border:0;background:var(--card);color:var(--ink)}
 dialog.cvd::backdrop{background:rgba(0,0,0,.55)}
 .cvbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--rule)}
-dialog.cvd iframe{width:100%;height:calc(100% - 62px);border:0;background:#fff}
+dialog.cvd{display:none;flex-direction:column}dialog.cvd[open]{display:flex}
+dialog.cvd iframe{width:100%;flex:1;border:0;background:#fff}
+.cvchg{padding:6px 12px;border-bottom:1px solid var(--rule);font-size:13px;max-height:40%;overflow:auto}
+.cvchg summary{cursor:pointer;font-weight:600}.cvchg .was{color:var(--muted);text-decoration:line-through}.cvchg p{margin:6px 0}
 .mx{margin-top:18px;overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--card)}
 .mx table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
 .mx th{position:sticky;top:0;background:var(--card);text-align:center;font-size:13px;font-weight:700;padding:8px 6px;border-bottom:1px solid var(--rule);cursor:pointer;white-space:nowrap}
@@ -219,7 +222,7 @@ footer p{margin:4px 0;max-width:80ch}
   <nav class="tabs"><a href="#all" id="tabAll">All roles</a><a href="#saved" id="tabSaved">Saved &amp; applied</a></nav>
   <div class="bar">
     <input type="search" id="q" placeholder="Search title, company, keyword" aria-label="Search">
-    <select id="ctype" aria-label="Company stage"><option value="all">Any company</option><option value="early">Startups &amp; scale-ups</option></select>
+    <select id="ctype" aria-label="Company stage"><option value="all">Any company</option><option value="early">Startups &amp; scale-ups</option><option value="corporate">Established companies</option><option value="public">Public sector &amp; non-profits</option></select>
     <select id="sort" aria-label="Sort"><option value="score">Best fit</option><option value="new">Newest</option><option value="co">Company A–Z</option></select>
   </div>
   <div class="chips" id="cats" aria-label="Role type"></div>
@@ -228,7 +231,7 @@ footer p{margin:4px 0;max-width:80ch}
 </div></section>
 
 <dialog class="sheet" id="rep" aria-labelledby="repName"></dialog>
-<dialog class="cvd" id="cvd" aria-labelledby="cvTitle"><div class="cvbar"><b id="cvTitle">Tailored CV</b><span class="acts"><a class="btn" id="cvOpen" target="_blank" rel="noopener">Open to print or save ↗</a><button type="button" class="btn" id="cvClose">Close</button></span></div><iframe id="cvFrame" title="Tailored CV"></iframe></dialog>
+<dialog class="cvd" id="cvd" aria-labelledby="cvTitle"><div class="cvbar"><b id="cvTitle">Tailored CV</b><span class="acts"><a class="btn" id="cvOpen" target="_blank" rel="noopener">Open to print or save ↗</a><button type="button" class="btn" id="cvClose">Close</button></span></div><details class="cvchg" id="cvChg" hidden><summary id="cvChgSum">What changed from your CV</summary><div id="cvChgBody"></div></details><iframe id="cvFrame" title="Tailored CV"></iframe></dialog>
 <footer class="band"><div class="wrap" id="foot"></div></footer>
 
 <script>
@@ -275,10 +278,10 @@ function renderHeader(){
   const cos=[...CO.values()];
   $("#kicker").textContent=P.first_name?`${P.first_name}'s job search assistant`:"Your job search assistant";
   $("#headline").textContent=P.looking_for||"Roles that fit your CV";
-  const R=data.preferences||{},STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",any:"Any company"},
+  const R=data.preferences||{},STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",established:"Established companies",public:"Public sector and non-profits",any:"Any employer"},
     PRI=Object.fromEntries((data.matrix?.criteria||[]).map(c=>[c.id,c.label]));
   const want=[["Roles",(P.role_labels||[]).join(", ")],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label],
-    ["Company type",STG[R.stage]],["Minimum pay",R.salary_min_k?`€${R.salary_min_k}k a year`:(data.preferences?"No minimum":"")],
+    ["Company type",STG[R.stage]],["Minimum pay",R.salary_min_k?`${(()=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:R.currency||"EUR",maximumFractionDigits:0,notation:"compact"}).format(R.salary_min_k*1000)}catch(e){return (R.currency||"EUR")+" "+R.salary_min_k+"k"}})()} a year`:(data.preferences?"No minimum":"")],
     ["Matters most",(R.priorities||[]).map(k=>PRI[k]).join(", ")]].filter(x=>x[1]);
   $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
   const n=(data.top15||[]).length,per=P.picks_per_bucket||5;
@@ -394,7 +397,7 @@ function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
   <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
   ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
-  <div class="acts">${t&&t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvt="${esc(j.company+" – "+j.title)}">Tailored CV</button>`:t?`<span class="count">Your standard CV fits</span>`:""}
+  <div class="acts">${t&&t.cv&&t.tailor?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvid="${esc(t.id)}" data-cvt="${esc(j.company+" – "+j.title)}">Tailored CV</button>`:t?`<span class="count">Your standard CV fits</span>`:""}
   ${real?`<button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select>`:""}
   <a class="btn go" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}
 function personHTML(p,i){
@@ -429,13 +432,14 @@ function renderTop15(){
     <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
     <div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div>
     <ul>${(t.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
-    <div class="acts"><button type="button" class="btn" data-rep="${esc(t.company)}">Company report</button>${t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvt="${esc(t.company+" – "+t.title)}">${t.cv.endsWith("base.html")?"Your CV":"CV for this role"}</button>`:""}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}).join("");
+    <div class="acts"><button type="button" class="btn" data-rep="${esc(t.company)}">Company report</button>${t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvid="${esc(t.id)}" data-cvt="${esc(t.company+" – "+t.title)}">${t.tailor?"CV for this role":"Your CV"}</button>`:""}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}).join("");
 }
 const early=j=>j.ctype==="startup"||j.ctype==="scaleup";
 function pass(j,ignoreCat){
   if(j.source==="firecrawl")return false;
   if(F.cats.length&&!ignoreCat&&!F.cats.includes(j.category))return false;
   if(F.ctype==="early"&&!early(j))return false;
+  if((F.ctype==="corporate"||F.ctype==="public")&&j.ctype!==F.ctype)return false;
   if(F.q){const t=(j.title+" "+j.company+" "+(j.desc||"")+" "+j.location).toLowerCase();if(!F.q.toLowerCase().split(/\s+/).every(w=>t.includes(w)))return false}
   return true;
 }
@@ -468,7 +472,12 @@ document.addEventListener("click",e=>{
   const r=e.target.closest("[data-rep]");if(r)return openReport(r.dataset.rep);
   const cr=e.target.closest("[data-crumb]");if(cr){const k=cr.dataset.crumb;if(k==="eu")go("eu");else if(k==="es")go("es");else if(k==="r"&&scene.kind==="r")go("r",scene.arg);return}
   const tb=e.target.closest("[data-tb]");if(tb){TB=tb.dataset.tb;store.set("sjr:topbucket:v1",TB);return renderTop15()}
-  const cv=e.target.closest("[data-cv]");if(cv){$("#cvTitle").textContent="Tailored CV · "+cv.dataset.cvt;$("#cvFrame").src=cv.dataset.cv;$("#cvOpen").href=cv.dataset.cv;return $("#cvd").showModal()}
+  const cv=e.target.closest("[data-cv]");if(cv){const tp=(data.top15||[]).find(x=>String(x.id)===cv.dataset.cvid),ch=tp&&tp.tailor&&tp.changes;
+    $("#cvTitle").textContent=(ch?"Tailored CV · ":"Your CV · ")+cv.dataset.cvt;$("#cvFrame").src=cv.dataset.cv+(/\.pdf$/.test(cv.dataset.cv)?"#view=FitH&navpanes=0":"");$("#cvOpen").href=cv.dataset.cv;
+    $("#cvChg").hidden=!ch;if(ch){const rw=ch.reworded||[],ro=ch.reordered||[];
+      $("#cvChgSum").textContent=`What changed from your CV: ${rw.length} line${rw.length==1?"":"s"} reworded, ${ro.length} list${ro.length==1?"":"s"} reordered. Same layout, same facts.`;
+      $("#cvChgBody").innerHTML=rw.map(c=>`<p><span class="was">${esc(c.before)}</span><br>${esc(c.after)}</p>`).join("")+ro.map(l=>`<p><b>New order:</b> ${l.map(x=>esc(x.length>70?x.slice(0,70)+"…":x)).join(" → ")}</p>`).join("")}
+    return $("#cvd").showModal()}
   const c=e.target.closest("[data-cat]");if(c){const v=c.dataset.cat;F.cats=F.cats.includes(v)?F.cats.filter(x=>x!==v):[...F.cats,v];store.set("sjr:filters:v2",F);return renderList()}
   const a=e.target.closest("[data-act=save]");if(a){const id=a.closest("[data-id]").dataset.id;setTrack(id,{saved:!(track[id]?.saved)})}
 });

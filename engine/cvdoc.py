@@ -1,0 +1,668 @@
+"""Tailor a CV by editing the original PDF in place, so its layout, fonts, colours and graphics stay exactly as they are.
+
+  units(pdf)                      -> the editable pieces: paragraphs (summary) and list items (bullets), with ids
+  check(units, edits, orders, cv_text) -> the changes that pass the rules, and notes on the ones that don't
+  apply(pdf, plan, out)           -> writes the tailored PDF, or returns False if it can't do it faithfully
+
+What can change, and only this:
+  * the wording of a paragraph or bullet, lightly: same facts (every number kept, no new names, tools or numbers),
+    mostly the same words, and it must fit in the same number of lines;
+  * the order of bullets within one list, and of items within a skills line.
+Everything else on the page is untouched. Anything that fails a rule is left as in the original.
+"""
+import collections
+import difflib
+import os
+import re
+import sys
+from pathlib import Path
+
+import fitz
+
+BULLETS = "•●○◦▪■□▫◾◽►▸▶➢➤✓✔-–—*·"
+SEP_RX = r"\s*(?:\||·|•|,|;)\s*"
+FONT_DIRS = [Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts", Path.home() / "AppData/Local/Microsoft/Windows/Fonts",
+             Path("/Library/Fonts"), Path("/System/Library/Fonts"), Path.home() / "Library/Fonts",
+             Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), Path.home() / ".fonts", Path.home() / ".local/share/fonts"]
+METRIC_TWINS = {"calibri": "carlito", "cambria": "caladea", "arial": "liberationsans", "helvetica": "liberationsans",
+                "timesnewroman": "liberationserif", "times": "liberationserif", "couriernew": "liberationmono"}
+
+
+# ---------------------------------------------------------------- fonts
+def _norm(name):
+    n = re.sub(r"^[A-Z]{6}\+", "", name or "")
+    n = re.sub(r"(MT|PS|PSMT|Std|Pro|LT)(?=$|[-,])", "", n)
+    n = n.lower().replace("regular", "").replace("roman", "")
+    n = n.replace("oblique", "italic").replace("semibold", "bold").replace("demibold", "bold")
+    return re.sub(r"[^a-z]", "", n)
+
+
+_SYS = None
+
+
+def _system_fonts():
+    global _SYS
+    if _SYS is None:
+        _SYS = {}
+        for d in FONT_DIRS:
+            if not d.exists():
+                continue
+            for f in d.rglob("*"):
+                if f.suffix.lower() in (".ttf", ".otf", ".ttc"):
+                    try:
+                        _SYS.setdefault(_norm(fitz.Font(fontfile=str(f)).name), str(f))
+                    except Exception:
+                        pass
+    return _SYS
+
+
+class Fonts:
+    """Fonts for one document: the embedded subset when it has the glyphs, else the same font from the system."""
+
+    def __init__(self, doc):
+        self.doc, self.cache, self.embedded = doc, {}, {}
+        for page in doc:
+            for xref, _ext, _t, base, *_ in page.get_fonts(full=True):
+                key = _norm(base)
+                if key and key not in self.embedded:
+                    try:
+                        buf = doc.extract_font(xref)[3]
+                        if buf:
+                            self.embedded[key] = buf
+                    except Exception:
+                        pass
+
+    def get(self, name, text):
+        """(alias, fitz.Font, buffer) that can draw `text`, or None."""
+        key = _norm(name)
+        need = {ord(c) for c in text if not c.isspace()}
+        cands = []
+        if key in self.embedded:
+            cands.append(("e", self.embedded[key], None))
+        sysf = _system_fonts()
+        base = re.sub(r"(bold|italic)+$", "", key)
+        style = key[len(base):]
+        for k in (key, METRIC_TWINS.get(base, "") + style if base in METRIC_TWINS else ""):
+            if k and k in sysf:
+                cands.append(("s", None, sysf[k]))
+        for kind, buf, path in cands:
+            ck = (kind, key, path)
+            if ck not in self.cache:
+                try:
+                    self.cache[ck] = fitz.Font(fontbuffer=buf) if buf else fitz.Font(fontfile=path)
+                except Exception:
+                    self.cache[ck] = None
+            f = self.cache[ck]
+            if f and all(f.has_glyph(c) for c in need):
+                alias = "R" + re.sub(r"[^A-Za-z0-9]", "", f"{kind}{key}")[:20]
+                return alias, f, buf if buf else Path(path).read_bytes()
+        return None
+
+
+# ---------------------------------------------------------------- reading the page
+def _segments(page):
+    """Text pieces on one baseline, split where there's a wide gap (so right-aligned dates stay separate)."""
+    raw = page.get_text("rawdict", flags=fitz.TEXT_PRESERVE_WHITESPACE)
+    spans = []
+    for b in raw["blocks"]:
+        for l in b.get("lines", []):
+            if abs(l["dir"][1]) > 0.01:
+                continue
+            for s in l["spans"]:
+                chars = [c for c in s["chars"]]
+                if not "".join(c["c"] for c in chars).strip():
+                    continue
+                spans.append({"font": s["font"], "size": round(s["size"], 2), "color": s["color"], "flags": s["flags"],
+                              "y": round(s["origin"][1], 1), "chars": chars,
+                              "x0": chars[0]["bbox"][0], "x1": chars[-1]["bbox"][2]})
+    spans.sort(key=lambda s: (s["y"], s["x0"]))
+    rows = []
+    for s in spans:
+        if rows and abs(rows[-1][-1]["y"] - s["y"]) <= 1.2:
+            rows[-1].append(s)
+        else:
+            rows.append([s])
+    segs = []
+    for row in rows:
+        row.sort(key=lambda s: s["x0"])
+        cur = [row[0]]
+        for s in row[1:]:
+            gap, size = s["x0"] - cur[-1]["x1"], max(s["size"], cur[-1]["size"])
+            left = "".join(c["c"] for x in cur for c in x["chars"]).strip()
+            restyled = s["font"] != cur[-1]["font"] and not (len(left) == 1 and left in BULLETS)
+            if gap > 2.4 * size or (restyled and gap > 1.0 * size):
+                segs.append(cur)
+                cur = [s]
+            else:
+                cur.append(s)
+        segs.append(cur)
+    out = []
+    for sp in segs:
+        text = "".join(c["c"] for s in sp for c in s["chars"])
+        size = collections.Counter(s["size"] for s in sp for _ in s["chars"]).most_common(1)[0][0]
+        out.append({"spans": sp, "text": text, "y": sp[0]["y"], "x0": sp[0]["x0"], "x1": sp[-1]["x1"], "size": size})
+    return out
+
+
+def _marker(seg, drawings):
+    """Split off a bullet: a glyph at the start of the line, or a small drawn shape just left of it."""
+    chars = [(c, s) for s in seg["spans"] for c in s["chars"]]
+    i = 0
+    while i < len(chars) and chars[i][0]["c"].isspace():
+        i += 1
+    if i < len(chars) and chars[i][0]["c"] in BULLETS:
+        j = i + 1
+        while j < len(chars) and chars[j][0]["c"].isspace():
+            j += 1
+        bullet_only = j > i + 1 or (j < len(chars) and chars[j][0]["bbox"][0] - chars[i][0]["bbox"][2] > seg["size"] * 0.25)
+        if j < len(chars) and bullet_only and (chars[i][0]["c"] not in "-–—*·" or j > i + 1):
+            c, s = chars[i]
+            return {"kind": "text", "c": c["c"], "font": s["font"], "size": s["size"], "color": s["color"],
+                    "x": c["origin"][0], "dy": c["origin"][1] - seg["y"], "rect": fitz.Rect(c["bbox"])}, j
+    for d in drawings:
+        r = d["rect"]
+        if (r.width <= seg["size"] * 0.9 and r.height <= seg["size"] * 0.9 and r.x1 <= seg["x0"] + 0.5
+                and r.x0 >= seg["x0"] - 3.2 * seg["size"] and seg["y"] - seg["size"] * 0.9 <= (r.y0 + r.y1) / 2 <= seg["y"] + 0.5):
+            return {"kind": "draw", "d": d, "x": r.x0, "dy": r.y0 - seg["y"], "rect": fitz.Rect(r)}, 0
+    return None, 0
+
+
+def units(pdf):
+    """The editable pieces of the CV, in reading order, plus the lists they belong to."""
+    doc = fitz.open(pdf)
+    items = []
+    for pno, page in enumerate(doc):
+        drawings = [d for d in page.get_drawings() if d.get("fill") is not None]
+        segs = _segments(page)
+        open_items = []
+        for seg in segs:
+            mk, start = _marker(seg, drawings)
+            chars = [(c, s) for s in seg["spans"] for c in s["chars"]][start:]
+            if not chars:
+                continue
+            first_x = chars[0][0]["bbox"][0]
+            line = {"y": seg["y"], "x0": first_x, "x1": seg["x1"], "size": seg["size"], "chars": chars,
+                    "text": "".join(c["c"] for c, _ in chars).strip(), "seg": seg}
+            target = None
+            if not mk:
+                for it in reversed(open_items):
+                    last = it["lines"][-1]
+                    dy = seg["y"] - last["y"]
+                    xs = [it["cont_x"]] if it.get("cont_x") is not None else [it["text_x"], it["marker"]["x"] if it["marker"] else -99]
+                    hanging = it["marker"] is not None and abs(first_x - it["text_x"]) <= 2.5
+                    if (0 < dy <= 1.75 * seg["size"] and abs(seg["size"] - it["size"]) < 0.6
+                            and any(abs(first_x - x) <= 2.5 for x in xs)
+                            and (hanging or chars[0][1]["font"] == last["chars"][-1][1]["font"])):
+                        target = it
+                        break
+            if target:
+                target["lines"].append(line)
+                target["cont_x"] = first_x
+            else:
+                it = {"page": pno, "marker": mk, "lines": [line], "size": seg["size"], "text_x": first_x, "cont_x": None}
+                items.append(it)
+                open_items = [o for o in open_items if seg["y"] - o["lines"][-1]["y"] <= 2 * seg["size"]] + [it]
+        for it in [i for i in items if i["page"] == pno]:
+            lo = it["text_x"]
+            it["right"] = max([s["x1"] for s in segs if abs(s["x0"] - lo) < 40 or (it["marker"] and abs(s["x0"] - it["marker"]["x"]) < 40)]
+                              + [l["x1"] for l in it["lines"]])
+    out, lists = [], {}
+    for n, it in enumerate(items):
+        it["text"] = ""
+        for l in it["lines"]:
+            it["text"] += ("" if not it["text"] or it["text"].endswith("-") else " ") + l["text"]
+        it["id"] = f"u{n}"
+        words = len(it["text"].split())
+        bold = bool(re.search(r"bold|black|heavy", _body_font(it), re.I))
+        contact = re.search(r"@|https?:|www\.|linkedin", it["text"], re.I)
+        it["editable"] = bool(it["marker"]) or (words >= 8 and not bold and not contact)
+    # lists: neighbouring bullet items with the same marker position
+    cur = None
+    for it in items:
+        if it["marker"]:
+            prev = cur["items"][-1] if cur else None
+            if (prev and prev["page"] == it["page"] and abs(prev["marker"]["x"] - it["marker"]["x"]) < 2
+                    and 0 < it["lines"][0]["y"] - prev["lines"][-1]["y"] <= 2.8 * it["size"]
+                    and prev["marker"]["kind"] == it["marker"]["kind"]):
+                cur["items"].append(it)
+            else:
+                cur = {"id": f"L{len(lists)}", "items": [it]}
+                lists[cur["id"]] = cur
+            it["list"] = cur["id"]
+        elif it["editable"] or len(it["text"]) > 2:
+            cur = None
+    for it in items:
+        if it["editable"]:
+            out.append(it)
+    doc.close()
+    return {"items": out, "lists": lists, "all": items}
+
+
+def summary(U):
+    """What the model sees: each editable piece with its id, list and the heading it sits under."""
+    rows, heading = [], ""
+    for it in U["all"]:
+        if not it["editable"]:
+            t = it["text"].strip()
+            if 2 < len(t) < 60 and (t.isupper() or it["size"] > 10.5):
+                heading = t
+            continue
+        rows.append({"id": it["id"], "list": it.get("list", ""), "under": heading, "lines": len(it["lines"]),
+                     "text": it["text"]})
+    return rows
+
+
+# ---------------------------------------------------------------- rules
+NUM_RX = r"\d+(?:[.,]\d+)*"
+
+
+def _words(t):
+    return re.findall(r"[\w’'&+#/-]+(?:\.\w+)*", t, re.UNICODE)
+
+
+def _sep_items(t):
+    lead = re.match(r"^[^:|·•,;]{1,30}:\s*", t)
+    body = t[lead.end():] if lead else t
+    return [lead.group(0).strip() if lead else ""] + sorted(x.strip(" .") for x in re.split(SEP_RX, body) if x.strip(" ."))
+
+
+def _is_item_line(t):
+    """A line that is a list of short items (skills, tools, languages), so reordering it changes no meaning."""
+    items = _sep_items(t)[1:]
+    if len(items) < 3:
+        return False
+    if re.search(r"\s[|·•;]\s", t):
+        return all(len(x.split()) <= 5 for x in items)
+    return all(len(x.split()) <= 3 for x in items)
+
+
+def check(U, edits, orders, cv_text, max_edits=8):
+    """Keep only changes that follow the rules. Returns ({id: new_text}, {list_id: [ids]}, notes)."""
+    by = {it["id"]: it for it in U["items"]}
+    vocab = set(w.lower() for w in _words(cv_text))
+    exact = set(_words(cv_text))
+    ok_edits, notes = {}, []
+    for e in edits:
+        it = by.get(e.get("id"))
+        new = re.sub(r"\s+", " ", (e.get("text") or "")).strip()
+        if not it or not new or new == it["text"]:
+            continue
+        old = it["text"]
+        why = None
+        if len(ok_edits) >= max_edits:
+            why = "too many edits"
+        elif _is_item_line(old) and _sep_items(new) == _sep_items(old):
+            pass  # a reordered skills line
+        else:
+            if sorted(re.findall(NUM_RX, new)) != sorted(re.findall(NUM_RX, old)):
+                why = "numbers changed"
+            else:
+                new_names = [w for w in _words(new) if (any(ch.isupper() for ch in w[1:]) or re.search(r"\d", w))
+                             and w not in exact]
+                cap_new = [w for i, w in enumerate(_words(new)) if w[:1].isupper() and w.lower() not in vocab
+                           and i > 0 and not re.search(r"[.!?:]\s*$", new[:new.find(w)])]
+                if new_names or cap_new:
+                    why = f"new name or term: {', '.join((new_names + cap_new)[:3])}"
+                elif difflib.SequenceMatcher(a=_words(old.lower()), b=_words(new.lower())).ratio() < 0.55:
+                    why = "rewritten too much"
+        runs = _styled_runs(it)
+        for s in runs:
+            if s not in new:
+                why = why or f"lost the styled words '{s[:30]}'"
+        if runs and old.startswith(runs[0]) and not new.startswith(runs[0]):
+            why = why or "moved the bold lead-in"
+        if why:
+            notes.append(f"{e['id']}: kept original ({why})")
+        else:
+            ok_edits[it["id"]] = new
+    ok_orders = {}
+    for o in orders:
+        L = U["lists"].get(o.get("list"))
+        if not L:
+            continue
+        ids = [i["id"] for i in L["items"]]
+        if sorted(o.get("ids", [])) == sorted(ids) and o["ids"] != ids:
+            ok_orders[L["id"]] = list(o["ids"])
+        elif o.get("ids") != ids:
+            notes.append(f"{o.get('list')}: order kept (not a reordering of the same bullets)")
+    return ok_edits, ok_orders, notes
+
+
+def _body_font(it):
+    return collections.Counter(s["font"] for l in it["lines"] for c, s in l["chars"] if not c["c"].isspace()).most_common(1)[0][0]
+
+
+def _styled_runs(it):
+    """Text in a style other than the item's body font (a bold lead-in, an italic title): kept, and kept styled."""
+    body = _body_font(it)
+    runs, cur, font = [], "", None
+    for l in it["lines"]:
+        for c, s in l["chars"]:
+            if s["font"] != font:
+                if cur.strip() and font != body:
+                    runs.append((font, cur.strip()))
+                cur, font = "", s["font"]
+            cur += c["c"]
+        cur += " "
+    if cur.strip() and font != body:
+        runs.append((font, cur.strip()))
+    return [t for _, t in runs if len(t) > 1]
+
+
+# ---------------------------------------------------------------- writing
+def _styled_tokens(it, text):
+    """Split new text into words; each word is a list of (piece, font) keeping bold/italic runs from the original."""
+    body = _body_font(it)
+    style = [body] * len(text)
+    seen = set()
+    for l in it["lines"]:
+        for c, s in l["chars"]:
+            if s["font"] != body:
+                seen.add(s["font"])
+    for font in seen:
+        cur, out = "", []
+        for l in it["lines"]:
+            for c, s in l["chars"]:
+                if s["font"] == font:
+                    cur += c["c"]
+                elif cur:
+                    out.append(cur)
+                    cur = ""
+            if cur:
+                cur += " "
+        if cur:
+            out.append(cur)
+        pos = 0
+        for r in [r.strip() for r in out if r.strip()]:
+            k = text.find(r, pos)
+            if k >= 0:
+                for i in range(k, k + len(r)):
+                    style[i] = font
+                pos = k + len(r)
+    words, cur = [], []
+    for ch, f in zip(text, style):
+        if ch == " ":
+            if cur:
+                words.append(cur)
+            cur = []
+            continue
+        if cur and cur[-1][1] == f:
+            cur[-1] = (cur[-1][0] + ch, f)
+        else:
+            cur.append((ch, f))
+    if cur:
+        words.append(cur)
+    return words
+
+
+def _wrap(words, widths, space, first_w, cont_w):
+    lines, cur, w = [], [], 0
+    limit = first_w
+    for word, ww in zip(words, widths):
+        add = ww if not cur else w + space + ww
+        if cur and add > limit + 0.3:
+            lines.append((cur, w))
+            cur, w, limit = [], 0, cont_w
+            add = ww
+        cur.append((word, ww))
+        w = add
+    if cur:
+        lines.append((cur, w))
+    return lines
+
+
+def apply(pdf, U, edits, orders, out, justify=None):
+    """Write the tailored PDF. Returns (True, notes) or (False, reason); on False nothing usable is written."""
+    doc = fitz.open(pdf)
+    fonts = Fonts(doc)
+    by = {it["id"]: it for it in U["items"]}
+    groups = []  # (page, [items in new order], slot model)
+    touched = set()
+    for lid, L in U["lists"].items():
+        new_ids = orders.get(lid)
+        if new_ids or any(i["id"] in edits for i in L["items"]):
+            seq = [by[i] for i in (new_ids or [i["id"] for i in L["items"]])]
+            groups.append((L["items"], seq))
+            touched.update(i["id"] for i in L["items"])
+    for iid in edits:
+        if iid not in touched:
+            groups.append(([by[iid]], [by[iid]]))
+            touched.add(iid)
+    if not groups:
+        doc.close()
+        return False, ("nothing to change", None)
+    plans = []
+    for orig, seq in groups:
+        page = doc[orig[0]["page"]]
+        size = orig[0]["size"]
+        ys = [l["y"] for it in orig for l in it["lines"]]
+        within = [b["y"] - a["y"] for it in orig for a, b in zip(it["lines"], it["lines"][1:])]
+        between = [b["lines"][0]["y"] - a["lines"][-1]["y"] for a, b in zip(orig, orig[1:])]
+        pitch = sorted(within)[len(within) // 2] if within else (sorted(between)[len(between) // 2] if between else size * 1.25)
+        inner = sum(it["lines"][-1]["y"] - it["lines"][0]["y"] for it in orig)
+        gap = (ys[-1] - ys[0] - inner) / (len(orig) - 1) if len(orig) > 1 else pitch
+        right = max(it["right"] for it in orig)
+        ends = [l["x1"] for it in orig for l in it["lines"][:-1]]
+        just = justify if justify is not None else _justified(orig, fonts)
+        if just and ends:
+            right = max(ends)
+        y = ys[0]
+        placed = []
+        for it in seq:
+            if it["id"] not in edits:
+                res = {}
+                for l in it["lines"]:
+                    for c, s in l["chars"]:
+                        res.setdefault(s["font"], "")
+                        res[s["font"]] += c["c"]
+                for f, txt in list(res.items()):
+                    r = fonts.get(f, txt)
+                    if not r:
+                        doc.close()
+                        return False, (f"font {re.sub(r'^[A-Z]{6}[+]', '', f)} lacks a character",
+                                       _culprit(it, seq, edits, orders))
+                    res[f] = r
+                placed.append((it, y, None, res, it["size"], 0, 0, 0, 0))
+                y += it["lines"][-1]["y"] - it["lines"][0]["y"] + gap
+                continue
+            text = edits.get(it["id"], it["text"])
+            words = _styled_tokens(it, text)
+            fs = {}
+            for wd in words:
+                for piece, f in wd:
+                    fs[f] = fs.get(f, "") + piece
+            body = _body_font(it)
+            fs[body] = fs.get(body, "") + " "
+            res = {}
+            for f, t in fs.items():
+                r = fonts.get(f, t)
+                if not r:
+                    doc.close()
+                    return False, (f"font {re.sub(r'^[A-Z]{6}[+]', '', f)} lacks a character", _culprit(it, seq, edits, orders))
+                res[f] = r
+            fsize = it["size"]
+            widths = [sum(res[f][1].text_length(p, fsize) for p, f in wd) for wd in words]
+            space = res[body][1].text_length(" ", fsize)
+            x_first = it["text_x"]
+            x_cont = it["cont_x"] if it["cont_x"] is not None else (
+                next((o["cont_x"] for o in orig if o["cont_x"] is not None), None) or x_first)
+            lines = _wrap(words, widths, space, right - x_first, right - x_cont)
+            if it["id"] in edits and len(lines) > len(it["lines"]):
+                doc.close()
+                return False, ("the new wording needs more lines", ("edit", it["id"]))
+            color = it["lines"][0]["chars"][0][1]["color"]
+            placed.append((it, y, lines, res, fsize, space, x_first, x_cont, color))
+            y += pitch * (len(lines) - 1) + gap
+        last = placed[-1]
+        bottom = last[1] + (last[0]["lines"][-1]["y"] - last[0]["lines"][0]["y"] if last[2] is None else pitch * (len(last[2]) - 1))
+        if os.environ.get("CVDOC_DEBUG"):
+            print("group", [i["id"] for i in seq], "ys", ys, "pitch", round(pitch, 2), "gap", round(gap, 2),
+                  "right", round(right, 1), "just", just, [(p[0]["id"], len(p[0]["lines"]), len(p[2]) if p[2] else "same") for p in placed])
+        if bottom > max(ys) + 1.0:
+            doc.close()
+            return False, ("it would run longer than the original block", _culprit(seq[0], seq, edits, orders))
+        plans.append((page, orig, placed, right, just, pitch))
+    for page, orig, placed, right, just, pitch in plans:
+        for it in orig:
+            for l in it["lines"]:
+                s = l["size"]
+                page.add_redact_annot(fitz.Rect(min(l["x0"], it["marker"]["x"] if it["marker"] else l["x0"]) - 0.5,
+                                                l["y"] - 0.6 * s, l["x1"] + 0.5, l["y"] - 0.12 * s), fill=False)
+            if it["marker"] and it["marker"]["kind"] == "draw":
+                page.add_redact_annot(it["marker"]["rect"] + (-0.6, -0.6, 0.6, 0.6), fill=False)
+        page.apply_redactions(images=0, graphics=1)
+    for page, orig, placed, right, just, pitch in plans:
+        inserted = set()
+        for it, y0, lines, res, fsize, space, x_first, x_cont, color in placed:
+            col = tuple(((color >> k) & 255) / 255 for k in (16, 8, 0))
+            mk = it["marker"]
+            if mk and mk["kind"] == "text":
+                r = fonts.get(mk["font"], mk["c"]) or fonts.get(_body_font(it), mk["c"]) or fonts.get("Arial", mk["c"])
+                if not r:
+                    doc.close()
+                    return False, ("bullet font unavailable", _culprit(it, [p[0] for p in placed], edits, orders))
+                _ins(page, inserted, r)
+                mc = mk["color"]
+                page.insert_text((mk["x"], y0 + mk["dy"]), mk["c"], fontname=r[0], fontsize=mk["size"],
+                                 color=tuple(((mc >> k) & 255) / 255 for k in (16, 8, 0)))
+            elif mk:
+                _redraw(page, mk["d"], y0 + mk["dy"] - mk["d"]["rect"].y0)
+            if lines is None:  # unchanged words: same line breaks, same word positions, moved to the new slot
+                y_first = it["lines"][0]["y"]
+                for l in it["lines"]:
+                    y = y0 + (l["y"] - y_first)
+                    run, rx, rs = "", None, None
+                    for c, s in l["chars"] + [({"c": " ", "origin": (0, 0)}, None)]:
+                        if c["c"].isspace() or s is None or (rs and (s["font"], s["size"], s["color"]) != (rs["font"], rs["size"], rs["color"])):
+                            if run:
+                                if c["c"].isspace() and s is not None:
+                                    run += " "  # keep the real space so the PDF still reads as separate words
+                                alias, F, buf = res[rs["font"]]
+                                _ins(page, inserted, res[rs["font"]])
+                                rc = rs["color"]
+                                page.insert_text((rx, y + (rs["y"] - l["y"])), run, fontname=alias, fontsize=rs["size"],
+                                                 color=tuple(((rc >> k) & 255) / 255 for k in (16, 8, 0)))
+                            run, rx, rs = "", None, None
+                            if c["c"].isspace() or s is None:
+                                continue
+                        if not run:
+                            rx, rs = c["origin"][0], s
+                        run += c["c"]
+                continue
+            for n, (wl, w) in enumerate(lines):
+                x = x_first if n == 0 else x_cont
+                y = y0 + n * pitch
+                gaps = len(wl) - 1
+                extra = (right - x - w) if (just and n < len(lines) - 1 and gaps) else 0
+                sp = space + (extra / gaps if gaps and 0 < extra < space * 4 * gaps else 0)
+                for word, ww in wl:
+                    for piece, f in word:
+                        alias, F, buf = res[f]
+                        _ins(page, inserted, res[f])
+                        page.insert_text((x, y), piece, fontname=alias, fontsize=fsize, color=col)
+                        x += F.text_length(piece, fsize)
+                    x += sp
+    pass  # no re-subsetting: it breaks the text encoding of fonts Word embedded
+    doc.save(out, garbage=3, deflate=True)
+    doc.close()
+    return True, ""
+
+
+def _justified(items, fonts):
+    """Justified text has stretched spaces on every line but the last: compare the gaps with the font's own space."""
+    ratios = []
+    for it in items:
+        for l in it["lines"][:-1]:
+            ch = l["chars"]
+            gaps = [ch[i + 1][0]["bbox"][0] - ch[i - 1][0]["bbox"][2] for i in range(1, len(ch) - 1)
+                    if ch[i][0]["c"] == " " and not ch[i - 1][0]["c"].isspace() and not ch[i + 1][0]["c"].isspace()]
+            r = fonts.get(ch[0][1]["font"], " ")
+            if gaps and r:
+                natural = r[1].text_length(" ", ch[0][1]["size"])
+                ratios.append(sum(gaps) / len(gaps) / natural if natural else 1)
+    return bool(ratios) and sum(ratios) / len(ratios) > 1.12
+
+
+def _culprit(it, seq, edits, orders):
+    lid = it.get("list")
+    if lid and lid in orders:
+        return ("order", lid)
+    ids = [i["id"] for i in seq if i["id"] in edits]
+    return ("edit", ids[0]) if ids else None
+
+
+def _ins(page, done, r):
+    alias, F, buf = r
+    if alias not in done:
+        page.insert_font(fontname=alias, fontbuffer=buf)
+        done.add(alias)
+
+
+def _redraw(page, d, dy):
+    sh = page.new_shape()
+    for item in d["items"]:
+        op = item[0]
+        if op == "re":
+            sh.draw_rect(fitz.Rect(item[1]) + (0, dy, 0, dy))
+        elif op == "qu":
+            q = item[1]
+            sh.draw_quad(fitz.Quad(q.ul + (0, dy), q.ur + (0, dy), q.ll + (0, dy), q.lr + (0, dy)))
+        elif op == "l":
+            sh.draw_line(item[1] + (0, dy), item[2] + (0, dy))
+        elif op == "c":
+            sh.draw_bezier(item[1] + (0, dy), item[2] + (0, dy), item[3] + (0, dy), item[4] + (0, dy))
+    sh.finish(fill=d.get("fill"), color=d.get("color"), width=d.get("width") or 0, closePath=d.get("closePath", True),
+              even_odd=d.get("even_odd", False), fill_opacity=d.get("fill_opacity", 1) or 1)
+    sh.commit()
+
+
+def verify(pdf, out, U, edits, orders):
+    """Same page count, and exactly the expected words: the original's, with edited pieces swapped for their new text."""
+    a, b = fitz.open(pdf), fitz.open(out)
+    if len(a) != len(b):
+        return False, "page count changed"
+    bag = lambda t: collections.Counter(re.findall(r"\w+", t.lower().replace("\ua78f", "·")))  # noqa: E731
+    want = bag(" ".join(p.get_text() for p in a))
+    for iid, new in edits.items():
+        it = next(i for i in U["items"] if i["id"] == iid)
+        want = want - bag(it["text"]) + bag(new)
+    got = bag(" ".join(p.get_text() for p in b))
+    missing, extra = want - got, got - want
+    if missing or extra:
+        return False, f"text differs after editing (missing {list(missing)[:4]}, extra {list(extra)[:4]})"
+    return True, ""
+
+
+def tailor(pdf, U, edits, orders, out):
+    """Apply and verify. A change that can't be done faithfully is dropped and the rest is tried again.
+    Returns (ok, notes, edits_kept, orders_kept); ok is False only if nothing could be applied."""
+    edits, orders, notes = dict(edits), dict(orders), []
+    for _ in range(12):
+        if not edits and not orders:
+            break
+        ok, why = apply(pdf, U, edits, orders, out)
+        culprit = None
+        if not ok:
+            why, culprit = why
+        else:
+            ok, why = verify(pdf, out, U, edits, orders)
+            if not ok:
+                culprit = ("edit", next(iter(edits))) if edits else ("order", next(iter(orders)))
+        if ok:
+            return True, notes, edits, orders
+        if Path(out).exists():
+            Path(out).unlink()
+        if not culprit:
+            notes.append(why)
+            break
+        kind, key = culprit
+        (edits if kind == "edit" else orders).pop(key, None)
+        notes.append(f"{key}: kept as in the original ({why})")
+    return False, notes, {}, {}
+
+
+if __name__ == "__main__":  # quick look: python cvdoc.py file.pdf
+    sys.stdout.reconfigure(encoding="utf-8")
+    U = units(sys.argv[1])
+    for r in summary(U):
+        print(r["id"], r["list"] or "-", f"[{r['under'][:18]}]", r["lines"], "|", r["text"][:90])

@@ -130,7 +130,8 @@ def person_view(slug):
         "slug": slug, "state": st, "progress": progress(slug), "has_site": (d / "site" / "index.html").exists(),
         "has_scan": (d / "data" / "raw.json").exists(),
         "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "years_experience",
-                                         "languages_label", "role_labels", "role_suggestions", "buckets")},
+                                         "languages_label", "role_labels", "role_suggestions", "buckets",
+                                         "currency", "employer_hint")},
         "places": [{"label": l["label"], "bucket": l["bucket"]}
                    for l in P.get("locations_suggested", P.get("locations", []))],
         "answers": read_json(d / "data" / "answers.json"),

@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, SHARED, SITE, load as _load, profile  # noqa: E402
-from match import CRITERIA, STAGE_TABLE, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
+from match import CRITERIA, FX, STAGE_TABLE, SYMBOL, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
 
 P = profile()
 KEEP_COMPANIES, PER_COMPANY, CLASSIFY_POOL, SHORT_PER_BUCKET = P.get("keep_companies", 50), 3, 300, 9
@@ -43,30 +43,47 @@ CATEGORY_RULES = [
     ("Developer", r"engineer|developer|software|full[- ]?stack|front[- ]?end|back[- ]?end|devops|\bsde\b|programmer|data scientist|machine learning|\bml\b"),
     ("Operations", r"operations|\bops\b|operat|analyst|associate|coordinator|planner|specialist"),
 ]
-SENIOR_TITLE = r"\b(senior|sr\.?|lead|head|principal|staff|director|vp|vice president|chief(?! of staff)|manager ii|manager iii|expert)\b"
-JUNIOR_TITLE = r"\b(junior|jr\.?|associate|analyst|graduate|entry|trainee|early career|new grad|apm)\b"
-INTERN = r"\b(intern|internship|prácticas|practicas|becario|stage|werkstudent|working student|praktikum)\b"
+SENIOR_TITLE = (r"\b(senior|sénior|sr\.?|lead|head|principal|staff|director|directora|directeur|directrice|diretor|diretora|"
+                r"direttore|vp|vice president|chief(?! of staff)|manager ii|manager iii|expert|experto|experta|jefe|jefa|"
+                r"leiter|leiterin|gerente|consultant senior|responsable de departamento|abteilungsleiter)\b")
+JUNIOR_TITLE = (r"\b(junior|júnior|jr\.?|associate|analyst|analista|graduate|graduado|graduada|entry|trainee|early career|"
+                r"new grad|apm|assistant|asistente|assistente|auxiliar|ayudante|débutant|débutante|einsteiger|berufseinsteiger|"
+                r"recién titulado|recien titulado|neolaureato)\b")
+INTERN = (r"\b(intern|internship|prácticas|practicas|becario|becaria|beca|pasantía|pasantia|pasante|stage|stagiaire|"
+          r"alternance|alternant|apprenti|werkstudent|working student|praktikum|praktikant|praktikantin|estágio|estagio|"
+          r"estagiário|estagiaria|tirocinio|tirocinante|stagista|stagiair|apprentice|apprenticeship)\b")
 STARTUP_TEXT = (r"start-?up|scale-?up|series [a-d]\b|seed (round|stage|funded)|pre-seed|venture[- ]backed|vc[- ]backed|"
                 r"y ?combinator|backed by|fast[- ]growing|hyper-?growth|founded in 20[12]\d|early[- ]stage|founding team|"
                 r"raised \$|raised €|million in funding")
 CORP_TEXT = r"fortune 500|multinational|global leader|more than \d{2},?\d{3} (employees|people)|over \d{2},?\d{3} employees|listed on"
+PUBLIC_TEXT = (r"\b(public sector|government|ministry|ministerio|ministère|ministerium|council|ayuntamiento|municipality|"
+               r"municipal|hospital|nhs|health service|servicio de salud|clinic|clínica|university|universidad|université|"
+               r"universität|school|colegio|escuela|école|schule|non-?profit|ngo|ong|charity|foundation|fundación|"
+               r"fondation|stiftung|united nations|public administration|administración pública)\b")
 AGENCY_NAME = r"recruit|staffing|talent|hays|randstad|adecco|michael page|page group|robert half|manpower|jobgether|hiring|headhunt|search partners|crossover|outsourc"
 AGENCY_INDUSTRY = r"staffing and recruiting|human resources services"
 
 PROFILE_PLUS = [tuple(x) for x in P.get("skills_plus", [])]
 HEAVY_DEV = r"\b(java|kotlin|golang|\bgo\b|c\+\+|c#|\.net|rust|kubernetes|terraform|react native|ios|android|embedded)\b"
-LANG_GATE = [(rx, label) for code, rx, label in [
-    ("de", r"(fluent|native|excellent|verhandlungssicher|fließend)[^.]{0,40}\b(german|deutsch)|\b(german|deutsch)[^.]{0,25}(fluent|native|c1|c2|required|zwingend)", "needs German"),
-    ("nl", r"(fluent|native)[^.]{0,40}\b(dutch|nederlands)|\b(dutch|nederlands)[^.]{0,25}(fluent|native|required|vereist)", "needs Dutch"),
-    ("pt", r"(fluent|native)[^.]{0,40}\bportuguese|\bportuguese[^.]{0,25}(fluent|native|required)", "needs Portuguese"),
-    ("it", r"(fluent|native)[^.]{0,40}\bitalian", "needs Italian"),
-    ("fr", r"(fluent|native)[^.]{0,40}\b(french|français)|\b(french|français)[^.]{0,25}(fluent|native|required)", "needs French"),
-    ("es", r"(fluent|native)[^.]{0,40}\b(spanish|español)|\b(spanish|español)[^.]{0,25}(fluent|native|required)", "needs Spanish"),
-    ("xx", r"(fluent|native)[^.]{0,40}\b(polish|swedish|danish)", "needs another language"),
-] if code not in P.get("languages", [])]
+LANG_NAMES = {
+    "en": "english|inglés|ingles|anglais|englisch|inglese|inglês", "es": "spanish|español|espanol|castellano|espagnol|spanisch",
+    "fr": "french|français|francais|francés|frances|französisch", "de": "german|deutsch|alemán|aleman|allemand",
+    "nl": "dutch|nederlands|neerlandés|néerlandais", "pt": "portuguese|português|portugues|portugués|portugais",
+    "it": "italian|italiano|italien", "pl": "polish|polski|polaco", "sv": "swedish|svenska|sueco", "da": "danish|dansk",
+    "no": "norwegian|norsk", "fi": "finnish|suomi", "cs": "czech|čeština", "ro": "romanian|română", "hu": "hungarian|magyar",
+    "el": "greek|ελληνικά", "tr": "turkish|türkçe", "ru": "russian|русский", "uk": "ukrainian", "ar": "arabic|árabe|arabe",
+    "he": "hebrew", "hi": "hindi", "zh": "chinese|mandarin|cantonese|中文", "ja": "japanese|日本語", "ko": "korean|한국어",
+    "ca": "catalan|català|catalán", "eu": "basque|euskera", "gl": "galician|galego",
+}
+NEED = (r"(fluent|native|excellent|proficient|business[- ]level|full professional|verhandlungssicher|fließend|courant|"
+        r"nativo|nativa|fluido|fluida|dominio|imprescindible|obligatorio|required|mandatory|exigé|obrigatório)")
+AFTER = (r"(fluent|fluency|native|c1|c2|required|mandatory|essential|obligatorio|imprescindible|zwingend|exigé|obrigatório|"
+         r"fluido|fluida|courant|fließend|nativo|nativa|verhandlungssicher)")
+LANG_GATE = [(r"%s[^.]{0,40}\b(%s)\b|\b(%s)\b[^.]{0,25}%s" % (NEED, names, names, AFTER), "needs " + names.split("|")[0].title())
+             for code, names in LANG_NAMES.items() if code not in P.get("languages", [])]
 GERMAN_WORDS = r"\b(und|wir|sie|für|mit|deine|unser|erfahrung|kenntnisse)\b"
 DUTCH_WORDS = r"\b(jij|wij|voor|ervaring|kennis|onze|bent|werkzaamheden)\b"
-FX = {"€": 1.0, "eur": 1.0, "£": 1.17, "gbp": 1.17, "$": 0.92, "usd": 0.92}
+CUR_RX = r"(€|£|us\$|c\$|a\$|r\$|mx\$|s\$|\$|₹|¥|zł|kr|chf|fr\.|" + "|".join(c.lower() for c in FX) + r")"
 
 
 def years_required(text):
@@ -76,27 +93,49 @@ def years_required(text):
 
 
 def salary_eur(job):
-    """Annual salary range in EUR thousands from the salary field or the description, else None."""
+    """Annual salary range in EUR thousands from the salary field or the description, else None (any currency in FX)."""
     text = " ".join(str(x) for x in (job.get("salary"), (job.get("description") or "")[:4000]) if x and x != "None")
-    rx = re.compile(r"(€|£|\$|eur|gbp|usd)?\s?(\d{2,3})(?:[.,](\d{3}))?\s?(k|000)?\s?(€|£|eur|gbp)?"
-                    r"\s?(?:-|–|to|a|bis)\s?(€|£|\$)?\s?(\d{2,3})(?:[.,](\d{3}))?\s?(k|000)?\s?(€|£|eur|gbp)?", re.I)
+    num = r"(\d{1,3}(?:[.,\s'’]\d{2,3})*[.,\s'’]\d{3}|\d{2,4})(?:\s?(k|mil|000))?"
+    rx = re.compile(CUR_RX + r"?\s?" + num + r"\s?" + CUR_RX + r"?\s?(?:-|–|to|a|bis|à|até)\s?" + CUR_RX + r"?\s?" + num
+                    + r"\s?" + CUR_RX + "?", re.I)
     for m in rx.finditer(text):
-        cur = (m.group(1) or m.group(5) or m.group(6) or m.group(10) or "").lower()
-        thousands = m.group(3) or m.group(4) or m.group(8) or m.group(9)
-        if not cur or not thousands:
+        cur = next((g for g in (m.group(1), m.group(4), m.group(5), m.group(8)) if g), "").lower()
+        if not cur:
             continue
-        lo, hi = int(m.group(2)), int(m.group(7))
-        if 18 <= lo <= 250 and lo <= hi <= 300:
-            r = FX.get(cur, 1.0)
-            return round(lo * r), round(hi * r)
+        code = SYMBOL.get(cur) or cur.upper()
+        if code not in FX:
+            continue
+
+        def amount(digits, k):
+            v = int(re.sub(r"\D", "", digits))
+            return v * 1000 if (k and k.lower() in ("k", "mil", "000")) else v
+        lo, hi = amount(m.group(2), m.group(3)), amount(m.group(6), m.group(7))
+        lo_k, hi_k = lo * FX[code] / 1000, hi * FX[code] / 1000
+        monthly = 0.3 <= lo_k <= 15 and lo_k <= hi_k <= 20 and re.search(r"month|mes|mois|monat|mês|/m\b", text[m.end():m.end() + 25], re.I)
+        after = text[m.end():m.end() + 25]
+        hourly = hi_k <= 0.25 and re.search(r"hour|/h\b|/hr\b|\bhr\b|hora|heure|stunde", after, re.I)
+        if monthly:
+            lo_k, hi_k = lo_k * 12, hi_k * 12
+        elif hourly:
+            lo_k, hi_k = lo_k * 2000, hi_k * 2000  # about 2,000 paid hours a year
+        floor = 2 if FX[code] < 0.05 else 8  # yearly pay can be low in euros where the currency is weak
+        if floor <= lo_k <= 400 and lo_k <= hi_k <= 500:
+            return round(lo_k), round(hi_k)
     return None
 
 
+FAMILIES = [(f[0], f[1]) for f in P.get("role_families", []) if f and len(f) == 2]
+
+
 def categorize(title):
+    """Which of the person's role families a title belongs to ("Other" = none of them).
+    Profiles from before role families existed fall back to the original tech/business families."""
     t = title.lower()
-    for name, rx in CATEGORY_RULES:
+    for name, rx in (FAMILIES or CATEGORY_RULES):
         if re.search(rx, t):
             return name
+    if FAMILIES and any(len(s & {w[:5] for w in re.findall(r"[^\W\d_]+", t)}) == len(s) for s in STEMS):
+        return FAMILIES[0][0]
     return "Other"
 
 
@@ -105,6 +144,9 @@ def company_guess(job):
     ind, desc = (job.get("industries") or "").lower(), (job.get("description") or "").lower()
     if re.search(AGENCY_NAME, low) or re.search(AGENCY_INDUSTRY, ind):
         return "agency"
+    if re.search(PUBLIC_TEXT, low) or re.search(r"government administration|hospitals and health care|"
+                                                  r"higher education|primary and secondary education|non-?profit", ind):
+        return "public"
     if re.search(CORP_TEXT, desc):
         return "corporate"
     if re.search(STARTUP_TEXT, desc):
@@ -125,7 +167,7 @@ def score(job, companies, growth):
     tl, dl = title.lower(), desc.lower()
     why = []
     cat = categorize(title)
-    if cat == "Hybrid":
+    if cat == "Hybrid" and not FAMILIES:
         why.append("tech × business")
     # cv: skills, seniority, years, languages
     cv = 45
@@ -149,7 +191,7 @@ def score(job, companies, growth):
             cv -= 8; why.append(f"asks {yrs}+ yrs")
         else:
             cv -= 25; why.append(f"asks {yrs}+ yrs")
-    if cat == "Developer" and P.get("developer_light_only") and re.search(HEAVY_DEV, dl):
+    if not FAMILIES and cat == "Developer" and P.get("developer_light_only") and re.search(HEAVY_DEV, dl):
         cv -= 12
     fit = 0
     for rx, pts, label in PROFILE_PLUS:
@@ -164,9 +206,9 @@ def score(job, companies, growth):
             cv -= 45; gated = True; why.insert(0, label); break
     else:
         sample = dl[:1500]
-        if len(re.findall(GERMAN_WORDS, sample)) > 12:
+        if "de" not in P.get("languages", []) and len(re.findall(GERMAN_WORDS, sample)) > 12:
             cv -= 35; gated = True; why.insert(0, "posting in German")
-        elif len(re.findall(DUTCH_WORDS, sample)) > 10:
+        elif "nl" not in P.get("languages", []) and len(re.findall(DUTCH_WORDS, sample)) > 10:
             cv -= 35; gated = True; why.insert(0, "posting in Dutch")
     # role
     role = role_score(title, desc, cat, STEMS)

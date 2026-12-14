@@ -107,12 +107,14 @@ pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;p
     <div class="add"><input type="text" id="cityIn" placeholder="e.g. Valencia, Spain" maxlength="80"><button type="button" class="btn" id="cityAdd">Add</button></div>
     <label class="tog"><input type="checkbox" id="remote" checked> Open to remote roles</label></section>
 
-  <section class="q"><h3><span>3</span>What kind of company?</h3>
+  <section class="q"><h3><span>3</span>What kind of employer?</h3>
     <div class="opts" id="stage">
       <label class="opt"><input type="radio" name="stage" value="early">Early-stage startup<small>Small team, seed to Series A</small></label>
       <label class="opt"><input type="radio" name="stage" value="scaleup">Scale-up<small>Funded and growing past ~200 people</small></label>
       <label class="opt"><input type="radio" name="stage" value="startups" checked>Any startup<small>Both of these</small></label>
-      <label class="opt"><input type="radio" name="stage" value="any">Open to anything<small>Corporates too</small></label>
+      <label class="opt"><input type="radio" name="stage" value="established">Established company<small>Larger, long-running firms</small></label>
+      <label class="opt"><input type="radio" name="stage" value="public">Public sector or non-profit<small>Health, education, government, NGOs</small></label>
+      <label class="opt"><input type="radio" name="stage" value="any">Open to anything<small>Any kind of employer</small></label>
     </div></section>
 
   <section class="q"><h3><span>4</span>What level?</h3>
@@ -123,7 +125,7 @@ pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;p
     </div></section>
 
   <section class="q"><h3><span>5</span>Minimum pay?</h3><p class="h">Gross per year. Roles without posted pay are still shown.</p>
-    <div class="pay"><input type="range" id="pay" min="0" max="100" step="5" value="0" aria-label="Minimum pay in thousands of euros"><output id="payOut">No minimum</output></div></section>
+    <div class="pay"><input type="range" id="pay" min="0" max="100" step="5" value="0" aria-label="Minimum pay per year, in thousands"><output id="payOut">No minimum</output></div></section>
 
   <section class="q"><h3><span>6</span>What matters most?</h3><p class="h">Pick up to three. They weigh more in your match matrix.</p>
     <div class="chips" id="prio">
@@ -200,7 +202,13 @@ $("#roleAdd").onclick=addRole;$("#roleIn").onkeydown=e=>{if(e.key==="Enter"){e.p
 const addCity=()=>{const v=$("#cityIn").value.trim();if(!v)return;if(!v.includes(",")){$("#qErr").textContent="Write the city as “City, Country”.";return}
   const k=v.split(",")[0].trim();if(!PLACES.has(k)){PLACES.set(k,{on:true,custom:true,full:v});placeOrder.push(k)}$("#cityIn").value="";$("#qErr").textContent="";drawPlaces()};
 $("#cityAdd").onclick=addCity;$("#cityIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addCity()}};
-$("#pay").oninput=e=>{const v=+e.target.value;$("#payOut").textContent=v?`€${v}k +`:"No minimum"};
+// pay in the person's own currency; the server converts it to compare with posted pay
+const EUR_PER={EUR:1,GBP:1.17,USD:.92,CHF:1.05,SEK:.088,NOK:.086,DKK:.134,PLN:.23,CZK:.04,HUF:.0025,RON:.2,CAD:.67,AUD:.6,NZD:.55,MXN:.05,BRL:.17,ARS:.001,CLP:.001,COP:.00023,PEN:.25,INR:.011,SGD:.69,HKD:.12,JPY:.006,CNY:.13,KRW:.00067,AED:.25,SAR:.25,ZAR:.05,TRY:.027,ILS:.25,PHP:.016,IDR:.000057,MYR:.2,THB:.026,NGN:.0006,KES:.0071,EGP:.019,MAD:.093};
+let CUR="EUR";
+const nice=x=>{const p=10**Math.floor(Math.log10(x));return Math.ceil(x/p)*p};
+function setCurrency(c){CUR=EUR_PER[c]?c:"EUR";const max=nice(120/EUR_PER[CUR]);$("#pay").max=max;$("#pay").step=max/60;$("#pay").oninput({target:$("#pay")})}
+const money=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:CUR,maximumFractionDigits:0,notation:"compact"}).format(v*1000)}catch(e){return CUR+" "+v+"k"}};
+$("#pay").oninput=e=>{const v=+e.target.value;$("#payOut").textContent=v?`${money(v)} +`:"No minimum"};
 $("#prio").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const on=b.getAttribute("aria-pressed")==="true";
   if(!on&&$("#prio").querySelectorAll("[aria-pressed=true]").length>=3){$("#qErr").textContent="Pick up to three.";return}
   $("#qErr").textContent="";b.setAttribute("aria-pressed",String(!on))};
@@ -214,6 +222,8 @@ function fillFrom(s){ // suggestions from the CV, then earlier answers on top
     for(const c of A?.extra_cities||[]){const k=c.split(",")[0].trim();PLACES.set(k,{on:true,custom:true,full:c})}
     placeOrder=[...chosen.filter(k=>PLACES.has(k)),...(A?.extra_cities||[]).map(c=>c.split(",")[0].trim()),...pl.map(p=>p.label).filter(k=>!chosen.includes(k))];
     placeOrder=[...new Set(placeOrder)];drawPlaces()}
+  if(P.currency&&P.currency!==CUR)setCurrency(P.currency);
+  if(!A&&P.employer_hint&&!fillFrom.hinted){fillFrom.hinted=true;const el=document.querySelector(`input[name=stage][value="${P.employer_hint}"]`);if(el)el.checked=true}
   if(A&&!fillFrom.done){fillFrom.done=true;
     $("#remote").checked=A.remote!==false;
     for(const k of ["stage","level"]){const el=document.querySelector(`input[name=${k}][value="${A[k]}"]`);if(el)el.checked=true}

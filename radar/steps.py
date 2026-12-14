@@ -1,7 +1,7 @@
 """The judgement steps of a radar run, done with the Claude API. Each one validates the model's answer in code.
 
   extract   cv.pdf          -> data/profile.json, data/cv_base.json   (style measured from the PDF, not guessed)
-  classify  to_classify     -> shared/companies.json                  (startup / scaleup / corporate / agency + domain)
+  classify  to_classify     -> shared/companies.json                  (startup / scaleup / corporate / public / agency + domain)
   pick      shortlist       -> data/top15.json                        (N per area, reasons, format-preserving tailoring)
   contacts  top15           -> data/outreach.json                     (optional; public info only, drafts never sent)
 """
@@ -9,6 +9,7 @@ import collections
 import difflib
 import json
 import re
+import sys
 from pathlib import Path
 
 
@@ -98,29 +99,43 @@ PROFILE_SCHEMA = obj({
     "name": S, "first_name": S,
     "looking_for": S, "level": S, "years_experience": I,
     "languages": arr(S), "languages_label": S, "places_label": S,
-    "role_labels": arr(S),
+    "role_labels": arr(S), "role_families": arr(obj({"name": S, "regex": S})),
     "queries_core": arr(S), "queries_hubs": arr(S),
-    "home_country": S,
+    "home_country": S, "home_country_name": S, "region_label": S, "currency": S,
+    "employer_hint": {"type": "string", "enum": ["early", "scaleup", "startups", "established", "public", "any"]},
     "locations": arr(obj({"label": S, "linkedin": S, "queries": {"type": "string", "enum": ["core", "hubs"]},
                           "suffix": S, "bucket": {"type": "string", "enum": ["home", "europe", "remote"]},
                           "country": S, "boost": I})),
     "skills_plus": arr(obj({"regex": S, "points": I, "label": S})),
     "developer_light_only": B,
 })
-PROFILE_SYSTEM = f"""You set up a startup job search from a CV. {NO_FACTS}
-- looking_for: one line, the kind of roles at growing startups this person fits (e.g. "Operations, product and
-  business-tech roles at growing startups"). level: e.g. "About 1 year of experience". years_experience: full-time years.
+PROFILE_SYSTEM = f"""You set up a job search from a CV, for any field and any country. {NO_FACTS}
+- looking_for: one line, the kind of roles this person fits (e.g. "Intensive-care nursing roles at hospitals and
+  clinics", "Mechanical design engineering roles in automotive"). level: e.g. "About 1 year of experience".
+  years_experience: full-time years.
 - languages: ISO 639-1 codes the person can work in (fluent or better). languages_label: e.g. "Spanish, English".
-- role_labels: 3-6 short role families. queries_core: 10-14 LinkedIn job searches that fit the CV and seniority
-  (junior titles when junior). queries_hubs: the best 5-6 of those for other cities.
-- home_country: ISO code of the country they live in. locations: 4-8. The first is their home city (bucket "home",
-  boost 8, queries "core"). One remote search: label "Remote EU", linkedin "European Union", suffix " remote",
-  bucket "remote", queries "core". Then 3-5 hub cities where their languages work (bucket "europe", queries "hubs").
-  linkedin must be LinkedIn's own location string, e.g. "Madrid, Community of Madrid, Spain". country: ISO code.
-  suffix "" and boost 0 unless said above.
+- role_labels: 3-6 short role families in English. role_families: the same families, each with a Python regex
+  (lowercase) that matches job TITLES of that family in the languages of the places searched, e.g.
+  {{"name": "Nursing", "regex": "nurse|nursing|enfermer|infirmi|pflege|\\brn\\b"}}. Match broadly within the field,
+  never across fields.
+- queries_core: 10-14 LinkedIn job searches that fit the CV and seniority (junior titles when junior), in the
+  language job titles use where they search (e.g. Spanish titles for Spain if that is how employers post there,
+  English where English is used). queries_hubs: the best 5-6 of those for other cities.
+- home_country: ISO 3166 code of the country they live in. home_country_name: its short English name.
+  region_label: the wider region to look in beyond home, e.g. "Europe", "North America", "Latin America",
+  "Asia-Pacific", "Middle East", "Africa". currency: ISO 4217 code of the home currency.
+  employer_hint: the kind of employer the CV points to (public for public sector, health, education, non-profit;
+  established for larger companies; startups when the CV is startup-heavy; any when unclear).
+- locations: 4-8. The first is their home city (bucket "home", boost 8, queries "core"). One remote search in their
+  region: label like "Remote EU" or "Remote US", linkedin a LinkedIn location such as "European Union" or
+  "United States", suffix " remote", bucket "remote", queries "core". Skip remote for work that cannot be remote
+  (most clinical, teaching, lab, site and trade work). Then 2-5 cities in their region where their languages and
+  field work (bucket "europe", which means "elsewhere in the region", queries "hubs"). linkedin must be LinkedIn's own
+  location string, e.g. "Madrid, Community of Madrid, Spain". country: ISO code. suffix "" and boost 0 unless said above.
 - places_label: e.g. "Madrid first, then Europe's hubs and remote".
 - skills_plus: 6-10 [Python regex (lowercase, matches job text), points 3-6, short label] for things this person really
-  has, strongest highest. developer_light_only: true unless the CV is mainly software engineering."""
+  has (certifications, licences, tools, methods, specialities), strongest highest. developer_light_only: true unless
+  the CV is mainly software engineering."""
 
 
 def extract(pdir):
@@ -185,20 +200,30 @@ def _add_pdf_links(pdf, cv):
 
 
 def _clean_profile(p):
-    home = p.pop("home_country", "") or ""
+    import sys as _s
+    _s.path.insert(0, str(ROOT / "engine"))
+    from match import CURRENCY_OF, FX
+    home = (p.pop("home_country", "") or "").upper()
+    home_label = (p.pop("home_country_name", "") or "").strip()[:30] or "Home"
+    region = (p.pop("region_label", "") or "").strip()[:30] or "Elsewhere"
+    cur = (p.get("currency") or "").upper()
+    p["currency"] = cur if cur in FX else CURRENCY_OF.get(home, "EUR")
+    p["home_country"] = home
     p["skills_plus"] = [[s["regex"], s["points"], s["label"]] for s in p["skills_plus"] if _ok_regex(s["regex"])]
-    home_label = {"ES": "Spain", "PT": "Portugal", "FR": "France", "DE": "Germany", "IT": "Italy", "NL": "Netherlands",
-                  "GB": "UK", "IE": "Ireland", "BE": "Belgium", "PL": "Poland", "SE": "Sweden"}.get(home.upper(), "Home")
+    p["role_families"] = [[f["name"][:40], f["regex"]] for f in p.get("role_families", [])
+                          if f.get("name") and _ok_regex(f.get("regex", "")) and not re.search(f["regex"], "")]
     hid = re.sub(r"[^a-z]", "", home_label.lower()) or "home"
+    if hid in ("europe", "remote"):
+        hid = "home"
     for loc in p["locations"]:
-        if loc["bucket"] == "home" or (home and loc["bucket"] == "europe" and loc.get("country", "").upper() == home.upper()):
+        if loc["bucket"] == "home" or (home and loc["bucket"] == "europe" and loc.get("country", "").upper() == home):
             loc["bucket"] = hid
         for k in ("suffix", "country"):
             if not loc.get(k):
                 loc.pop(k, None)
         if not loc.get("boost"):
             loc.pop("boost", None)
-    p["buckets"] = [{"id": hid, "label": home_label}, {"id": "europe", "label": "Europe"},
+    p["buckets"] = [{"id": hid, "label": home_label}, {"id": "europe", "label": region},
                     {"id": "remote", "label": "Remote or hybrid"}]
     p["keep_companies"], p["picks_per_bucket"] = 50, 5
     return p
@@ -214,10 +239,17 @@ def _ok_regex(rx):
 
 # ---------------------------------------------------------------- answers from the app's questions
 STAGE_LABEL = {"early": "early-stage startups", "scaleup": "scale-ups", "startups": "startups or scale-ups",
-               "any": "any kind of company"}
+               "established": "established companies", "public": "the public sector, health, education or non-profits",
+               "any": "any kind of employer"}
 LEVEL_LABEL = {"internship": "internships welcome", "entry": "entry-level", "experienced": "a few years' experience"}
 PRIORITY_LABEL = {"cv": "fit with my experience", "role": "the right role", "place": "location",
                   "stage": "company type", "pay": "pay", "growth": "a fast-growing company"}
+
+
+def _fx(cur):
+    sys.path.insert(0, str(ROOT / "engine"))
+    from match import FX
+    return FX.get(cur, 1.0)
 
 
 def apply_answers(pdir, a):
@@ -252,13 +284,17 @@ def apply_answers(pdir, a):
     P["preferences"] = {
         "roles": roles or P.get("role_labels", []),
         "stage": a.get("stage", "startups"), "salary_min_k": int(a.get("salary_min_k") or 0),
+        "currency": P.get("currency", "EUR"),
+        "salary_min_eur_k": round(int(a.get("salary_min_k") or 0) * _fx(P.get("currency", "EUR"))),
         "level": a.get("level", "entry"), "priorities": list(a.get("priorities", []))[:3],
         "avoid": str(a.get("avoid", ""))[:300], "remote": bool(a.get("remote", True)),
     }
     if roles:
         names = [" ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in r.split()) for r in roles]
         what = ", ".join(names[:-1]) + (" and " if len(names) > 1 else "") + names[-1]
-        where = {"early": "early-stage startups", "scaleup": "scale-ups", "any": "growing companies"}.get(a.get("stage"), "growing startups")
+        where = {"early": "early-stage startups", "scaleup": "scale-ups", "any": "good employers",
+                 "established": "established companies", "public": "public-sector, health, education and non-profit employers"
+                 }.get(a.get("stage"), "growing startups")
         P["looking_for"] = f"{what[0].upper() + what[1:]} roles at {where}"
     first = P["locations"][0]["label"] if P["locations"] else ""
     others = [l["label"] for l in P["locations"][1:] if l["bucket"] != "remote"]
@@ -274,7 +310,8 @@ def preferences_text(P):
     bits = [f"Roles they want: {', '.join(p['roles'])}.", f"Company type: {STAGE_LABEL.get(p['stage'], p['stage'])}.",
             f"Level: {LEVEL_LABEL.get(p['level'], p['level'])}."]
     if p.get("salary_min_k"):
-        bits.append(f"Minimum pay: EUR {p['salary_min_k']}k a year (prefer roles at or above it; unknown pay is fine).")
+        bits.append(f"Minimum pay: {p.get('currency', 'EUR')} {p['salary_min_k']}k a year (about EUR "
+                    f"{p.get('salary_min_eur_k', p['salary_min_k'])}k; prefer roles at or above it; unknown pay is fine).")
     if p.get("priorities"):
         bits.append("What matters most to them: " + ", ".join(PRIORITY_LABEL.get(x, x) for x in p["priorities"]) + ".")
     if p.get("avoid"):
@@ -285,10 +322,11 @@ def preferences_text(P):
 
 # ---------------------------------------------------------------- classify
 CLASSIFY_SCHEMA = obj({"companies": arr(obj({
-    "name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "agency", "other"]},
+    "name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "public", "agency", "other"]},
     "note": S, "domain": S}))})
 CLASSIFY_SYSTEM = """Classify employers from job postings. type: startup (young, venture-backed, small), scaleup
-(venture-backed, growing past ~200 people), corporate (large or listed or long-established), agency (recruiter,
+(venture-backed, growing past ~200 people), corporate (large or listed or long-established), public (government,
+public hospital or health service, school or university, non-profit, foundation or NGO), agency (recruiter,
 staffing, outsourcing or job board posting for others), other. note: 2-6 words on what they do and their stage.
 domain: the company's main website domain if you are confident (e.g. "embat.io"), else "". Use the name exactly as given."""
 
@@ -318,25 +356,54 @@ def classify(pdir, limit=120):
 # ---------------------------------------------------------------- pick
 PICK_SCHEMA = obj({"picks": arr(obj({
     "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
+    "edits": arr(obj({"id": S, "text": S})), "orders": arr(obj({"list": S, "ids": arr(S)}))}))})
+OLD_PICK_SCHEMA = obj({"picks": arr(obj({
+    "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
     "objective": S, "bullet_order": arr(obj({"entry_id": S, "order": arr(I)})),
     "further_order": arr(S), "skills": arr(S)}))})
 
-
-def pick_system(per):
-    return f"""You are a careful career adviser choosing the best {per} startup job openings per area for one person.
-{NO_FACTS}
-Choose from the shortlist only, by id. One role per company across all picks. Prefer: strong fit with what the CV shows,
-a junior-friendly level, startups and scale-ups that are growing, decent pay, languages the person speaks.
-Rank 1 = best in that area. For each pick:
-- reasons: exactly 3 short sentences, each tying something specific in the posting to something specific in the CV.
-- growth_note: one line from the headcount data given (or "No headcount data."). salary_note: one line from the
-  posting or the benchmark given; say when pay is not posted.
-- Tailoring that keeps the CV's format and wording. objective: the CV's summary/objective paragraph with AT MOST ONE
+PDF_TAILORING = """- Tailoring, done on the person's own PDF, so the layout never changes. The CV is given as pieces with ids
+  (paragraphs and bullets, with the list each bullet belongs to and the heading it sits under).
+  orders: for any list where it helps, all of that list's ids, most relevant to this role first.
+  edits: up to 4 pieces whose wording you adjust lightly to echo the posting's language. Same facts and the same
+  length or shorter: keep every number, name, tool, school, company and date exactly; add no new skill, tool, claim
+  or number; change only a few words (synonyms, the posting's term for something the CV already says, which point
+  comes first); keep any bold lead-in like "Skills:" and keep it in the same language as the CV. The best candidates
+  are the summary or objective (aim its "seeking" sentence at this kind of role) and a skills line (reorder its
+  items). Leave a piece alone rather than stretch it. Edits that change facts or don't fit are dropped automatically."""
+OLD_TAILORING = """- Tailoring that keeps the CV's format and wording. objective: the CV's summary/objective paragraph with AT MOST ONE
   sentence rewritten to aim at this role (usually the "seeking" sentence); every other sentence copied exactly.
   If the CV has no such paragraph, return "". bullet_order: for each experience entry id, the order to show its
   existing bullets (indexes into its bullet list, a permutation, most relevant first). further_order: ids of the
   lead-in items (further experience etc.) most relevant first, all of them. skills: the CV's own skills, most relevant
   first; you may add a skill only if that exact word appears elsewhere in the CV."""
+
+
+def pick_system(per, pdf_mode=True):
+    return f"""You are a careful career adviser choosing the best {per} job openings per area for one person.
+{NO_FACTS}
+Choose from the shortlist only, by id. One role per company across all picks. Prefer: strong fit with what the CV shows,
+a level that suits the person, the kind of employer and the priorities they asked for, decent pay, languages they speak.
+Work in any field and country: judge fit from the CV and the posting, not from a fixed list of job types.
+Rank 1 = best in that area. For each pick:
+- reasons: exactly 3 short sentences, each tying something specific in the posting to something specific in the CV.
+  Write them in English.
+- growth_note: one line from the headcount data given (or "No headcount data."). salary_note: one line from the
+  posting or the benchmark given; say when pay is not posted.
+{PDF_TAILORING if pdf_mode else OLD_TAILORING}"""
+
+
+def cv_pieces(pdir):
+    """The CV as editable pieces read from the PDF itself, or None if the PDF has no usable text layer."""
+    sys.path.insert(0, str(ROOT / "engine"))
+    import cvdoc
+    try:
+        U = cvdoc.units(pdir / "cv.pdf")
+    except Exception as e:  # noqa: BLE001
+        print(f"  note: could not read the CV's text layer ({e}); using the rebuilt layout instead")
+        return None, None
+    rows = cvdoc.summary(U)
+    return (U, rows) if len(rows) >= 3 else (None, None)
 
 
 def pick(pdir):
@@ -345,10 +412,11 @@ def pick(pdir):
     short = load(pdir / "data" / "shortlist.json", {})
     growth, salary = load(SHARED / "growth.json", {}), load(SHARED / "salary.json", {})
     per = prof.get("picks_per_bucket", 5)
+    U, rows = cv_pieces(pdir)
     jobs = {}
     lines = []
-    for b, rows in short.items():
-        for r in rows:
+    for b, rs in short.items():
+        for r in rs:
             jobs[r["id"]] = (b, r)
             g = growth.get(r["company"]) or {}
             lines.append(json.dumps({"id": r["id"], "area": b, "title": r["title"], "company": r["company"],
@@ -356,11 +424,21 @@ def pick(pdir):
                                      "headcount": g.get("employees"), "growth_12m_pct": g.get("growth_12m_pct"),
                                      "match_matrix": r.get("match"),
                                      "salary_eur_k": r.get("salary_eur_k"), "posting": r["desc"]}, ensure_ascii=False))
-    cvtxt = json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
+    if U:
+        cvtxt = "CV pieces (id, list, heading, lines, text), one JSON per line:\n" + "\n".join(
+            json.dumps([x["id"], x["list"], x["under"], x["lines"], x["text"]], ensure_ascii=False) for x in rows)
+        lists = {lid: [i["id"] for i in L["items"]] for lid, L in U["lists"].items() if len(L["items"]) > 1}
+        cvtxt += "\nLists (in their current order): " + json.dumps(lists)
+    else:
+        cvtxt = "CV (structured):\n" + json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
     msg = (f"Areas: {areas}. Pick {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
-           f"CV (structured):\n{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines))
-    out = ask_json(pick_system(per), msg, PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")
+           f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines))
+    out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high",
+                   max_tokens=64000, label="pick 15")
+    if U:
+        import cvdoc
+        cv_text = " ".join(it["text"] for it in U["all"])
     top, used = [], set()
     for p in out["picks"]:
         if p["id"] not in jobs:
@@ -370,7 +448,11 @@ def pick(pdir):
         if r["company"].lower() in used:
             continue
         used.add(r["company"].lower())
-        tail, notes = tailoring(cv, p)
+        if U:
+            edits, orders, notes = cvdoc.check(U, p.get("edits", []), p.get("orders", []), cv_text, max_edits=4)
+            tail = {"pdf_edits": edits, "pdf_orders": orders} if edits or orders else {}
+        else:
+            tail, notes = tailoring(cv, p)
         for n in notes:
             print(f"  {r['company']}: {n}")
         top.append({"id": p["id"], "bucket": b, "rank": p["rank"], "company": r["company"], "title": r["title"],
