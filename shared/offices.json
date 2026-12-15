@@ -802,5 +802,157 @@
   "address": "Carrer d'Ausiàs Marc, 148, Entlo 3ª, 08013 Barcelona",
   "website": "https://test-cosmetics.com/spain-bcn/home",
   "place": "Eurofins Product Testing, Cosmetics & Personal Care Spain, S.L.U."
+ },
+ "scalapay|barcelona": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "deloitte|amsterdam": {
+  "checked": "2026-12-14",
+  "lat": 52.33691,
+  "lon": 4.86184,
+  "address": "Gustav Mahlerlaan 2970, 1081 LA Amsterdam, Netherlands",
+  "website": "http://www.deloitte.nl/",
+  "place": "Deloitte Amsterdam"
+ },
+ "driv|bucharest": {
+  "checked": "2026-12-14",
+  "lat": 44.462254,
+  "lon": 26.106451,
+  "address": "Strada Wolfgang Amadeus Mozart 13, 014192 București, Romania",
+  "website": "",
+  "place": "Drivv"
+ },
+ "b2spin limited|bulgaria": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "no isolation|london": {
+  "checked": "2026-12-14",
+  "lat": 51.501873,
+  "lon": -0.0922109,
+  "address": "201 Borough High St",
+  "website": "https://www.noisolation.com/uk/",
+  "place": "No Isolation Ltd"
+ },
+ "kraftpeak|riga": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "transferroom|london": {
+  "checked": "2026-12-14",
+  "lat": 51.507175,
+  "lon": -0.0962155,
+  "address": "Suite 2.1, Tide, 135 Bankside, Park St, London SE1 9EA, United Kingdom",
+  "website": "https://www.transferroom.com/",
+  "place": "TransferRoom Limited"
+ },
+ "akzonobel|sassenheim": {
+  "checked": "2026-12-14",
+  "miss": true
+ },
+ "van lanschot kempen|amsterdam": {
+  "checked": "2026-12-14",
+  "lat": 52.344387,
+  "lon": 4.916638,
+  "address": "Amstelplein 2, 1096 BC Amsterdam, Netherlands",
+  "website": "https://www.vanlanschotkempen.com/en/contact",
+  "place": "Van Lanschot Kempen"
+ },
+ "greenvolt group|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.474457,
+  "lon": -3.676178,
+  "address": "Av. de Burgos, 21, Planta 7, 28036 Madrid",
+  "website": "https://next.greenvolt.com/es/",
+  "place": "Greenvolt Next España"
+ },
+ "capgemini engineering|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.404057,
+  "lon": 2.1910758,
+  "address": "Av. Diagonal, 199, 08018 Barcelona",
+  "website": "https://www.capgemini.com/es-es/",
+  "place": "Capgemini - Barcelona"
+ },
+ "sosafe|spain": {
+  "checked": "2026-12-14",
+  "lat": 50.94842,
+  "lon": 6.91078,
+  "address": "Lichtstraße 25a, 50825 Köln, Germany",
+  "website": "https://sosafe-awareness.com/de/?utm_source=google&utm_medium=gmb&utm_campaign=gmb",
+  "place": "SoSafe"
+ },
+ "redslim|spain": {
+  "checked": "2026-12-14",
+  "lat": 47.172745,
+  "lon": 8.514052,
+  "address": "Gotthardstrasse 20, 6300 Zug, Switzerland",
+  "website": "http://www.redslim.net/",
+  "place": "Redslim AG"
+ },
+ "bertrandt group|getafe": {
+  "checked": "2026-12-14",
+  "lat": 40.29178,
+  "lon": -3.6963394,
+  "address": "Av. Leonardo Da Vinci, 15, 28906 Getafe, Madrid",
+  "website": "https://www.bertrandt.com/en/tifon-bertrandt-technology-spain",
+  "place": "Bertrandt Technology Spain"
+ },
+ "viseo|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.46162,
+  "lon": -3.615102,
+  "address": "P.º Doce Estrellas, 4, 28042 Madrid",
+  "website": "https://iberia.viseo.com/",
+  "place": "VISEO"
+ },
+ "alten|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.476414,
+  "lon": -3.6329548,
+  "address": "C. Vía de los Poblados, 3, Edif.5 - Plta. 2, 28033 Madrid",
+  "website": "https://www.alten.es/",
+  "place": "ALTEN Spain"
+ },
+ "deloitte|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.450092,
+  "lon": -3.692571,
+  "address": "Pl. Pablo Ruiz Picasso, 1, 28020 Madrid",
+  "website": "http://www2.deloitte.com/es/es.html",
+  "place": "Deloitte"
+ },
+ "bertrandt group|mannheim": {
+  "checked": "2026-12-14",
+  "lat": 49.48183,
+  "lon": 8.480605,
+  "address": "Augustaanlage 18, 68165 Mannheim-Oststadt, Germany",
+  "website": "https://www.bertrandt.com/",
+  "place": "Bertrandt Ingenieurbüro GmbH"
+ },
+ "deloitte|barcelona": {
+  "checked": "2026-12-14",
+  "lat": 41.39288,
+  "lon": 2.1463642,
+  "address": "Av. Diagonal, 471, 08036 Barcelona",
+  "website": "http://www2.deloitte.com/es/es.html",
+  "place": "Deloitte"
+ },
+ "eurofins|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.40281,
+  "lon": -3.6715717,
+  "address": "Calle de los Pajaritos, 19, 28007 Madrid",
+  "website": "https://eurofins-megalab.com/",
+  "place": "Eurofins Análisis Clínicos Pajaritos"
+ },
+ "capgemini engineering|madrid": {
+  "checked": "2026-12-14",
+  "lat": 40.496265,
+  "lon": -3.672279,
+  "address": "C. del Puerto de Somport, 9, Edif Oxxeo, 28050 Madrid",
+  "website": "http://www.capgemini.com/es-es",
+  "place": "Capgemini"
  }
 }

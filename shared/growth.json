@@ -478,5 +478,55 @@
   "domain": "yunojuno.com",
   "source": "companyenrich via treg",
   "checked": "2026-12-14"
+ },
+ "Airbus Defence and Space": {
+  "employees": 56333,
+  "employees_12m_ago": 55915,
+  "months_compared": 10,
+  "growth_12m_pct": 0.9,
+  "as_of": "2026-11-01",
+  "domain": "airbus.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Capgemini Engineering": {
+  "employees": 235909,
+  "employees_12m_ago": 236742,
+  "months_compared": 11,
+  "growth_12m_pct": -0.4,
+  "as_of": "2026-12-01",
+  "domain": "capgemini.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Scalapay": {
+  "employees": 228,
+  "employees_12m_ago": 222,
+  "months_compared": 6,
+  "growth_12m_pct": 5.4,
+  "as_of": "2026-07-01",
+  "domain": "scalapay.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "SoSafe": {
+  "employees": 451,
+  "employees_12m_ago": 488,
+  "months_compared": 9,
+  "growth_12m_pct": -10.1,
+  "as_of": "2026-10-01",
+  "domain": "sosafe-awareness.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
+ },
+ "Workwize": {
+  "employees": 131,
+  "employees_12m_ago": 121,
+  "months_compared": 8,
+  "growth_12m_pct": 12.4,
+  "as_of": "2026-09-01",
+  "domain": "goworkwize.com",
+  "source": "companyenrich via treg",
+  "checked": "2026-12-14"
  }
 }

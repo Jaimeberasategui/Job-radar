@@ -2417,5 +2417,326 @@
 "type": "corporate",
 "note": "Big Four professional services",
 "domain": "kpmg.es"
+},
+"BrightStone Group": {
+"type": "agency",
+"note": "IT/finance staffing and secondment"
+},
+"SoSafe": {
+"type": "scaleup",
+"note": "Security awareness platform, VC-backed",
+"domain": "sosafe-awareness.com"
+},
+"AkzoNobel": {
+"type": "corporate",
+"note": "Listed paints and coatings maker",
+"domain": "akzonobel.com"
+},
+"No Isolation": {
+"type": "startup",
+"note": "EdTech telepresence robots, small",
+"domain": "noisolation.com"
+},
+"Sia": {
+"type": "corporate",
+"note": "Global management consulting group",
+"domain": "sia-partners.com"
+},
+"Oliver James": {
+"type": "agency",
+"note": "Recruitment firm",
+"domain": "oliverjames.com"
+},
+"Scalapay": {
+"type": "scaleup",
+"note": "BNPL fintech, VC-backed",
+"domain": "scalapay.com"
+},
+"Funding Circle UK": {
+"type": "corporate",
+"note": "Listed SME lending platform",
+"domain": "fundingcircle.com"
+},
+"Marex": {
+"type": "corporate",
+"note": "Listed commodities financial services",
+"domain": "marex.com"
+},
+"Taptap Send": {
+"type": "scaleup",
+"note": "Remittance fintech, VC-backed",
+"domain": "taptapsend.com"
+},
+"Aircall": {
+"type": "scaleup",
+"note": "Cloud phone unicorn",
+"domain": "aircall.io"
+},
+"TransferRoom": {
+"type": "startup",
+"note": "Football transfer marketplace",
+"domain": "transferroom.com"
+},
+"Kernel": {
+"type": "other",
+"note": "Unclear company"
+},
+"Horizon3.ai": {
+"type": "scaleup",
+"note": "Autonomous pentesting cybersecurity",
+"domain": "horizon3.ai"
+},
+"Giesecke+Devrient": {
+"type": "corporate",
+"note": "Security tech and banknotes",
+"domain": "gi-de.com"
+},
+"Koch": {
+"type": "corporate",
+"note": "Conglomerate, minerals trading",
+"domain": "kochind.com"
+},
+"Ferrovial": {
+"type": "corporate",
+"note": "Listed infrastructure group",
+"domain": "ferrovial.com"
+},
+"Preply": {
+"type": "scaleup",
+"note": "Online tutoring marketplace",
+"domain": "preply.com"
+},
+"GamblingCareers.com": {
+"type": "agency",
+"note": "Gambling industry job board",
+"domain": "gamblingcareers.com"
+},
+"Forvis Mazars in Spain": {
+"type": "corporate",
+"note": "Audit and consulting firm",
+"domain": "mazars.es"
+},
+"Management Solutions": {
+"type": "corporate",
+"note": "International consulting firm",
+"domain": "managementsolutions.com"
+},
+"Amazon Web Services (AWS)": {
+"type": "corporate",
+"note": "Cloud computing giant",
+"domain": "aws.amazon.com"
+},
+"YETI": {
+"type": "corporate",
+"note": "Listed outdoor gear brand",
+"domain": "yeti.com"
+},
+"Waystone": {
+"type": "corporate",
+"note": "Fund governance services provider",
+"domain": "waystone.com"
+},
+"UST España & Latam": {
+"type": "corporate",
+"note": "Digital IT services multinational",
+"domain": "ust.com"
+},
+"JSS": {
+"type": "agency",
+"note": "Finance recruitment firm"
+},
+"Nelson Schoenen BV": {
+"type": "corporate",
+"note": "Dutch shoe retail chain",
+"domain": "nelson.nl"
+},
+"ABN AMRO Bank N.V.": {
+"type": "corporate",
+"note": "Major Dutch bank",
+"domain": "abnamro.nl"
+},
+"HAVI": {
+"type": "corporate",
+"note": "Supply chain services company",
+"domain": "havi.com"
+},
+"IDX™": {
+"type": "other",
+"note": "Professional services firm"
+},
+"Mondrian Alpha": {
+"type": "agency",
+"note": "Finance recruitment firm",
+"domain": "mondrian-alpha.com"
+},
+"eDreams ODIGEO": {
+"type": "corporate",
+"note": "Listed online travel agency",
+"domain": "edreamsodigeo.com"
+},
+"GFT Technologies España": {
+"type": "corporate",
+"note": "Listed IT services firm",
+"domain": "gft.com"
+},
+"Deutsche Telekom": {
+"type": "corporate",
+"note": "Major telecom operator",
+"domain": "telekom.com"
+},
+"Krell": {
+"type": "agency",
+"note": "IT consulting and outsourcing"
+},
+"Amaris Consulting | Part of Mantu": {
+"type": "corporate",
+"note": "International consulting group",
+"domain": "amaris.com"
+},
+"DataSnipper": {
+"type": "scaleup",
+"note": "Audit automation software unicorn",
+"domain": "datasnipper.com"
+},
+"Equinix": {
+"type": "corporate",
+"note": "Listed data center operator",
+"domain": "equinix.com"
+},
+"EY-Parthenon": {
+"type": "corporate",
+"note": "EY strategy consulting arm",
+"domain": "ey.com"
+},
+"Hexagon Manufacturing Intelligence": {
+"type": "corporate",
+"note": "Metrology division of Hexagon",
+"domain": "hexagon.com"
+},
+"Chaos": {
+"type": "scaleup",
+"note": "3D rendering software company",
+"domain": "chaos.com"
+},
+"Miele España": {
+"type": "corporate",
+"note": "Home appliances manufacturer",
+"domain": "miele.es"
+},
+"NAMSA": {
+"type": "corporate",
+"note": "Medical device CRO",
+"domain": "namsa.com"
+},
+"InPost España": {
+"type": "corporate",
+"note": "Parcel locker logistics, listed",
+"domain": "inpost.es"
+},
+"Dyson": {
+"type": "corporate",
+"note": "Consumer technology manufacturer",
+"domain": "dyson.com"
+},
+"The Exploration Company": {
+"type": "startup",
+"note": "Space capsule startup, VC-backed",
+"domain": "exploration.space"
+},
+"Guesty": {
+"type": "scaleup",
+"note": "Property management software",
+"domain": "guesty.com"
+},
+"Trustpilot": {
+"type": "corporate",
+"note": "Listed online review platform",
+"domain": "trustpilot.com"
+},
+"bol": {
+"type": "corporate",
+"note": "Dutch e-commerce platform",
+"domain": "bol.com"
+},
+"EVERSANA": {
+"type": "corporate",
+"note": "Pharma commercialization services",
+"domain": "eversana.com"
+},
+"S4A | Solutions for Aviation": {
+"type": "other",
+"note": "Aviation parts supplier"
+},
+"ILS": {
+"type": "startup",
+"note": "Legal tech for fund formation"
+},
+"Blenheim Chalcot": {
+"type": "corporate",
+"note": "Venture builder group",
+"domain": "blenheimchalcot.com"
+},
+"Addepar": {
+"type": "scaleup",
+"note": "Wealth management software",
+"domain": "addepar.com"
+},
+"Hertz": {
+"type": "corporate",
+"note": "Car rental company",
+"domain": "hertz.com"
+},
+"Eurofiber": {
+"type": "corporate",
+"note": "Fiber network operator",
+"domain": "eurofiber.com"
+},
+"OTC FLOW": {
+"type": "startup",
+"note": "Trading tech startup"
+},
+"REV'IT! Sport International": {
+"type": "corporate",
+"note": "Motorcycle apparel brand",
+"domain": "revitsport.com"
+},
+"Dentons": {
+"type": "corporate",
+"note": "Global law firm",
+"domain": "dentons.com"
+},
+"AS Watson Benelux": {
+"type": "corporate",
+"note": "Health and beauty retail",
+"domain": "aswatson.com"
+},
+"Smadex": {
+"type": "corporate",
+"note": "Mobile ad DSP, Entravision",
+"domain": "smadex.com"
+},
+"Birdie": {
+"type": "scaleup",
+"note": "Home care software, VC-backed",
+"domain": "birdie.care"
+},
+"Medallia": {
+"type": "corporate",
+"note": "Experience management SaaS",
+"domain": "medallia.com"
+},
+"Staffbase": {
+"type": "scaleup",
+"note": "Employee communications platform",
+"domain": "staffbase.com"
+},
+"One Ten Associates": {
+"type": "agency",
+"note": "Finance recruitment firm"
+},
+"Bynder": {
+"type": "scaleup",
+"note": "Digital asset management SaaS",
+"domain": "bynder.com"
 }
 }
