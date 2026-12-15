@@ -1,0 +1,142 @@
+{
+ "ae_accountant": {
+  "status": "as is",
+  "lists": 0,
+  "edits": 0
+ },
+ "at_lawyer": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "au_solicitor": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "br_developer": {
+  "status": "ok",
+  "lists": 1,
+  "edits": 2
+ },
+ "br_pharmacist": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "ca_teacher": {
+  "status": "ok",
+  "lists": 3,
+  "edits": 2
+ },
+ "ch_hotel": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "de_engineer": {
+  "status": "ok",
+  "lists": 1,
+  "edits": 2
+ },
+ "es_admin": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "es_teacher": {
+  "status": "ok",
+  "lists": 1,
+  "edits": 2
+ },
+ "fr_engineer": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "fr_marketing": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "gr_architect": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "in_datasci": {
+  "status": "ok",
+  "lists": 1,
+  "edits": 2
+ },
+ "it_chef": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 1
+ },
+ "jp_designer": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 1
+ },
+ "mx_accountant": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "nl_developer": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "pl_logistics": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "ua_analyst": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "uk_electrician": {
+  "status": "ok",
+  "lists": 3,
+  "edits": 2
+ },
+ "uk_graduate": {
+  "status": "ok",
+  "lists": 6,
+  "edits": 2
+ },
+ "uk_lawyer": {
+  "status": "ok",
+  "lists": 0,
+  "edits": 1
+ },
+ "us_mechanic": {
+  "status": "ok",
+  "lists": 4,
+  "edits": 2
+ },
+ "us_nurse": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "us_professor": {
+  "status": "ok",
+  "lists": 4,
+  "edits": 2
+ },
+ "us_sales": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ },
+ "za_miner": {
+  "status": "ok",
+  "lists": 2,
+  "edits": 2
+ }
+}

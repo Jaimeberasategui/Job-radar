@@ -126,8 +126,13 @@ If your PDF has no text layer (a scanned image), the older route is used: your C
 a matching layout, and only the objective's "seeking" sentence and the order of bullets and skills can change.
 
 To check the editor on many layouts at once: `python tests/check_tailoring.py [more.pdf ...]` reorders every list and
-rewords a line in each CV in `tests/cvs/` (eight fictional CVs: US, German, French, UK, Mexican, Brazilian, Indian and
-Spanish layouts, one or two columns, with and without bullets) and writes before/after images to `tests/out/`.
+rewords a line in each CV in `tests/cvs/` (28 fictional CVs from 20 countries: one or two columns, tables, photos, icons,
+timelines, nested bullets, links, two pages, made with Word or a browser, in Latin, Greek, Cyrillic, Japanese and Arabic
+script) and writes before/after images to `tests/out/`. It fails if a pixel changes outside the edited blocks, a bullet,
+character or link is lost, or a CV does worse than in `tests/baseline.json`. `python tests/test_regressions.py` holds one
+test per bug found so far.
+
+Arabic and Hebrew CVs are read and matched, but their PDF is left as it is: right-to-left text isn't edited yet.
 
 ## Help make it work for more CVs
 
