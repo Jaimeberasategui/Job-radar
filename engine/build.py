@@ -336,7 +336,7 @@ def main():
         sal = j.get("salary")
         out.append({
             "id": jid, "title": j.get("title"), "company": j.get("company"), "location": j.get("location"),
-            "region": j.get("region"), "bucket": r["bucket"], "url": j.get("url"), "posted": j.get("posted_on"),
+            "region": j.get("region"), "bucket": r["bucket"], "url": j.get("url"), "posted": j.get("posted_on"), "source": j.get("source", "linkedin"),
             "category": r["cat"], "ctype": r["ctype"], "note": (companies.get(j.get("company") or "") or {}).get("note", ""),
             "score": r["sc"], "match": r["m"], "why": r["why"][:6], "remote": r["remote"], "hybrid": r["hybrid"], "years": r["yrs"],
             "seniority": j.get("seniority"), "industry": j.get("industries"),
@@ -348,7 +348,7 @@ def main():
     payload = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fetched_at": raw["fetched_at"], "searches": raw["searches"], "cost_usd": raw["cost_usd"],
-        "scanned": len(raw["jobs"]), "picks": load("picks.json", []), "top15": top15,
+        "scanned": len(raw["jobs"]), "web": raw.get("web"), "picks": load("picks.json", []), "top15": top15,
         "growth": {k: v for k, v in load("growth.json", {}).items() if k.lower() in per_co},
         "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "languages_label", "places_label",
                                          "role_labels", "buckets", "picks_per_bucket")},

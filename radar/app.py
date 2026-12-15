@@ -6,9 +6,11 @@ Runs only on this computer (bound to 127.0.0.1). Each person's files stay in peo
 Steps run one at a time per person as `python -m radar init|run`, so the app and the command line do the same thing.
 """
 import http.server
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -22,15 +24,19 @@ sys.path.insert(0, str(ROOT))
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
 MAX_CV = 10 * 1024 * 1024
+CONTACTS = "Finding people to contact"
+WEB_JOBS = "Searching employers' own job pages"
 STEPS = [  # (marker printed by `radar run`, label shown in the app)
     ("fetch_jobs.py", "Searching LinkedIn for roles"),
+    ("own job pages (Firecrawl)", WEB_JOBS),
     ("build.py --candidates", "Scoring every post on your match matrix"),
-    ("classify companies", "Sorting startups from corporates"),
+    ("classify companies", "Checking what kind of employer each one is"),
     ("research_growth.py", "Checking which companies are growing"),
     ("pick the 15", "Picking your 15 and tailoring your CV"),
     ("cv_render.py", "Printing your tailored CVs"),
+    ("people to write to", CONTACTS),
     ("enrich_site.py", "Placing companies on the map"),
-    ("site.py", "Building your page"),
+    ("> site.py", "Building your page"),
 ]
 JOBS = {}  # slug -> {"proc": Popen|None, "kind": "init"|"run", "lines": [...], "started": t}
 LOCK = threading.Lock()
@@ -101,9 +107,27 @@ def _pump(slug, proc, kind):
             a = read_json(pdir(slug) / "data" / "answers.json", {}) or {}
             from radar.steps import apply_answers
             apply_answers(pdir(slug), a)
-            start(slug, "run")
+            start(slug, "run", *run_flags(a))
     else:
         set_state(slug, stage="done", finished=time.time())
+
+
+def run_flags(a):
+    return (["--contacts"] if a.get("contacts") else []) + (["--no-web"] if a.get("web") is False else [])
+
+
+def setup_status():
+    """What is installed, as yes/no only: never the keys themselves. Found does not mean the key or login is valid."""
+    sys.path.insert(0, str(ROOT / "engine"))
+    from browser import find_browser
+    home = Path.home() / ".local" / "bin"
+    return {
+        "packages": all(importlib.util.find_spec(m) for m in ("anthropic", "fitz")),
+        "claude": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or shutil.which("ant")),
+        "treg": bool(os.environ.get("TREG_BIN") or shutil.which("treg") or (home / "treg.exe").exists() or (home / "treg").exists()),
+        "browser": bool(find_browser()),
+        "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
+    }
 
 
 def progress(slug):
@@ -114,8 +138,14 @@ def progress(slug):
     last = seen[-1] if seen else -1
     finished = not (j and j["proc"] and j["proc"].poll() is None) and j and j["proc"].returncode == 0
     done = [l for i, (_, l) in enumerate(STEPS) if i < last or (finished and i <= last)]
+    a = read_json(pdir(slug) / "data" / "answers.json", {}) or {}
+    skip = set() if a.get("contacts") else {CONTACTS}
+    if not os.environ.get("FIRECRAWL_API_KEY") or a.get("web") is False or a.get("reuse_scan"):
+        skip.add(WEB_JOBS)
+    steps = [l for _, l in STEPS if l not in skip]
+    done = [l for l in done if l in steps]
     current = None if finished or last < 0 else STEPS[last][1]
-    return {"done": done, "current": current, "steps": [l for _, l in STEPS],
+    return {"done": done, "current": current, "steps": steps,
             "tail": [l for l in lines if l.strip()][-6:],
             "running": bool(j and j["proc"] and j["proc"].poll() is None)}
 
@@ -147,13 +177,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         sys.stderr.write("  " + fmt % args + "\n")
 
     def translate_path(self, path):
-        p = unquote(urlparse(path).path)
+        u = urlparse(path)
+        p = unquote(u.path)
         m = re.match(r"^/p/([a-z0-9][a-z0-9_-]{0,40})(/.*)?$", p)
         if m:
             base, rest = PEOPLE / m.group(1) / "site", m.group(2) or "/"
         else:
-            base, rest = WEB, ("/app.html" if p in ("/", "") else p)
-            if rest.lstrip("/") not in ("app.html",):
+            # "/" is the intro; "/start" (and older "/?p=name" links) is the app itself
+            home = "/app.html" if "p" in parse_qs(u.query) else "/intro.html"
+            base, rest = WEB, {"/": home, "": home, "/start": "/app.html"}.get(p, p)
+            if rest.lstrip("/") not in ("app.html", "intro.html"):
                 return str(WEB / "__none__")
         target = (base / rest.lstrip("/")).resolve()
         if base.resolve() not in target.parents and target != base.resolve():
@@ -186,6 +219,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not u.path.startswith("/api/"):
             return super().do_GET()
         try:
+            if u.path == "/api/setup":
+                return self.send_json(setup_status())
             if u.path == "/api/people":
                 out = []
                 for d in sorted(PEOPLE.iterdir()) if PEOPLE.exists() else []:
@@ -238,14 +273,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     from radar.steps import apply_answers
                     apply_answers(d, a)
                     extra = ["--skip-scan"] if a.get("reuse_scan") and (d / "data" / "raw.json").exists() else []
-                    start(slug, "run", *extra)
+                    start(slug, "run", *extra, *run_flags(a))
                 return self.send_json(person_view(slug))
             if action == "retry":
                 st = read_json(state_path(slug), {}) or {}
                 if st.get("failed") == "init" or not (d / "data" / "profile.json").exists():
                     start(slug, "init", "--cv", str(d / "cv.pdf"))
                 else:
-                    start(slug, "run", *(["--skip-scan"] if (d / "data" / "raw.json").exists() and q.get("skip") else []))
+                    a = read_json(d / "data" / "answers.json", {}) or {}
+                    start(slug, "run", *run_flags(a), *(["--skip-scan"] if (d / "data" / "raw.json").exists() and q.get("skip") else []))
                 return self.send_json(person_view(slug))
             return self.send_json({"error": "unknown"}, 400)
         except (ValueError, json.JSONDecodeError) as e:

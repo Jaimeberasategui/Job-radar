@@ -26,6 +26,7 @@ You pay the services directly. A typical run costs about **$1–3**:
 |---|---|---|
 | [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring, optional contacts | ~$0.70–2 |
 | [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.05–0.30 |
+| [Firecrawl](https://www.firecrawl.dev) (optional) | employers' own job pages, beyond LinkedIn | up to ~100 credits, plus Claude reading the pages |
 
 Shared caches (`shared/`) make later runs cheaper: companies already researched aren't looked up again.
 
@@ -43,17 +44,23 @@ treg login                    # https://treg.to, for the job search and company 
 python -m radar check         # says what's missing
 ```
 
+That's two accounts: Claude and treg. A third, Firecrawl, is optional: put `FIRECRAWL_API_KEY` in `.env` and each search also
+covers employers' own job pages (Greenhouse, Lever, Workday, SmartRecruiters, NHS Jobs, USAJOBS and others). Claude keeps
+only single, open jobs in the places you chose. `FIRECRAWL_MAX_CREDITS` sets the limit per search (default 100). If
+Firecrawl fails or runs out of credits, the search carries on with LinkedIn.
+
 ## Run it
 
 ```sh
 python -m radar app
 ```
 
-This opens **http://localhost:8770** in your browser:
+This opens **http://localhost:8770** in your browser. The intro shows what's installed and what's missing; press **Start**, then:
 
 1. **Drop in your CV** (PDF) and your first name. It starts reading the CV straight away.
 2. **Answer six questions** while it reads: which roles, where (your first pick is your priority; add any city),
    what kind of company, what level, your minimum pay, and what matters most (up to three).
+   You can also ask it to find people to contact.
 3. **Watch it run** (5–10 minutes). When it's done, your results page opens.
 
 From the results page, **Change my answers** takes you back to the questions; tick *Reuse my last job search* to re-rank
@@ -84,6 +91,7 @@ The app runs these same commands:
 python -m radar init alex --cv ~/Documents/my_cv.pdf   # read the CV, set up the search
 python -m radar run alex                               # scan, score, pick 15, tailor CVs, build the page
 python -m radar run alex --skip-scan                   # same, reusing the last scan
+python -m radar run alex --no-web                      # skip Firecrawl for this run
 python -m radar serve alex                             # open just the results page
 ```
 
@@ -131,13 +139,13 @@ anything looks off.
 
 ## Contacts (optional, off by default)
 
-`--contacts` asks Claude, with web search, to find the likely hiring manager and their manager at your top companies
+Tick *Find people to contact?* in the app, or use `--contacts`. It asks Claude, with web search, to find the likely hiring manager and their manager at your top companies
 from public pages, note one recent post or news item, and draft a short email in your voice. It **never guesses email
 addresses and never sends anything**. The page shows the drafts; you decide whether and how to reach out.
 
 ## Be responsible
 
-- **Job data** comes from LinkedIn through treg. Use it for your own job search and respect the sites' terms.
+- **Job data** comes from LinkedIn through treg and, if you turn it on, employers' job pages through Firecrawl. Use it for your own job search and respect the sites' terms.
 - **Contacts** are real people. If you use `--contacts`, keep what you store to what you need, don't share it, and delete
   it when you're done (`people/<you>/data/outreach.json`). In the EU, GDPR applies to you as the person keeping it.
 - **Check everything before you send it.** The picks and drafts are suggestions; the model can be wrong.
@@ -146,6 +154,7 @@ addresses and never sends anything**. The page shows the drafts; you decide whet
 
 ```
 radar/            the app (app.py), the CLI, and the Claude API steps (read CV, classify, pick + tailor, contacts)
+radar/web_jobs.py optional second job source (Firecrawl)
 engine/match.py   the match matrix
 engine/           the mechanical steps:
   fetch_jobs.py     LinkedIn searches from profile.json (treg)
@@ -157,7 +166,8 @@ engine/           the mechanical steps:
   outreach_render.py  Outreach.md from the contacts
   site.py           assembles people/<name>/site/
   build_geo.py      one-off: rebuilds the map files from es-atlas and world-atlas
-web/app.html      the app: intro, CV upload, questions, progress
+web/intro.html    the intro: what it does, what's installed, Start
+web/app.html      the app: CV upload, questions, progress
 web/index.html    the results page (plain HTML/JS, no build step)
 shared/           company caches and map files every person reuses
 people/<name>/    one folder per person: cv.pdf, data/, output/, site/  (ignored by git, except people/example/)

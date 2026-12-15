@@ -395,7 +395,7 @@ function renderLegend(muni){
 const STAT=[["none","Not applied"],["interested","Interested"],["applied","Applied"],["interview","Interviewing"],["offer","Offer"],["rejected","Rejected"],["dismissed","Not for me"]];
 function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
-  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
+  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
   ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
   <div class="acts">${t&&t.cv&&t.tailor?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvid="${esc(t.id)}" data-cvt="${esc(j.company+" – "+j.title)}">Tailored CV</button>`:t?`<span class="count">Your standard CV fits</span>`:""}
   ${real?`<button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select>`:""}
@@ -455,7 +455,7 @@ function renderList(){
   $("#list").innerHTML=L.length?L.map(j=>{const c=CO.get(j.company)||{name:j.company,logo:j.logo};const tr=track[j.id]||{};
     return `<article class="job" data-id="${esc(j.id)}">${logo({...c,top:null},"lg","button",`type="button" data-rep="${esc(j.company)}" aria-label="${esc(j.company)} report"`)}<div>
     <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""}</h3>
-    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
+    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
     <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
     <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button></div></div>
     <div class="fit">${esc(j.score??"")}<small>fit</small></div></article>`}).join(""):`<p class="count">${sv?"Nothing saved yet. Star a role to keep it here.":"No roles match. Clear a filter."}</p>`;

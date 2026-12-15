@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--black:#000;--ink:#f4f7f8;--mute:#9fb0b8;--line:#26323a;--pink:#ff5cad;--sky:#bfe3ee;--paper:#fff;--print:#16212a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Overpass,system-ui,sans-serif}
+.wrap{width:min(1180px,100% - 40px);margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font-weight:800}
+header a{color:var(--mute);font-weight:600;font-size:15px;text-decoration:none;padding:10px 0}
+header a:hover{color:var(--ink)}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:clamp(28px,5vw,80px);align-items:center;padding:clamp(16px,4vh,48px) 0 clamp(56px,9vh,96px)}
+h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
+.lede{margin:24px 0 0;max-width:44ch;color:var(--mute);font-size:18px}
+
+/* the CV that retailors itself */
+.stage{perspective:1500px}
+.job{display:grid;grid-template-columns:1.25fr .8fr 1.25fr;gap:14px;margin-bottom:22px;font-size:15px;line-height:1.3}
+.job dt{color:var(--mute);font-size:13px}
+.job dd{margin:3px 0 0;font-weight:800;min-height:2.6em}
+.sheet{background:var(--paper);color:var(--print);font-family:Cambria,Georgia,serif;font-size:clamp(11.5px,1.02vw,14px);line-height:1.45;padding:8% 8.5% 9%;transform:rotateX(5deg) rotateY(-13deg);transform-origin:60% 40%;box-shadow:0 0 110px rgb(191 227 238 / .16)}
+.sheet .nm{font-size:1.75em;font-weight:700;text-align:center;line-height:1.2}
+.sheet .ct{text-align:center;font-size:.92em;color:#52616b;margin-bottom:1.1em}
+.sheet .hd{font-weight:700;border-bottom:1px solid var(--print);margin:1.05em 0 .4em;font-size:.95em}
+.sheet p{margin:0}
+.sheet .rw{display:flex;justify-content:space-between;gap:1em;font-weight:700}
+.sheet i{display:block}
+.sheet ul{list-style:none;margin:.35em 0 0;padding:0}
+.sheet li{position:relative;padding:.12em 0 .12em 1.2em}
+.sheet li::before{content:"•";position:absolute;left:.25em}
+.mk{background:linear-gradient(var(--pink),var(--pink)) no-repeat 0 100%/0% 100%;transition:background-size .55s ease-out;padding:0 .1em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.mk.on{background-size:100% 100%}
+.note{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:24px;color:var(--mute);font-size:15px}
+.note button{font:600 14px Overpass,sans-serif;background:none;border:1px solid var(--line);color:var(--ink);border-radius:20px;min-height:40px;padding:0 16px;cursor:pointer}
+
+/* setup */
+.setup{border-top:1px solid var(--line);padding:clamp(44px,7vh,76px) 0 0}
+h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;letter-spacing:-.02em}
+.setup>.wrap>p{margin:10px 0 0;color:var(--mute);max-width:60ch}
+.needs{list-style:none;margin:28px 0 0;padding:0}
+.needs li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 130px;gap:8px 32px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
+.needs b{font-size:19px;font-weight:800}
+.needs a{color:var(--sky)}
+.needs .what{color:var(--mute);font-size:16px}
+.st{font-weight:600;font-size:15px;text-align:right;color:var(--mute)}
+.st.ok{color:var(--sky)}.st.no{color:var(--pink)}
+.cmd{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--ink)}
+.cmd code{font:14px/1.5 ui-monospace,Consolas,monospace;background:#10181d;padding:8px 12px;border-radius:6px;overflow-x:auto;white-space:nowrap}
+.cmd button{flex:none;font:600 14px Overpass,sans-serif;background:none;border:0;color:var(--sky);cursor:pointer;min-height:40px;padding:0 6px}
+
+.begin{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;padding:40px 0 clamp(64px,11vh,120px)}
+.start{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 52px;border-radius:32px;background:var(--pink);color:#000;font-weight:800;font-size:22px;text-decoration:none;transition:background .15s}
+.start:hover{background:var(--ink)}
+.begin span{color:var(--mute);font-size:16px;max-width:46ch}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+[hidden]{display:none!important}
+
+@media(max-width:860px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .sheet{transform:none;font-size:clamp(11px,3.1vw,14px)}
+  .needs li{grid-template-columns:minmax(0,1fr) auto}.needs .what{grid-column:1/-1;grid-row:2}
+}
+@media(max-width:480px){.start{width:100%}.job{gap:10px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.mk,.start{transition:none}}
+</style>
+</head>
+<body>
+<header class="wrap"><span>Job radar</span><a href="/start">Go to my searches</a></header>
+
+<main>
+<section class="hero wrap">
+  <div>
+    <h1>Find your perfect matches, wherever you want, and contact whoever you need.</h1>
+    <p class="lede">Upload your CV and say what you're looking for. You get 15 roles that fit, with your own CV adapted to each one.</p>
+  </div>
+  <div class="stage">
+    <dl class="job" id="job">
+      <div><dt>Role</dt><dd id="jRole">Operations associate</dd></div>
+      <div><dt>Where</dt><dd id="jWhere">Lisbon</dd></div>
+      <div><dt>Who to contact</dt><dd id="jWho">Head of operations</dd></div>
+    </dl>
+    <div class="sheet" id="sheet" role="img" aria-label="An example CV. Its bullets change order and one phrase is reworded for each role.">
+      <div data-l class="nm">Alex Rivera</div>
+      <div data-l class="ct">alex@example.com | Porto, Portugal</div>
+      <div data-l class="hd">PROFILE</div>
+      <p data-l>Business graduate with two years in logistics. Looking for a role in <span class="mk" id="aim">operations and planning</span>.</p>
+      <div data-l class="hd">EXPERIENCE</div>
+      <div data-l class="rw"><span>Northwind Logistics</span><span>2024 – Present</span></div>
+      <i data-l>Logistics coordinator</i>
+      <ul id="bul">
+        <li data-l data-k="a"><span class="mk">Cut late deliveries by 18% by replanning routes.</span></li>
+        <li data-l data-k="d"><span class="mk">Trained 6 new colleagues on the stock system.</span></li>
+        <li data-l data-k="b"><span class="mk">Built weekly Excel and SQL reports for 5 managers.</span></li>
+        <li data-l data-k="c"><span class="mk">Answered 40 client requests a day, 96% on time.</span></li>
+      </ul>
+      <div data-l class="hd">EDUCATION</div>
+      <div data-l class="rw"><span>University of Porto</span><span>2020 – 2024</span></div>
+      <i data-l>BSc Business Administration</i>
+      <div data-l class="hd">SKILLS</div>
+      <p data-l id="sk">Planning | Excel | SQL | Client care</p>
+    </div>
+    <div class="note"><span>Same CV, same facts. Only the order and a few words change.</span><button type="button" id="pause" hidden>Pause</button></div>
+  </div>
+</section>
+
+<section class="setup"><div class="wrap">
+  <h2 id="setH">What you need first</h2>
+  <p id="setP">Job radar runs on your computer with your own accounts. Set these up once.</p>
+  <ul class="needs">
+    <li><b>Claude API key</b><div class="what">Reads your CV, picks your roles and adapts your CV. Create a key in the <a href="https://platform.claude.com" target="_blank" rel="noopener">Claude Console</a> and put it in the <code>.env</code> file as <code>ANTHROPIC_API_KEY=</code>, then restart the app.</div><span class="st" data-s="claude"></span></li>
+    <li><b>treg</b><div class="what">Searches LinkedIn jobs and company data. <a href="https://treg.to" target="_blank" rel="noopener">Install it from treg.to</a>, then sign in:<div class="cmd"><code>treg login</code><button type="button" data-copy="treg login">Copy</button></div></div><span class="st" data-s="treg"></span></li>
+    <li><b>Python packages</b><div class="what">Connect to Claude and edit your PDF.<div class="cmd"><code>pip install -r requirements.txt</code><button type="button" data-copy="pip install -r requirements.txt">Copy</button></div></div><span class="st" data-s="packages"></span></li>
+    <li><b>Firecrawl</b><div class="what">Optional. Also searches employers' own job pages, including hospitals, universities and public bodies. Get a key at <a href="https://www.firecrawl.dev" target="_blank" rel="noopener">firecrawl.dev</a> and add it to <code>.env</code> as <code>FIRECRAWL_API_KEY=</code>.</div><span class="st" data-s="firecrawl"></span></li>
+    <li><b>Chrome or Edge</b><div class="what">Optional. Only used to rebuild CVs that are scanned images.</div><span class="st" data-s="browser"></span></li>
+  </ul>
+  <div class="begin"><a class="start" href="/start">Start</a><span>Next: upload your CV and answer six questions. A search takes 5–10 minutes and costs about $1–3 on your own accounts.</span></div>
+</div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const JOBS=[
+  {role:"Operations associate",where:"Lisbon",who:"Head of operations",aim:"operations and planning",order:"adbc",sk:"Planning | Excel | SQL | Client care"},
+  {role:"Data analyst",where:"Berlin",who:"Head of data",aim:"data and reporting",order:"bacd",sk:"SQL | Excel | Planning | Client care"},
+  {role:"Customer success manager",where:"Toronto",who:"Customer success director",aim:"client care and planning",order:"cdab",sk:"Client care | Planning | Excel | SQL"}];
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let paused=false,wake=null;
+const ready=async()=>{while(paused||document.hidden)await new Promise(r=>{wake=r;setTimeout(r,400)})};
+
+async function tailor(j){
+  $$(".mk.on").forEach(m=>m.classList.remove("on"));
+  await wait(450);
+  const job=$("#job");
+  await job.animate([{opacity:1},{opacity:0}],{duration:180,fill:"forwards"}).finished;
+  $("#jRole").textContent=j.role;$("#jWhere").textContent=j.where;$("#jWho").textContent=j.who;
+  job.animate([{opacity:0},{opacity:1}],{duration:260,fill:"forwards"});
+  await wait(500);
+  $("#aim").textContent=j.aim;$("#aim").classList.add("on");
+  await wait(550);
+  // move each bullet from its old slot to its new one (offsetTop ignores the sheet's tilt)
+  const ul=$("#bul"),li=[...ul.children],was=new Map(li.map(x=>[x,x.offsetTop]));
+  for(const k of j.order)ul.append(li.find(x=>x.dataset.k===k));
+  for(const x of li){const dy=was.get(x)-x.offsetTop;
+    if(dy)x.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:750,easing:"cubic-bezier(.6,0,.2,1)"})}
+  await wait(800);
+  ul.firstElementChild.querySelector(".mk").classList.add("on");
+  $("#sk").textContent=j.sk;
+}
+async function play(){
+  const lines=$$("[data-l]");
+  // the CV is written once, line by line
+  $("#sheet").animate([{opacity:0},{opacity:1}],{duration:700,fill:"backwards"});
+  lines.forEach((l,i)=>l.animate([{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0 0 0)"}],{duration:420,delay:450+i*95,easing:"ease-out",fill:"backwards"}));
+  await wait(450+lines.length*95+500);
+  $("#aim").classList.add("on");$("#bul li .mk").classList.add("on");
+  $("#pause").hidden=false;
+  for(let i=1;;i=(i+1)%JOBS.length){await wait(3200);await ready();await tailor(JOBS[i])}
+}
+$("#pause").onclick=e=>{paused=!paused;e.target.textContent=paused?"Play":"Pause";if(!paused&&wake)wake()};
+if(calm){$("#aim").classList.add("on");$("#bul li .mk").classList.add("on")}else play();
+
+fetch("/api/setup").then(r=>r.json()).then(s=>{
+  for(const el of $$("[data-s]")){const ok=s[el.dataset.s],opt=["browser","firecrawl"].includes(el.dataset.s);
+    el.textContent=ok?"✓ Found":opt?"Not set up":"Missing";el.classList.add(ok?"ok":opt?"opt":"no")}
+  if(s.claude&&s.treg&&s.packages){$("#setH").textContent="You're set up";$("#setP").textContent="Everything Job radar needs was found on this computer."}
+}).catch(()=>{});
+for(const b of $$("[data-copy]"))b.onclick=()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1500)});
+}
+</script>
+</body>
+</html>

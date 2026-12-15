@@ -66,6 +66,8 @@ def cmd_check(_):
         (str(p) for p in (Path.home() / ".local/bin/treg.exe", Path.home() / ".local/bin/treg") if p.exists()), None)
     print(("ok  " if treg else "!!  ") + "treg: " + (treg or "not found. Install it and run `treg login`"))
     ok &= bool(treg)
+    fc = bool(os.environ.get("FIRECRAWL_API_KEY"))
+    print(("ok  " if fc else "--  ") + "Firecrawl (optional): " + ("key set" if fc else "no FIRECRAWL_API_KEY in .env; LinkedIn only"))
     sys.path.insert(0, str(ENGINE))
     os.environ.setdefault("RADAR_PERSON", "_check")
     from browser import find_browser  # noqa: E402
@@ -116,6 +118,10 @@ def cmd_run(a):
     try:
         if not a.skip_scan:
             engine("fetch_jobs.py", a.name)
+            from . import web_jobs
+            if web_jobs.enabled() and not a.no_web:
+                print("\n> employers' own job pages (Firecrawl)")
+                web_jobs.add_web_jobs(pdir)
         engine("build.py", a.name, "--candidates")
         print("\n> classify companies (Claude)")
         classify(pdir)
@@ -182,6 +188,7 @@ def main():
     p = sub.add_parser("run", help="scan, research, pick, tailor and build the site")
     p.add_argument("name")
     p.add_argument("--contacts", action="store_true", help="also find people to write to and draft emails (off by default)")
+    p.add_argument("--no-web", action="store_true", help="skip employers' own job pages even if FIRECRAWL_API_KEY is set")
     p.add_argument("--skip-scan", action="store_true", help="reuse the last job scan (data/raw.json)")
     p.set_defaults(f=cmd_run)
     p = sub.add_parser("serve", help="open the results page")
