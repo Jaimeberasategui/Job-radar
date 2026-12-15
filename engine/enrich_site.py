@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import costs  # noqa: E402
 from common import ASSETS, DATA, SHARED, SITE, treg_bin  # noqa: E402
 
 TREG = Path(treg_bin())
@@ -177,6 +178,8 @@ def main():
         "treg_usd": round((site.get("cost_usd") or 0) + spent, 4),
     }
     (SITE / "jobs.json").write_text(json.dumps(site, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if spent:
+        costs.add(DATA, "office locations (treg)", spent)
     print(f"Located {site['agent']['located']}/{len(jobs)} precisely, places cost ${spent:.3f}, "
           f"logos {sum(1 for j in jobs if j.get('logo'))}, contacts {len(contacts)}")
 

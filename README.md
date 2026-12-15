@@ -20,13 +20,21 @@ on your computer.
 
 ## What it costs you
 
-You pay the services directly. A typical run costs about **$1–3**:
+You pay the services directly. A typical search costs about **$0.50**:
 
 | Service | Used for | Typical cost per run |
 |---|---|---|
-| [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring, optional contacts | ~$0.70–2 |
-| [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.05–0.30 |
+| [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.30 |
+| [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.10–0.15 |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' own job pages, beyond LinkedIn | up to ~100 credits, plus Claude reading the pages |
+
+Reading your CV is paid once, when you upload it. Looking for contacts is optional and extra: up to 20 web searches
+($0.20) plus Claude reading the pages. Each search ends with what every step cost, also kept in
+`people/<you>/data/costs.jsonl`. These are estimates from list prices; your accounts show the exact amounts.
+
+Claude Opus picks the jobs and tailors the CVs; Claude Haiku, about 20 times cheaper, sorts the companies. Change them with
+`RADAR_MODEL` and `RADAR_SMALL_MODEL` in `.env`. To spend less, search once a week (each search covers the past week's
+posts) and leave contacts off until you know which companies you like.
 
 Shared caches (`shared/`) make later runs cheaper: companies already researched aren't looked up again.
 

@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import costs  # noqa: E402
 from common import DATA, SHARED, load, profile, treg_bin  # noqa: E402
 
 ENDPOINT = "crawl4ai.linkedin.search.jobs"
@@ -89,6 +90,8 @@ def main():
         "jobs": list(jobs.values()),
     }
     (DATA / "raw.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    costs.add(DATA, "search LinkedIn (treg)", spent / 1e6)
 
     known = load(SHARED / "companies.json", {})
     unknown = {}

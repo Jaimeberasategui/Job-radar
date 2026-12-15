@@ -16,7 +16,8 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import SHARED as DATA, treg_bin  # noqa: E402  (growth and companies are shared by everyone)
+import costs  # noqa: E402
+from common import DATA as PERSON, SHARED as DATA, treg_bin  # noqa: E402  (growth and companies are shared by everyone)
 TREG = treg_bin()
 
 
@@ -68,6 +69,8 @@ def main():
             companies.setdefault(name, {"type": "other", "note": ""})["domain"] = dom
     gpath.write_text(json.dumps(growth, ensure_ascii=False, indent=1), encoding="utf-8")
     cpath.write_text(json.dumps(companies, ensure_ascii=False, indent=0), encoding="utf-8")
+    if spent:
+        costs.add(PERSON, "company growth (treg)", spent / 1e6)
     print(f"researched {len(todo)} (skipped {len(pairs) - len(todo)} cached), cost ${spent / 1e6:.4f}")
 
 

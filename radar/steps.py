@@ -324,15 +324,23 @@ def preferences_text(P):
 CLASSIFY_SCHEMA = obj({"companies": arr(obj({
     "name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "public", "agency", "other"]},
     "note": S, "domain": S}))})
-CLASSIFY_SYSTEM = """Classify employers from job postings. type: startup (young, venture-backed, small), scaleup
-(venture-backed, growing past ~200 people), corporate (large or listed or long-established), public (government,
-public hospital or health service, school or university, non-profit, foundation or NGO), agency (recruiter,
-staffing, outsourcing or job board posting for others), other. note: 2-6 words on what they do and their stage.
-domain: the company's main website domain if you are confident (e.g. "embat.io"), else "". Use the name exactly as given."""
+CLASSIFY_SYSTEM = """Classify employers from job postings. type, checked in this order:
+- agency: the posting company fills or staffs jobs for others: recruiters, headhunters, staffing and secondment firms,
+  IT outsourcing that places its consultants at clients, job boards. Signs: "our client", "on behalf of", a name with
+  careers, jobs, talent, recruitment or staffing, one company advertising unrelated roles at unnamed firms.
+  A marketing, design, software or strategy consultancy hiring for its own team is not an agency.
+- public: government, public hospital or health service, school or university, non-profit, foundation or NGO.
+- corporate: large, listed, long-established, or part of a big group, including big consulting and service groups.
+- startup: young, venture-backed, small (under about 200 people). scaleup: venture-backed and past about 200 people.
+- other: only when none of these fits or the text doesn't say.
+note: 2-6 words on what they do and their stage.
+domain: the company's main website, only if you actually remember that exact address for this company (e.g. "embat.io").
+Never build one from the name: a wrong address brings in another company's data. If in doubt, "".
+Use the name exactly as given."""
 
 
 def classify(pdir, limit=120):
-    from .llm import ask_json
+    from .llm import ask_json, SMALL_MODEL
     todo = load(pdir / "data" / "to_classify.json", {})
     if not todo:
         print("  nothing new to classify")
@@ -341,7 +349,7 @@ def classify(pdir, limit=120):
     lines = "\n".join(f"- {n} | guess={todo[n].get('guess')} | industry={todo[n].get('industry')} | "
                       f"title={todo[n].get('title')} | {todo[n].get('snippet', '')[:220]}" for n in names)
     out = ask_json(CLASSIFY_SYSTEM, f"Classify these {len(names)} employers:\n{lines}", CLASSIFY_SCHEMA,
-                   effort="low", label="classify")
+                   effort="medium", label="classify companies", model=SMALL_MODEL)
     cos = load(SHARED / "companies.json", {})
     for c in out["companies"]:
         if c["name"] in todo:
@@ -385,6 +393,7 @@ def pick_system(per, pdf_mode=True):
 Choose from the shortlist only, by id. One role per company across all picks. Prefer: strong fit with what the CV shows,
 a level that suits the person, the kind of employer and the priorities they asked for, decent pay, languages they speak.
 Work in any field and country: judge fit from the CV and the posting, not from a fixed list of job types.
+Never pick a posting by a recruiter, staffing firm or job board hiring for an unnamed client; a few may slip into the shortlist.
 Rank 1 = best in that area. For each pick:
 - reasons: exactly 3 short sentences, each tying something specific in the posting to something specific in the CV.
   Write them in English.
@@ -544,7 +553,7 @@ real CV fact to the role and the recent item; plain, no flattery, ends asking fo
 
 def _contacts_with_web(system, cv, roles):
     """Same request, with Anthropic's web search and fetch tools so the model can read public pages."""
-    from .llm import client, MODEL, LLMError
+    from .llm import client, MODEL, LLMError, record
     with client().beta.messages.stream(
         model=MODEL, max_tokens=64000, system=system,
         messages=[{"role": "user", "content": f"CV:\n{json.dumps(cv['sections'], ensure_ascii=False)}\n\nRoles:\n{roles}"}],
@@ -554,6 +563,7 @@ def _contacts_with_web(system, cv, roles):
         betas=["server-side-fallback-2026-07-01"], fallbacks="default",
     ) as stream:
         msg = stream.get_final_message()
+    record(msg, "find contacts")
     if msg.stop_reason == "refusal":
         raise LLMError("Claude declined the contacts step.")
     text = [b.text for b in msg.content if b.type == "text"]

@@ -78,6 +78,7 @@ def cmd_check(_):
 
 
 def cmd_init(a):
+    from . import llm
     from .steps import extract
     from .llm import LLMError
     pdir = pdir_of(a.name)
@@ -87,10 +88,14 @@ def cmd_init(a):
         sys.exit("--cv must be an existing PDF file.")
     if src.resolve() != (pdir / "cv.pdf").resolve():
         shutil.copy2(src, pdir / "cv.pdf")
+    llm.DATA_DIR = pdir / "data"
+    before = len(llm.costs.rows(llm.DATA_DIR))
     try:
         extract(pdir)
     except LLMError as e:
         sys.exit(str(e))
+    finally:
+        llm.costs.report(llm.DATA_DIR, before, "Reading your CV cost")
     # render the untailored CV once so it can be compared with the original
     (pdir / "data" / "top15.json").exists() or (pdir / "data" / "top15.json").write_text("[]", encoding="utf-8")
     engine("cv_render.py", a.name)
@@ -110,11 +115,14 @@ def cmd_render(a):
 
 
 def cmd_run(a):
+    from . import llm
     from .steps import classify, pick, contacts
     from .llm import LLMError
     pdir = pdir_of(a.name)
     if not (pdir / "data" / "profile.json").exists():
         sys.exit(f"Run `python -m radar init {a.name} --cv your_cv.pdf` first.")
+    llm.DATA_DIR = pdir / "data"
+    before = len(llm.costs.rows(llm.DATA_DIR))
     try:
         if not a.skip_scan:
             engine("fetch_jobs.py", a.name)
@@ -141,10 +149,12 @@ def cmd_run(a):
             contacts(pdir)
             engine("outreach_render.py", a.name)
     except LLMError as e:
+        llm.costs.report(llm.DATA_DIR, before)
         sys.exit(str(e))
     engine("build.py", a.name)
     engine("enrich_site.py", a.name)
     engine("site.py", a.name)
+    llm.costs.report(llm.DATA_DIR, before)
     print(f"\nDone. See it with: python -m radar serve {a.name}\nCV PDFs: people/{a.name}/output/cv/")
 
 
