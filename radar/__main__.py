@@ -4,6 +4,7 @@
   python -m radar init  <name> --cv path/to/cv.pdf   read the CV, set up the search, render your CV to check
   python -m radar run   <name> [--contacts]           scan, research, pick 15, tailor CVs, build the site
   python -m radar serve <name> [--port 8770]          open your results at http://localhost:8770
+  python -m radar outcomes <name>                     replies, interviews and offers from your tracker
   python -m radar check                               check keys and tools
 
 <name> is a short folder name for the person, e.g. "alex". Everything for them lives in people/<name>/.
@@ -163,6 +164,11 @@ def cmd_app(a):
     serve(a.port, not a.no_browser)
 
 
+def cmd_outcomes(a):
+    from .outcomes import report
+    report(pdir_of(a.name))
+
+
 def cmd_serve(a):
     site = pdir_of(a.name) / "site"
     if not (site / "index.html").exists():
@@ -206,6 +212,9 @@ def main():
     p.add_argument("--port", type=int, default=8770)
     p.add_argument("--no-browser", action="store_true")
     p.set_defaults(f=cmd_serve)
+    p = sub.add_parser("outcomes", help="how your applications went: replies, interviews, offers")
+    p.add_argument("name")
+    p.set_defaults(f=cmd_outcomes)
     a = ap.parse_args()
     a.f(a)
 

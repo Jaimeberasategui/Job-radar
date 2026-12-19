@@ -12,7 +12,8 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - what you're looking for, and your 15 picks with reasons, growth, pay and the tailored CV;
 - your match matrix: every role scored on six criteria, weighted by what you said matters most, sortable;
 - the 50 companies hiring for you, on an interactive map (Spain down to the municipality; the rest of Europe by city);
-- a report per company, and a saved/applied tracker;
+- a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
+  with reply rates for tailored vs standard CVs;
 - optionally, people you could write to at your top companies, with a short draft email for each. Nothing is ever sent.
 
 There is no hosted service. You run it yourself with your own accounts and keys, and your data stays in `people/<you>/`
@@ -101,6 +102,7 @@ python -m radar run alex                               # scan, score, pick 15, t
 python -m radar run alex --skip-scan                   # same, reusing the last scan
 python -m radar run alex --no-web                      # skip Firecrawl for this run
 python -m radar serve alex                             # open just the results page
+python -m radar outcomes alex                          # replies, interviews and offers so far
 ```
 
 `init` writes `people/alex/data/cv_base.json` (a word-for-word copy of your CV with its layout) and
@@ -127,8 +129,12 @@ lines, photos and links stay exactly as they were. Only two kinds of change are 
 2. **Reordering** the bullets in a list, or the items in a skills line, so the most relevant come first.
 
 Every tailored PDF is then read back and compared word by word with your CV; if anything differs from what was
-allowed, that change is dropped and the rest is kept. On the results page, "What changed from your CV" lists each
-reworded line next to the original.
+allowed, that change is dropped and the rest is kept. On the results page, each tailored CV opens next to "What changed
+from your CV": every reworded line with the words removed and added, the section it sits in and why it was changed,
+each reordered list, and the suggestions that were not made, with the reason.
+
+Set a role's status on the page (Applied, Got a reply, Interviewing, Offer) and "Your applications" keeps count. In
+the app it is saved to `people/alex/data/tracker.json`, so it adds up across runs.
 
 If your PDF has no text layer (a scanned image), the older route is used: your CV is rebuilt from a structured copy in
 a matching layout, and only the objective's "seeking" sentence and the order of bullets and skills can change.

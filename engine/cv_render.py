@@ -177,20 +177,23 @@ def main():
         name = f"{t['bucket']}-{t.get('rank')}-{slug(t['company'])}"
         if "pdf_edits" in tail:
             out = CVDIR / f"{name}.pdf"
-            ok, notes, kept_e, kept_o = cvdoc.tailor(src, U, tail.get("pdf_edits", {}), tail.get("pdf_orders", {}), str(out))
+            E, O, stale = cvdoc.still_valid(U, tail)
+            ok, notes, kept_e, kept_o = cvdoc.tailor(src, U, E, O, str(out))
+            notes = stale + notes
             for n in notes:
                 print(f"  {t['company']}: {n}")
             if ok:
                 dst = PDFDIR / f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf"
                 shutil.copyfile(out, dst)
                 t["cv"], t["pdf"] = f"cv/{name}.pdf", str(dst)
-                t["tailoring"] = {"pdf_edits": kept_e, "pdf_orders": kept_o}
+                why = {i: w for i, w in (tail.get("pdf_why") or {}).items() if i in kept_e}
                 was = {it["id"]: it["text"] for it in U["items"]}
-                t["changes"] = {"reworded": [{"before": was[i], "after": x} for i, x in kept_e.items()],
-                                "reordered": [[was[i] for i in ids] for ids in kept_o.values()]}
+                t["tailoring"] = {"pdf_edits": kept_e, "pdf_orders": kept_o, "pdf_before": {i: was[i] for i in kept_e},
+                                  **({"pdf_why": why} if why else {})}
+                t["changes"] = cvdoc.describe(U, kept_e, kept_o, why, (t.get("check_notes") or []) + notes)
                 print(f"OK   {name} ({len(kept_e)} reworded, {len(kept_o)} lists reordered)")
             else:
-                t["cv"], t["pdf"], t["tailor"] = std, None, False
+                t["cv"], t["pdf"], t["tailor"], t["changes"] = std, None, False, None
                 print(f"SAME {name}: kept your standard CV")
             continue
         if not EDGE:

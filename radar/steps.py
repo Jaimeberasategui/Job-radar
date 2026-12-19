@@ -364,7 +364,7 @@ def classify(pdir, limit=120):
 # ---------------------------------------------------------------- pick
 PICK_SCHEMA = obj({"picks": arr(obj({
     "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
-    "edits": arr(obj({"id": S, "text": S})), "orders": arr(obj({"list": S, "ids": arr(S)}))}))})
+    "edits": arr(obj({"id": S, "text": S, "why": S})), "orders": arr(obj({"list": S, "ids": arr(S)}))}))})
 OLD_PICK_SCHEMA = obj({"picks": arr(obj({
     "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
     "objective": S, "bullet_order": arr(obj({"entry_id": S, "order": arr(I)})),
@@ -378,7 +378,9 @@ PDF_TAILORING = """- Tailoring, done on the person's own PDF, so the layout neve
   or number; change only a few words (synonyms, the posting's term for something the CV already says, which point
   comes first); keep any bold lead-in like "Skills:" and keep it in the same language as the CV. The best candidates
   are the summary or objective (aim its "seeking" sentence at this kind of role) and a skills line (reorder its
-  items). Leave a piece alone rather than stretch it. Edits that change facts or don't fit are dropped automatically."""
+  items). Leave a piece alone rather than stretch it. Edits that change facts or don't fit are dropped automatically.
+  why (for each edit): under 15 words, in English, naming what in the posting this echoes, e.g. "The posting asks
+  for stakeholder management". The person sees it next to the change."""
 OLD_TAILORING = """- Tailoring that keeps the CV's format and wording. objective: the CV's summary/objective paragraph with AT MOST ONE
   sentence rewritten to aim at this role (usually the "seeking" sentence); every other sentence copied exactly.
   If the CV has no such paragraph, return "". bullet_order: for each experience entry id, the order to show its
@@ -448,6 +450,7 @@ def pick(pdir):
     if U:
         import cvdoc
         cv_text = " ".join(it["text"] for it in U["all"])
+        by_id = {it["id"]: it for it in U["items"]}
     top, used = [], set()
     for p in out["picks"]:
         if p["id"] not in jobs:
@@ -460,13 +463,17 @@ def pick(pdir):
         if U:
             edits, orders, notes = cvdoc.check(U, p.get("edits", []), p.get("orders", []), cv_text, max_edits=4)
             tail = {"pdf_edits": edits, "pdf_orders": orders} if edits or orders else {}
+            if tail:
+                tail["pdf_before"] = {i: by_id[i]["text"] for i in edits}
+            if edits:
+                tail["pdf_why"] = {e["id"]: (e.get("why") or "").strip()[:160] for e in p.get("edits", []) if e.get("id") in edits}
         else:
             tail, notes = tailoring(cv, p)
         for n in notes:
             print(f"  {r['company']}: {n}")
         top.append({"id": p["id"], "bucket": b, "rank": p["rank"], "company": r["company"], "title": r["title"],
                     "reasons": p["reasons"][:3], "growth_note": p["growth_note"], "salary_note": p["salary_note"],
-                    "tailor": bool(tail), "tailoring": tail})
+                    "tailor": bool(tail), "tailoring": tail, "check_notes": notes if U else []})
     top.sort(key=lambda t: ([x["id"] for x in prof["buckets"]].index(t["bucket"]) if t["bucket"] in
                             [x["id"] for x in prof["buckets"]] else 9, t["rank"]))
     save(pdir / "data" / "top15.json", top)

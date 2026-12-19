@@ -116,6 +116,31 @@ def run_flags(a):
     return (["--contacts"] if a.get("contacts") else []) + (["--no-web"] if a.get("web") is False else [])
 
 
+TRACK_FIELDS = {"saved", "status", "hist", "cv", "pick", "title", "company", "location", "url", "region", "category",
+                "ctype", "score", "posted", "updated"}
+TRACK_LOCK = threading.Lock()
+
+
+def merge_tracker(d, recs):
+    """Save the results page's tracker to data/tracker.json, keeping the newer copy of each role. It outlives runs,
+    so outcomes add up across weeks. Returns the merged tracker."""
+    if not isinstance(recs, dict) or len(recs) > 5000:
+        raise ValueError("expected an object of roles")
+    with TRACK_LOCK:
+        path = d / "data" / "tracker.json"
+        cur = read_json(path, {}) or {}
+        for jid, r in recs.items():
+            if not (isinstance(jid, str) and len(jid) <= 80 and isinstance(r, dict)):
+                raise ValueError("bad role record")
+            r = {k: v for k, v in r.items() if k in TRACK_FIELDS}
+            if str(r.get("updated", "")) >= str((cur.get(jid) or {}).get("updated", "")):
+                cur[jid] = r
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+        return cur
+
+
 def setup_status():
     """What is installed, as yes/no only: never the keys themselves. Found does not mean the key or login is valid."""
     sys.path.insert(0, str(ROOT / "engine"))
@@ -193,6 +218,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return str(WEB / "__none__")
         if target.is_dir():
             target = target / "index.html"
+        if m and target == (base / "index.html").resolve() and target.exists():
+            # the results page itself always comes from web/, so earlier results get page updates without a rerun
+            return str(WEB / "index.html")
         return str(target)
 
     def send_json(self, obj, code=200):
@@ -232,6 +260,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         out.append({"slug": d.name, "name": P.get("name") or d.name, "has_site": (d / "site" / "index.html").exists(),
                                     "stage": st.get("stage") or ("done" if (d / "site" / "index.html").exists() else "")})
                 return self.send_json({"people": out})
+            m = re.fullmatch(r"/api/tracker/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m and pdir(m.group(1)).exists():
+                return self.send_json({"tracker": read_json(pdir(m.group(1)) / "data" / "tracker.json", {}) or {}})
             m = re.fullmatch(r"/api/state/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
                 return self.send_json(person_view(m.group(1)))
@@ -259,6 +290,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 state_path(slug).write_text("{}", encoding="utf-8")
                 start(slug, "init", "--cv", str(d / "cv.pdf"))
                 return self.send_json({"slug": slug})
+            m = re.fullmatch(r"/api/tracker/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m:
+                d = pdir(m.group(1))
+                if not (d / "data").is_dir():
+                    return self.send_json({"error": "not found"}, 404)
+                # JSON only: a browser can't send that cross-site without asking first, so other sites can't write here
+                if not (self.headers.get("Content-Type") or "").startswith("application/json") or n > 2_000_000:
+                    return self.send_json({"error": "expected JSON under 2 MB"}, 400)
+                return self.send_json({"tracker": merge_tracker(d, json.loads(body or b"{}"))})
             m = re.fullmatch(r"/api/(answers|rerun|retry)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if not m or not pdir(m.group(2)).exists():
                 return self.send_json({"error": "not found"}, 404)

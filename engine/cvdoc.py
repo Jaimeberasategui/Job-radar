@@ -344,6 +344,83 @@ def summary(U):
     return rows
 
 
+REASONS = [  # (words in a note from check() or tailor(), what the person reads)
+    ("numbers changed", "it would have changed a number"),
+    ("new name or term", "it added words that aren't in your CV"),
+    ("rewritten too much", "it reworded too much of the line"),
+    ("too many edits", "only the few most useful changes are made"),
+    ("link or underline", "the line has a link"),
+    ("styled words", "it would have changed bold or italic text"),
+    ("bold lead-in", "it would have changed bold or italic text"),
+    ("lacks a character", "your CV's font can't show a letter it needed"),
+    ("wider than the line", "the new wording didn't fit the same space"),
+    ("needs more lines", "the new wording didn't fit the same space"),
+    ("run longer", "the new wording didn't fit the same space"),
+    ("not a reordering", "it wasn't a reordering of the same points"),
+    ("read again", "your CV was read again after this was suggested"),
+]
+NOTE_RX = re.compile(r"^(\S+): (?:kept original|kept as in the original|order kept) \((.*)\)$")
+
+
+def describe(U, edits, orders, why=None, notes=()):
+    """What changed from the person's own CV: each change next to the line it came from and the heading it sits under.
+    left_out: changes that were suggested but not made, with the reason in plain words."""
+    rows = {r["id"]: r for r in summary(U)}
+    text = {it["id"]: it["text"] for it in U["items"]}
+    why = why or {}
+
+    def section(i):
+        return (rows.get(i) or {}).get("under", "")
+
+    reworded = [{"id": i, "section": section(i), "before": text[i], "after": new, "why": why.get(i, "")}
+                for i, new in edits.items()]
+    reordered = []
+    for lid, ids in orders.items():
+        old = [it["id"] for it in U["lists"][lid]["items"]]
+        reordered.append({"section": section(old[0]), "before": [text[i] for i in old], "after": [text[i] for i in ids]})
+    left, seen = [], set()
+    for n in notes:
+        m = NOTE_RX.match(n)
+        if not m or m.group(1) in edits or m.group(1) in orders or m.group(1) in seen:
+            continue
+        key, raw = m.groups()
+        seen.add(key)
+        reason = next((r for k, r in REASONS if k in raw), "the result didn't match your CV exactly")
+        L = U["lists"].get(key)
+        if key in text:
+            left.append({"before": text[key], "reason": reason})
+        else:  # a list: name it by its heading, or its first point
+            first = L["items"][0]["id"] if L and L["items"] else ""
+            left.append({"list": section(first) or text.get(first, ""), "reason": reason})
+    return {"reworded": reworded, "reordered": reordered, "left_out": left}
+
+
+def still_valid(U, tail):
+    """The saved changes that still point at the same lines of the CV as read now. Saved ids can shift when the
+    engine reads the PDF differently (after an update), so an edit is kept only if its line still says what it said
+    when it was made (pdf_before), or, for older saves without that, if it passes the fact rules again."""
+    text = {it["id"]: it["text"] for it in U["items"]}
+    before = tail.get("pdf_before")
+    edits, notes = {}, []
+    for i, new in (tail.get("pdf_edits") or {}).items():
+        if i in text and (text[i] == before.get(i) if before is not None else True):
+            edits[i] = new
+        else:
+            notes.append(f"{i}: kept original (the CV was read again and this line moved)")
+    if before is None and edits:
+        cv_text = " ".join(it["text"] for it in U["all"])
+        edits, _, more = check(U, [{"id": i, "text": x} for i, x in edits.items()], [], cv_text)
+        notes += more
+    orders = {}
+    for lid, ids in (tail.get("pdf_orders") or {}).items():
+        L = U["lists"].get(lid)
+        if L and sorted(ids) == sorted(i["id"] for i in L["items"]):
+            orders[lid] = ids
+        else:
+            notes.append(f"{lid}: order kept (the CV was read again and this list changed)")
+    return edits, orders, notes
+
+
 # ---------------------------------------------------------------- rules
 NUM_RX = r"\d+(?:[.,]\d+)*"
 
