@@ -116,7 +116,7 @@ def run_flags(a):
     return (["--contacts"] if a.get("contacts") else []) + (["--no-web"] if a.get("web") is False else [])
 
 
-TRACK_FIELDS = {"saved", "status", "hist", "cv", "pick", "title", "company", "location", "url", "region", "category",
+TRACK_FIELDS = {"saved", "status", "hist", "cv", "pick", "followed", "title", "company", "location", "url", "region", "category",
                 "ctype", "score", "posted", "updated"}
 TRACK_LOCK = threading.Lock()
 
