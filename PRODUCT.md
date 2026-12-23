@@ -14,7 +14,7 @@ rewritten into someone else's template. Confirmed 2026-12-20.
 ## Product Purpose
 Job radar reads a person's own CV, scans current roles, researches the companies (growth, pay), and returns 15 picks
 with reasons, the person's own CV adapted to each pick, and people at each company they could write to. It runs on the
-person's own computer with their own accounts; a search takes 5-10 minutes and costs about $0.50. Success: more replies
+person's own computer with their own accounts; a search takes 5-10 minutes and costs up to about $0.80. Success: more replies
 and interviews per application, measured in the built-in tracker.
 
 ## Positioning

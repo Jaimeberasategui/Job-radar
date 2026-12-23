@@ -108,6 +108,7 @@ dialog.sheet::backdrop{background:rgba(5,15,20,.5)}
 .kv b{display:block;font-size:22px;font-weight:800;line-height:1.1}
 .kv span{font-size:13px;color:var(--mute)}
 .rsec h3{font-size:15px;color:var(--brown);margin-bottom:8px}
+.rk4{font-size:17px;margin:0 0 4px}
 .role{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px;margin-bottom:10px;display:grid;gap:8px}
 .role.top{border:2px solid var(--mag)}
 .role h3{color:var(--ink);font-size:18px;margin:0}
@@ -152,15 +153,25 @@ dialog.cvd::backdrop{background:rgba(0,0,0,.55)}
 .cvbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--rule)}
 dialog.cvd{display:none;flex-direction:column}dialog.cvd[open]{display:flex}
 dialog.cvd iframe{width:100%;flex:1;border:0;background:#fff}
-.cvbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr)}
+.cvbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr)}
 .cvbody.solo{grid-template-columns:minmax(0,1fr)}
 .cvbody iframe{width:100%;height:100%;border:0;background:#fff}
-.cvchg{border-right:1px solid var(--rule);overflow:auto;padding:16px;font-size:14px;line-height:1.5}
-.cvchg h3{font-size:17px;margin:0 0 8px}
-.cvchg .ok{margin:0 0 16px;padding-left:10px;border-left:4px solid var(--mag);color:var(--mute);font-size:13px}
-.chg{margin:0 0 16px}
-.chg p{margin:4px 0}
-.chg .whyl{color:var(--mute);font-size:13px}
+.cvchg{border-right:1px solid var(--rule);overflow:auto;padding:18px 16px;font-size:15px;line-height:1.5}
+.cvchg h3{font-size:19px;margin:0 0 6px}
+.cvchg .ok{margin:0 0 16px;color:var(--mute);font-size:14px}
+.cvchg mark{background:#ffe27a;color:#1c1c1c;border-radius:3px;padding:0 3px}
+.cvchg .err{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--brown)}
+.cvchg[aria-busy=true] .chg,.cvchg[aria-busy=true] .cvown{opacity:.55}
+.cvown{border-top:1px solid var(--rule);padding:14px 0;display:grid;gap:8px;justify-items:start}
+.cvown p{margin:0;color:var(--mute);font-size:14px}
+.cvnote{margin:0;font-size:14px;color:var(--mute)}
+.chg{margin:0 0 12px;border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.chg p{margin:0 0 8px}
+.chg .whyl{color:var(--mute);font-size:14px}
+.chg .whyr{font-size:14px}
+.chg.off{background:var(--land)}
+.chg.off ins.w{background:none}
+.chg .btn{min-height:40px;font-size:14px}
 .chg ol{margin:4px 0;padding-left:22px}
 .chg li.up::marker{color:var(--mag);font-weight:800}
 del.w{color:var(--brown);text-decoration:line-through;text-decoration-thickness:1px}
@@ -168,7 +179,17 @@ ins.w{text-decoration:none;background:color-mix(in srgb,var(--mag) 16%,transpare
 .cvchg details{border-top:1px solid var(--rule);padding-top:10px;color:var(--mute);font-size:13px}
 .cvchg summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px}
 .cvchg ul{margin:6px 0 0;padding-left:18px}
-.chgn{font-size:13px;color:var(--mute)}
+.reach{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:none;color:inherit;font:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+.reach:hover{border-color:var(--ink)}
+.reach[disabled]{cursor:progress;opacity:.7}
+.reach b{display:block}.reach small{font-size:13px;color:var(--mute)}
+.avs{display:flex;flex:none}.avs .av+.av{margin-left:-4px}.avs .av{width:32px;height:32px;font-size:12px;border:2px solid var(--card)}
+.since{font-size:13px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap;border:1px solid var(--rule)}
+.person textarea{font:inherit;font-weight:400;font-size:14px;line-height:1.5;width:100%;min-height:128px;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--land);color:var(--ink);resize:vertical}
+.person label{font-size:14px;font-weight:700;display:grid;gap:4px}
+.person .err{margin:0;font-size:14px;color:var(--brown)}
+.mycv{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:16px;font-size:14px;color:var(--mute)}
+.warn.top{margin-top:16px}
 .funnel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
 .stage{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;display:grid;gap:6px}
 .stage b{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
@@ -210,7 +231,7 @@ footer p{margin:4px 0;max-width:80ch}
 .fdraft summary{cursor:pointer;margin-top:8px;font-size:14px;color:var(--mute);text-decoration:underline;min-height:24px}
 .wknews{margin-top:12px;font-size:15px}
 @media(max-width:980px){.mapgrid{grid-template-columns:minmax(0,1fr)}.legend{max-height:none}}
-@media(max-width:760px){.cvbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.cvchg{max-height:42vh;border-right:0;border-bottom:1px solid var(--rule)}.funnel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.cvbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.cvbody.solo{grid-template-rows:minmax(0,1fr)}.cvbar{flex-wrap:wrap}.cvchg{max-height:46vh;border-right:0;border-bottom:1px solid var(--rule)}.funnel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.boards{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar input{grid-column:1/-1}.job{grid-template-columns:40px minmax(0,1fr)}.job .fit{display:none}.job .lg{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){.caret{animation:none}.stage i::after{transition:none}}
 </style>
@@ -220,6 +241,8 @@ footer p{margin:4px 0;max-width:80ch}
   <p class="kicker" id="kicker">Your job search assistant</p>
   <h1 id="headline">Finding roles that fit your CV…</h1>
   <div class="want" id="want" aria-label="What you're looking for"></div>
+  <div class="mycv" id="mycv" hidden><a class="btn" id="renew">Update my CV</a><span id="cvDate"></span></div>
+  <div class="warn top" id="notice" role="status" hidden></div>
 </div></header>
 
 
@@ -274,7 +297,7 @@ footer p{margin:4px 0;max-width:80ch}
 </div></section>
 
 <dialog class="sheet" id="rep" aria-labelledby="repName"></dialog>
-<dialog class="cvd" id="cvd" aria-labelledby="cvTitle"><div class="cvbar"><b id="cvTitle">Tailored CV</b><span class="acts"><a class="btn" id="cvOpen" target="_blank" rel="noopener">Open to print or save ↗</a><button type="button" class="btn" id="cvClose">Close</button></span></div><div class="cvbody" id="cvBody"><section class="cvchg" id="cvChg" hidden aria-labelledby="cvChgSum"><h3 id="cvChgSum">What changed from your CV</h3><div id="cvChgBody"></div></section><iframe id="cvFrame" title="Tailored CV"></iframe></div></dialog>
+<dialog class="cvd" id="cvd" aria-labelledby="cvTitle"><div class="cvbar"><b id="cvTitle">Your CV</b><span class="acts"><a class="btn go" id="cvOpen" target="_blank" rel="noopener">Download CV</a><button type="button" class="btn" id="cvClose">Close</button></span></div><div class="cvbody" id="cvBody"><section class="cvchg" id="cvChg" hidden aria-labelledby="cvChgSum"><h3 id="cvChgSum">What we adapted</h3><div id="cvChgBody"></div></section><iframe id="cvFrame" title="Tailored CV"></iframe></div></dialog>
 <footer class="band"><div class="wrap" id="foot"></div></footer>
 
 <script>
@@ -318,8 +341,16 @@ function pinsAll(){
   return P;
 }
 
+function renderPeopleBoard(){
+  const hire=(data.outreach||[]).flatMap(o=>(o.contacts||[]).map(p=>({name:p.name,title:p.title,company:o.company,at:o.company,tag:own(p.owns_hire),cls:String(p.owns_hire||"").split("-")[0]})));
+  const met=(data.top15||[]).flatMap(t=>{const e=peopleOf(t.id);return e?e.people.map(p=>({name:p.name,title:p.title,company:t.company,at:p.company,tag:"Since "+mon(p.since),cls:"low"})):[]});
+  const P=[...hire,...met];
+  $("#bPeT").textContent=P.length?`${P.length} people to reach out to`:"People to reach out to";
+  $("#bPeS").textContent="People who joined your picks' companies recently, or who do the same work at similar ones. Each has a first note you can edit. Nothing is sent for you.";
+  $("#bPe").innerHTML=P.map(p=>`<button type="button" class="pp" data-rep="${esc(p.company)}" data-to="people"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc(p.title)} · ${esc(p.at)}</small></span><span class="conf ${esc(p.cls)}">${esc(p.tag)}</span></button>`).join("")||`<p class="s">${LIVE?"None yet. Use “Find people to reach out to” on any of your picks.":"None yet."}</p>`;
+}
 function renderHeader(){
-  const A=data.agent||{},P=data.profile||{},O=data.outreach||[],people=O.flatMap(o=>(o.contacts||[]).map(p=>({...p,company:o.company})));
+  const A=data.agent||{},P=data.profile||{};
   if(P.buckets)BUCK=P.buckets.map(b=>[b.id,b.label]);
   const cos=[...CO.values()];
   $("#kicker").textContent=P.first_name?`${P.first_name}'s job search assistant`:"Your job search assistant";
@@ -332,14 +363,12 @@ function renderHeader(){
   $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
   const n=(data.top15||[]).length,per=P.picks_per_bucket||5;
   $("#topTitle").textContent=`Your ${n} best opportunities`;
-  $("#topLede").textContent=`${per} each for ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}, picked from ${Number(A.scanned||0).toLocaleString()} job posts for fit with your CV, company growth and pay. Each comes with the reasons and a CV tailored to it.`;
+  $("#topLede").textContent=`${per} each for ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}, picked from ${Number(A.scanned||0).toLocaleString()} job posts for fit with your CV, company growth and pay. Each comes with the reasons, your CV adapted where it helps, and people to reach out to.`;
   cos.sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length);
   const real=cos.filter(c=>c.jobs.some(j=>j.source!=="firecrawl"));
   $("#bCoT").textContent=`${real.length} companies hiring for you`;
   $("#bCo").innerHTML=cos.map(c=>logo(c,"lg","button",`type="button" data-rep="${esc(c.name)}" title="${esc(c.name)}" aria-label="${esc(c.name)} report"`)).join("");
-  $("#bPeT").textContent=`${people.length} people you can write to`;
-  $("#bPeS").textContent=`At your top companies: the person who would manage you in the role, and their boss. Each has a checked work email and a short draft in the company's report. Nothing is sent for you.`;
-  $("#bPe").innerHTML=people.length?people.map(p=>`<button type="button" class="pp" data-rep="${esc(p.company)}"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc(p.title)} · ${esc(p.company)}</small></span><span class="conf ${esc(String(p.owns_hire||"").split("-")[0])}">${esc(own(p.owns_hire))}</span></button>`).join(""):`<p class="s">No contacts looked up yet.</p>`;
+  renderPeopleBoard();
 }
 
 const svg=$("#map"),gS=$("#gShapes"),gL=$("#gLabels"),gP=$("#gPins");
@@ -443,7 +472,12 @@ const STAGES=[["applied","Applied"],["replied","Got a reply"],["interview","Inte
 const RANK={applied:1,replied:2,interview:3,offer:4};
 // a stage counts as reached if it was ever set (hist) or a later stage is set now; "rejected" means it was applied to
 const reached=(t,s)=>!!(t.hist&&t.hist[s])||(RANK[t.status]||0)>=RANK[s]||(s==="applied"&&t.status==="rejected");
-const nChg=ch=>ch?(ch.reworded||[]).length+(ch.reordered||[]).length:0;
+// changes switched on now; one the person undid has on:false. Results made before that switch existed have no "on".
+const nChg=ch=>ch?[...(ch.reworded||[]),...(ch.reordered||[])].filter(c=>c.on!==false).length:0;
+const isAdapted=t=>!!(t&&t.tailor&&nChg(t.changes))||!!(t&&t.tailor&&!t.changes);
+const LIVE=SLUG&&SLUG!=="example"; // served by the app, so changes can be saved and people looked up
+const cvBtn=t=>t.cv?`<button type="button" class="btn" data-cvid="${esc(t.id)}">${isAdapted(t)?"Adapted CV":"Your CV"}</button>`:"";
+const cvNote=t=>!t.cv||isAdapted(t)?"":`<p class="cvnote">${t.tailor?"You chose your own CV for this role. No changes.":"No changes made: your CV already fits this role."}</p>`;
 const cut=(s,n=90)=>{s=String(s||"");return s.length>n?s.slice(0,n-1)+"…":s};
 function wdiff(a,b){ // word-level diff: removed words struck through, added words marked
   const A=String(a).split(/\s+/).filter(Boolean),B=String(b).split(/\s+/).filter(Boolean),n=A.length,m=B.length;
@@ -461,22 +495,49 @@ function wdiff(a,b){ // word-level diff: removed words struck through, added wor
   return {was:run(del,"-","del"),now:run(ins,"+","ins")}}
 const items=s=>String(s).replace(/^[^:|·•,;]{1,30}:\s*/,"").split(/\s*[|·•,;]\s*/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean);
 const sameItems=(a,b)=>a!==b&&items(a).sort().join("\u0001")===items(b).sort().join("\u0001");
-function chgHTML(ch){
-  const rw=ch.reworded||[],ro=(ch.reordered||[]).map(r=>Array.isArray(r)?{section:"",before:null,after:r}:r),lo=ch.left_out||[],n=rw.length+ro.length;
+function chgHTML(t){
+  const ch=t.changes||{},rw=ch.reworded||[],ro=(ch.reordered||[]).map(r=>Array.isArray(r)?{section:"",before:null,after:r}:r),lo=ch.left_out||[],all=rw.length+ro.length,n=nChg(ch);
   const nm=s=>{s=String(s||"").trim();return s&&s===s.toUpperCase()?s[0]+s.slice(1).toLowerCase():s};
   const sec=s=>s?` in ${esc(nm(s))}`:"";
-  const body=`<p class="ok">Same file and layout as your CV. Every number is kept and nothing new is added: no new names, tools or claims. This is checked automatically before the CV is made.</p>`
-  +rw.map(c=>`<div class="chg">${sameItems(c.before,c.after)?`<p>${esc(c.after)}</p><p class="whyl">Same items, new order${sec(c.section)}.</p>`:(d=>`<p class="whyl"><b>Before${sec(c.section)}:</b> ${d.was}</p><p><b>Now:</b> ${d.now}</p>`)(wdiff(c.before,c.after))}${c.why?`<p class="whyl">Why: ${esc(c.why)}</p>`:""}</div>`).join("")
-  +ro.map(r=>`<div class="chg"><p class="whyl">Same points${sec(r.section)}, most relevant first${r.before?" (↑ moved up)":""}:</p><ol>${r.after.map((x,i)=>`<li class="${r.before&&r.before.indexOf(x)>i?"up":""}">${r.before&&r.before.indexOf(x)>i?"↑ ":""}${esc(cut(x))}</li>`).join("")}</ol></div>`).join("")
+  const card=(c,html,why)=>{const on=c.on!==false;return `<div class="chg${on?"":" off"}">${html}${why?`<p class="whyr"><b>Why:</b> ${esc(why)}</p>`:""}${on?"":`<p class="whyl">Undone: your original wording is in the CV.</p>`}${LIVE&&c.id?`<button type="button" class="btn" data-chg="${esc(c.id)}" data-on="${on?1:0}">${on?"Undo this change":"Put this change back"}</button>`:""}</div>`};
+  const body=(n?`<p class="ok"><mark>Highlighted</mark> in the preview so you can find ${n===1?"it":"them"}; the download has no highlights. Same layout, same facts.</p>`:`<p class="ok">You're using your own CV, exactly as you uploaded it.</p>`)
+  +`<p class="err" id="cvErr" role="alert" hidden></p>`
+  +rw.map(c=>card(c,sameItems(c.before,c.after)?`<p>${esc(c.after)}</p><p class="whyl">Same items, new order${sec(c.section)}.</p>`:(d=>`<p class="whyl"><b>Before${sec(c.section)}:</b> ${d.was}</p><p><b>${c.on===false?"Suggested":"Now"}:</b> ${d.now}</p>`)(wdiff(c.before,c.after)),c.why)).join("")
+  +ro.map(r=>card(r,`<p class="whyl">Same points${sec(r.section)}, new order${r.before?" (↑ moved up)":""}:</p><ol>${r.after.map((x,i)=>`<li class="${r.before&&r.before.indexOf(x)>i?"up":""}">${r.before&&r.before.indexOf(x)>i?"↑ ":""}${esc(cut(x))}</li>`).join("")}</ol>`,"the points closest to this role come first.")).join("")
+  +(LIVE?`<div class="cvown">${n?`<p>Prefer your own CV for this role?</p><button type="button" class="btn" data-cvall="off">Discard and use my own CV</button>`:`<button type="button" class="btn" data-cvall="on">Use the adapted CV again</button>`}</div>`:"")
   +(lo.length?`<details><summary>Suggested but not made (${lo.length})</summary><ul>${lo.map(x=>`<li>${x.before?`“${esc(cut(x.before,70))}”`:x.list?`The order of the points under “${esc(cut(x.list,50))}”`:"A list"}: ${esc(x.reason)}</li>`).join("")}</ul></details>`:"");
-  return {head:`${n} change${n===1?"":"s"} from your CV`,body}}
+  return {head:n?`What we adapted for this role`:`${all===1?"The change is":"All changes are"} undone`,body}}
+let cvT=null,cvBusy=false;
+const post=async(path,body)=>{let q;try{q=await fetch(path+SLUG,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){throw new Error("The app isn't answering. Check it's still running, then try again.")}
+  const d=await q.json().catch(()=>({}));if(!q.ok)throw new Error(d.error||"Something went wrong ("+q.status+").");return d};
+function drawCV(){const t=cvT,ad=isAdapted(t),isPdf=/\.pdf$/.test(t.cv),v="?v="+Date.now();
+  $("#cvTitle").textContent=`${ad?"Adapted CV":"Your CV"} · ${t.company} – ${t.title}`;
+  $("#cvFrame").title=ad?"Adapted CV, changes highlighted":"Your CV";
+  $("#cvFrame").src=(ad&&t.marked||t.cv)+(isPdf?v+"#view=FitH&navpanes=0&toolbar=0":"");
+  const o=$("#cvOpen");o.href=t.cv+(isPdf?v:"");o.textContent=isPdf?"Download CV":"Open to print or save ↗";
+  if(isPdf)o.setAttribute("download",`CV ${(data.profile||{}).name||""}${ad?" - "+t.company:""}.pdf`.replace(/[\\/:*?"<>|]+/g," ").replace(/ +/g," "));else o.removeAttribute("download");
+  const has=!!(t.tailor&&t.changes);$("#cvChg").hidden=!has;$("#cvBody").classList.toggle("solo",!has);
+  if(has){const h=chgHTML(t),y=$("#cvChg").scrollTop;$("#cvChgSum").textContent=h.head;$("#cvChgBody").innerHTML=h.body;$("#cvChg").scrollTop=y}}
+function openCV(id){cvT=(data.top15||[]).find(x=>String(x.id)===id);if(!cvT)return;drawCV();$("#cvChg").scrollTop=0;if(!$("#cvd").open)$("#cvd").showModal();
+  const c=cvT.changes,first=c&&[...(c.reworded||[]),...(c.reordered||[])][0];
+  if(LIVE&&cvT.tailor&&first&&!cvT.redone&&(first.on===undefined||(c.reworded||[]).some(x=>!x.why))){cvT.redone=true;saveCV(null)}} // made before undo and reasons were kept: print it once more so it has both
+async function saveCV(off){if(cvBusy)return;cvBusy=true;$("#cvChg").setAttribute("aria-busy","true");$("#cvErr").hidden=true;
+  const id=cvT.id;let err="";
+  try{const d=await post("/api/cv/",{id,off});Object.assign((data.top15||[]).find(x=>x.id===id),d.pick)}catch(e){err=e.message}
+  cvBusy=false;$("#cvChg").removeAttribute("aria-busy");
+  if(cvT.id===id)drawCV();
+  if(err){$("#cvErr").textContent=err;$("#cvErr").hidden=false}
+  renderTop15();for(const el of document.querySelectorAll(`#rep [data-id="${CSS.escape(id)}"]`)){const j=data.jobs.find(x=>x.id===id);if(j)el.outerHTML=roleHTML(j)}}
+$("#cvChg").addEventListener("click",e=>{const c=cvT&&cvT.changes;if(!c)return;const all=[...(c.reworded||[]),...(c.reordered||[])],off=all.filter(x=>x.on===false).map(x=>x.id);
+  const b=e.target.closest("[data-chg]");if(b)return saveCV(b.dataset.on==="1"?[...off,b.dataset.chg]:off.filter(i=>i!==b.dataset.chg));
+  const w=e.target.closest("[data-cvall]");if(w)saveCV(w.dataset.cvall==="off"?all.map(x=>x.id):[])});
 function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
   <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
   ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
-  <div class="acts">${t&&t.cv&&t.tailor?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvid="${esc(t.id)}" data-cvt="${esc(j.company+" – "+j.title)}">Tailored CV <span class="chgn">· ${nChg(t.changes)} change${nChg(t.changes)===1?"":"s"}</span></button>`:t?`<span class="count">Your standard CV fits</span>`:""}
+  <div class="acts">${t?cvBtn(t):""}
   ${real?`<button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select>`:""}
-  <a class="btn go" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}
+  <a class="btn go" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">Apply ↗</a></div>${t?cvNote(t):""}</article>`}
 function personHTML(p,i){
   const r=p.recent||{},lvl=String(p.owns_hire||"").split("-")[0];
   return `<article class="person"><div class="top"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><br><span class="count">${esc(p.title)}</span></span><span class="conf ${esc(lvl)}">${esc(own(p.owns_hire))}</span></div>
@@ -485,18 +546,46 @@ function personHTML(p,i){
   <div class="said"><b>${esc(r.kind==="none found"?"Nothing recent":r.kind||"")}${r.date?`, ${esc(r.date)}`:""}:</b> ${esc(r.text)}${r.url?` <a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">Source ↗</a>`:""}</div>
   ${p.do_not_contact?`<div class="warn">Asks not to be contacted directly. No draft.</div>`:p.draft_body?`<div><b style="font-size:14px">Draft · ${esc(p.draft_subject)}</b><div class="draft">${esc(p.draft_body)}</div></div>
   <div class="acts"><button type="button" class="btn" data-copy="${i}">Copy email</button><a class="btn" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(p.draft_subject||"")}&amp;body=${encodeURIComponent(p.draft_body||"")}">Open in email app</a></div>`:""}</article>`}
+const KIND={joined:["Joined recently","These people started at this company in the last 6 months. They remember how hiring there works."],
+  similar:["At similar companies","Nobody who joined this company recently turned up, so these people do similar work at companies like it. They all started in the last 12 months."],
+  role:["In the same role elsewhere","Nobody who joined this company recently turned up, so these people started in the same kind of role in the last 12 months."]};
+const mon=s=>/^\d{4}-\d{2}/.test(s||"")?new Date(+s.slice(0,4),+s.slice(5,7)-1,1).toLocaleDateString("en-GB",{month:"short",year:"numeric"}):"";
+const peopleOf=id=>(data.people||{})[id]||null;
+function reachBtn(t){const e=peopleOf(t.id),P=e?e.people:[];
+  if(P.length){const one=P.length===1,l={joined:`joined ${esc(t.company)} recently`,similar:`${one?"does":"do"} similar work at another company`,role:`${one?"is":"are"} in the same role elsewhere`}[e.kind];
+    return `<button type="button" class="reach" data-rep="${esc(t.company)}" data-to="people"><span class="avs">${P.map(p=>`<span class="av">${esc(initials(p.name))}</span>`).join("")}</span><span><b>${P.length} ${one?"person":"people"} to reach out to</b><small>${one?esc(P[0].name.split(" ")[0]):P.map(p=>esc(p.name.split(" ")[0])).join(" and ")} ${l}</small></span></button>`}
+  if(e)return `<p class="cvnote">No people to reach out to turned up for this role.</p>`;
+  return LIVE?`<button type="button" class="reach" data-find="${esc(t.id)}"><span><b>Find people to reach out to</b><small>Who joined ${esc(t.company)} recently. Costs about $0.02.</small></span></button>`:""}
+async function findPeople(b){const id=b.dataset.find,inRep=!!b.closest("#rep"),co=(data.top15.find(t=>t.id===id)||{}).company;b.disabled=true;
+  b.innerHTML="<span><b>Looking…</b><small>Usually under a minute.</small></span>";
+  try{const d=await post("/api/people/",{id});data.people={...(data.people||{}),[id]:d.entry};renderTop15();renderPeopleBoard();if(inRep&&$("#rep").open)openReport(co,"people")}
+  catch(e){b.disabled=false;b.innerHTML=`<span><b>Try again</b><small>${esc(e.message)}</small></span>`}}
+function reachHTML(p,jid){const tel=p.email_checked?(p.email?`<span style="font-size:14px"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.email_valid?" · verified":" · not verified"}</span>`:`<span class="count">${p.email_paid?"The free sources have no work email for this person.":"No work email found. Use LinkedIn."}</span>`):"";
+  return `<article class="person" data-jid="${esc(jid)}" data-pid="${esc(p.id)}"><div class="top"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><br><span class="count">${esc(p.title)} · ${esc(p.company)}</span></span><span class="since">Since ${esc(mon(p.since))}</span></div>
+  ${p.before?`<span class="count">Before: ${esc(p.before)}${p.country?` · ${esc(p.country)}`:""}</span>`:""}${tel}
+  <label>First note, yours to edit<textarea maxlength="300">${esc(p.note||"")}</textarea></label>
+  <p class="err" role="alert" hidden></p>
+  <div class="acts"><button type="button" class="btn" data-ncopy>Copy note</button><a class="btn go" href="${esc(safeUrl(p.linkedin))}" target="_blank" rel="noopener">LinkedIn ↗</a>${LIVE&&!p.email_checked?`<button type="button" class="btn" data-mail>Find work email</button>`:LIVE&&p.email_paid?`<button type="button" class="btn" data-mail="paid">Try paid sources (about $${p.email_paid.toFixed(2)})</button>`:""}</div></article>`}
+function reachSec(c){ // one block per pick at this company
+  const T=(data.top15||[]).filter(t=>t.company===c.name);
+  return T.map(t=>{const e=peopleOf(t.id);if(!e||!e.people.length)return reachBtn(t);const k=KIND[e.kind];
+    return `<h4 class="rk4">${k[0]}</h4><p class="count" style="margin:0 0 10px">${k[1]}</p>${e.people.map(p=>reachHTML(p,t.id)).join("")}`}).join("")}
 let repPeople=[];
-function openReport(name){
+function openReport(name,to){
   const c=CO.get(name);if(!c)return;const g=c.growth||{},o=c.out;repPeople=o?o.contacts||[]:[];
   const jobs=c.jobs.slice().sort((a,b)=>(a.top?0:1)-(b.top?0:1)||(b.score||0)-(a.score||0));
   $("#rep").innerHTML=`<div class="rhead">${logo(c)}<div><h2 id="repName">${esc(c.name)}</h2><p>${esc([c.note,c.geo?.address].filter(Boolean).join(" · "))}</p></div><button type="button" class="btn" id="repClose">Close</button></div>
   <div class="rbody"><div class="kv"><div><b>${c.jobs.length}</b><span>open role${c.jobs.length>1?"s":""} for you</span></div><div><b>${g.employees?Number(g.employees).toLocaleString():"–"}</b><span>employees${g.as_of?` (${esc(g.as_of.slice(0,7))})`:""}</span></div><div><b>${g.growth_12m_pct!=null?(g.growth_12m_pct>0?"+":"")+esc(g.growth_12m_pct)+"%":"–"}</b><span>headcount${g.months_compared?` over ${esc(g.months_compared)} months`:""}</span></div></div>
   ${c.geo?`<p class="count" style="margin:0">${c.geo.precise?"Office from Google Maps: ":"Location from the posting: "}${esc(c.geo.address||"")}</p>`:""}
   <section class="rsec"><h3>Roles</h3>${jobs.map(roleHTML).join("")}</section>
-  <section class="rsec"><h3>People you can write to</h3>${repPeople.length?repPeople.map(personHTML).join(""):`<p class="count">No contacts looked up for this company yet.${c.top?" It is one of your picks: ask the assistant to find them.":""}</p>`}</section></div>`;
-  const d=$("#rep");if(!d.open)d.showModal();d.scrollTop=0;
+  <section class="rsec" id="repPeople"><h3>People to reach out to</h3>${reachSec(c)}${repPeople.length?`<h4 class="rk4">Likely hiring for this role</h4>${repPeople.map(personHTML).join("")}`:""}${!repPeople.length&&!c.top?`<p class="count">People are looked up for your 15 picks.</p>`:""}</section></div>`;
+  const d=$("#rep");if(!d.open)d.showModal();d.scrollTop=to==="people"?$("#repPeople").offsetTop-d.querySelector(".rhead").offsetHeight-12:0;
 }
-$("#rep").addEventListener("click",e=>{if(e.target.id==="repClose"||e.target===$("#rep"))$("#rep").close();
+$("#rep").addEventListener("click",async e=>{if(e.target.id==="repClose"||e.target===$("#rep"))$("#rep").close();
+  const nc=e.target.closest("[data-ncopy]");if(nc){navigator.clipboard.writeText(nc.closest(".person").querySelector("textarea").value).then(()=>{nc.textContent="Copied"},()=>{nc.textContent="Copy blocked; select the text"});return}
+  const ml=e.target.closest("[data-mail]");if(ml){const card=ml.closest(".person"),{jid,pid}=card.dataset,note=card.querySelector("textarea").value,label=ml.textContent;ml.disabled=true;ml.textContent="Looking…";
+    try{const d=await post("/api/email/",{id:jid,person:pid,paid:ml.dataset.mail==="paid"});data.people[jid]=d.entry;const p=d.entry.people.find(x=>x.id===pid);if(card.isConnected){card.outerHTML=reachHTML({...p,note},jid)}}
+    catch(x){ml.disabled=false;ml.textContent=label;const er=card.querySelector(".err");er.textContent=x.message;er.hidden=false}return}
   const b=e.target.closest("[data-copy]");if(b){const p=repPeople[+b.dataset.copy];navigator.clipboard.writeText(`To: ${p.email}\nSubject: ${p.draft_subject}\n\n${p.draft_body}`).then(()=>{b.textContent="Copied"},()=>{b.textContent="Copy blocked; select the text"})}});
 
 let TB=store.get("sjr:topbucket:v1")||"spain";
@@ -509,7 +598,7 @@ function renderTop15(){
     <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
     <div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div>
     <ul>${(t.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
-    <div class="acts"><button type="button" class="btn" data-rep="${esc(t.company)}">Company report</button>${t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvid="${esc(t.id)}" data-cvt="${esc(t.company+" – "+t.title)}">${t.tailor?`CV for this role <span class="chgn">· ${nChg(t.changes)} change${nChg(t.changes)===1?"":"s"}</span>`:"Your CV"}</button>`:""}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div></article>`}).join("");
+    <div class="acts"><button type="button" class="btn" data-rep="${esc(t.company)}">Company report</button>${cvBtn(t)}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div>${cvNote(t)}${reachBtn(t)}</article>`}).join("");
 }
 const early=j=>j.ctype==="startup"||j.ctype==="scaleup";
 function pass(j,ignoreCat){
@@ -543,7 +632,7 @@ async function setTrack(id,patch){
   const s=patch.status;
   if(s&&(RANK[s]||s==="rejected")){ // the date each stage was first reached, and which CV went with the application
     rec.hist={...(prev.hist||{})};if(!rec.hist[s])rec.hist[s]=new Date().toISOString().slice(0,10);
-    if(!rec.cv){const t=j.top;rec.pick=!!t;rec.cv=t&&t.tailor&&nChg(t.changes)?"tailored":"standard"}}
+    if(!rec.cv){const t=j.top;rec.pick=!!t;rec.cv=isAdapted(t)?"tailored":"standard"}}
   track[id]=rec;store.set(TKEY,track);renderList();renderTop15();renderOutcomes();pushTrack({[id]:rec});
   for(const el of document.querySelectorAll(`#rep [data-id="${CSS.escape(id)}"] [data-act=save]`)){el.setAttribute("aria-pressed",!!rec.saved);el.textContent=rec.saved?"★ Saved":"☆ Save"}
   if(db){try{await db.doc("tracker/"+id).set(rec)}catch(e){console.warn("tracker save failed",e)}}
@@ -552,7 +641,7 @@ async function setTrack(id,patch){
 function renderOutcomes(){
   if(!data.jobs.length)return;$("#outSec").hidden=false;
   const tops=new Map((data.top15||[]).map(t=>[String(t.id),t]));
-  const T=Object.entries(track).map(([id,t])=>{const p=tops.get(id);return {...t,pick:t.pick??!!p,cv:t.cv||(p&&p.tailor&&nChg(p.changes)?"tailored":"standard")}});
+  const T=Object.entries(track).map(([id,t])=>{const p=tops.get(id);return {...t,pick:t.pick??!!p,cv:t.cv||(isAdapted(p)?"tailored":"standard")}});
   const applied=T.filter(t=>reached(t,"applied")),A=applied.length;
   const pct=(k,n)=>n?Math.round(k/n*100)+"%":"–";
   $("#outLede").textContent=A?`From ${A} application${A===1?"":"s"}. Change a role's status as things happen (Applied, Got a reply, Interviewing, Offer) and this keeps count.${A<10?" With fewer than 10 applications the rates will still move a lot.":""}`
@@ -579,7 +668,7 @@ function renderWeek(){ // what to do this week, from the picks and the tracker; 
   if(!data.jobs.length)return;$("#wkSec").hidden=false;
   const now=new Date();
   const age=daysAgo((data.updated||"").slice(0,10));
-  $("#wkLede").textContent=`Your roles come from the search on ${fmtD((data.updated||iso(now)).slice(0,10))}.`+(age>=7?` That was ${age} days ago: run a new search for fresh roles (about $0.50).`:"");
+  $("#wkLede").textContent=`Your roles come from the search on ${fmtD((data.updated||iso(now)).slice(0,10))}.`+(age>=7?` That was ${age} days ago: run a new search for fresh roles (about $0.80).`:"");
   const T=Object.entries(track).map(([id,t])=>({id,...t})),open=T.filter(t=>t.status==="applied");
   wkFollow=open.filter(t=>!t.followed&&daysAgo(sentOn(t))>=7).sort((a,b)=>daysAgo(sentOn(b))-daysAgo(sentOn(a)));
   const waiting=open.filter(t=>!wkFollow.includes(t));
@@ -591,8 +680,8 @@ function renderWeek(){ // what to do this week, from the picks and the tracker; 
   if(wkFollow.length)cols.push(`<div class="wkcol"><h3>Follow up</h3><p>Applied a week or more ago, no reply yet. A short note now often gets an answer.</p>${wkFollow.map((t,i)=>{const d=followDraft(t);return `<div class="wkrow" data-id="${esc(t.id)}"><b>${esc(t.company)}</b><span>${esc(t.title)} · applied ${daysAgo(sentOn(t))} days ago</span>
     <div class="acts"><button type="button" class="btn" data-fcopy="${i}">Copy follow-up email</button><button type="button" class="btn" data-fdone="${esc(t.id)}">I sent it</button></div>
     <details class="fdraft"><summary>Read the draft</summary><div class="draft">${esc("Subject: "+d.subject+"\n\n"+d.body)}</div></details></div>`}).join("")}</div>`);
-  if(next.length)cols.push(`<div class="wkcol"><h3>Apply this week</h3><p>Your best picks you haven't applied to yet${next.some(t=>t.tailor)?", with a CV tailored to each where it helps":""}.</p>${next.map(t=>{const j=byId.get(t.id)||{};return `<div class="wkrow"><b>${esc(t.company)}</b><span>${esc(t.title)}${t.reasons&&t.reasons[0]?" · "+esc(t.reasons[0]):""}</span>
-    <div class="acts">${t.cv?`<button type="button" class="btn" data-cv="${esc(t.cv)}" data-cvid="${esc(t.id)}" data-cvt="${esc(t.company+" – "+t.title)}">${t.tailor?`CV for this role <span class="chgn">· ${nChg(t.changes)} change${nChg(t.changes)===1?"":"s"}</span>`:"Your CV"}</button>`:""}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div></div>`}).join("")}</div>`);
+  if(next.length)cols.push(`<div class="wkcol"><h3>Apply this week</h3><p>Your best picks you haven't applied to yet${next.some(isAdapted)?", with a CV tailored to each where it helps":""}.</p>${next.map(t=>{const j=byId.get(t.id)||{};return `<div class="wkrow"><b>${esc(t.company)}</b><span>${esc(t.title)}${t.reasons&&t.reasons[0]?" · "+esc(t.reasons[0]):""}</span>
+    <div class="acts">${cvBtn(t)}<a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a></div></div>`}).join("")}</div>`);
   if(waiting.length)cols.push(`<div class="wkcol"><h3>Waiting for a reply</h3><p>Sent in the last week, or already followed up. Nothing to do yet.</p>${waiting.map(t=>`<div class="wkrow"><b>${esc(t.company)}</b><span>${esc(t.title)} · ${t.followed?"followed up "+fmtD(t.followed):"applied "+fmtD(sentOn(t))}</span></div>`).join("")}</div>`);
   $("#wk").innerHTML=cols.join("")||`<div class="wkcol"><h3>All caught up</h3><p>You've acted on all your picks. Run a new search for fresh roles.</p></div>`;
 }
@@ -614,14 +703,11 @@ async function pullTrack(){ // newest record wins, in both directions
 document.addEventListener("click",e=>{
   const fc=e.target.closest("[data-fcopy]");if(fc){const d=followDraft(wkFollow[+fc.dataset.fcopy]);navigator.clipboard.writeText(`Subject: ${d.subject}\n\n${d.body}`).then(()=>{fc.textContent="Copied"},()=>{fc.textContent="Copy blocked; select the text"});return}
   const fd=e.target.closest("[data-fdone]");if(fd){setTrack(fd.dataset.fdone,{followed:iso(new Date())});return}
-  const r=e.target.closest("[data-rep]");if(r)return openReport(r.dataset.rep);
+  const r=e.target.closest("[data-rep]");if(r)return openReport(r.dataset.rep,r.dataset.to);
   const cr=e.target.closest("[data-crumb]");if(cr){const k=cr.dataset.crumb;if(k==="eu")go("eu");else if(k==="es")go("es");else if(k==="r"&&scene.kind==="r")go("r",scene.arg);return}
   const tb=e.target.closest("[data-tb]");if(tb){TB=tb.dataset.tb;store.set("sjr:topbucket:v1",TB);return renderTop15()}
-  const cv=e.target.closest("[data-cv]");if(cv){const tp=(data.top15||[]).find(x=>String(x.id)===cv.dataset.cvid),ch=tp&&tp.tailor&&tp.changes;
-    $("#cvTitle").textContent=(ch?"Tailored CV · ":"Your CV · ")+cv.dataset.cvt;$("#cvFrame").src=cv.dataset.cv+(/\.pdf$/.test(cv.dataset.cv)?"#view=FitH&navpanes=0":"");$("#cvOpen").href=cv.dataset.cv;
-    $("#cvChg").hidden=!ch;$("#cvBody").classList.toggle("solo",!ch);
-    if(ch){const h=chgHTML(ch);$("#cvChgSum").textContent=h.head;$("#cvChgBody").innerHTML=h.body;$("#cvChg").scrollTop=0}
-    return $("#cvd").showModal()}
+  const cv=e.target.closest("[data-cvid]");if(cv)return openCV(cv.dataset.cvid);
+  const fp=e.target.closest("[data-find]");if(fp)return findPeople(fp)
   const c=e.target.closest("[data-cat]");if(c){const v=c.dataset.cat;F.cats=F.cats.includes(v)?F.cats.filter(x=>x!==v):[...F.cats,v];store.set("sjr:filters:v2",F);return renderList()}
   const a=e.target.closest("[data-act=save]");if(a){const id=a.closest("[data-id]").dataset.id;setTrack(id,{saved:!(track[id]?.saved)})}
 });
@@ -651,9 +737,12 @@ function renderMatrix(){
 $("#mxH").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;MXS=th.dataset.s;renderMatrix()});
 $("#mxMore").onclick=()=>{MXALL=!MXALL;renderMatrix()};
 {const m=location.pathname.match(/^\/p\/([a-z0-9_-]+)\//);if(m){const a=$("#editAns");a.href=`/?p=${m[1]}&edit=1`;a.hidden=false}}
+if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
+  fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
+    if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}
 fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderList();renderOutcomes();pullTrack();go("es");
-  $("#foot").innerHTML=`<p>Jobs: LinkedIn search through treg (${esc(d.searches)} searches of the past week's posts). Headcount growth: companyenrich via treg. Offices: Google Maps via treg; a pin without an exact office sits on the city named in the posting. Contacts, verified emails and recent posts: Firecrawl. Map outlines: es-atlas and world-atlas (Natural Earth). Agent spend on treg this run: $${esc(d.agent?.treg_usd??d.cost_usd)}.</p><p>Saved jobs and statuses are stored with this page. Drafts are never sent for you.</p>`;
+  $("#foot").innerHTML=`<p>Jobs: LinkedIn search through treg (${esc(d.searches)} searches of the past week's posts). Headcount growth: companyenrich via treg. Offices: Google Maps via treg; a pin without an exact office sits on the city named in the posting. People to reach out to: public professional profiles, through treg. Map outlines: es-atlas and world-atlas (Natural Earth). Agent spend on treg this run: $${esc(d.agent?.treg_usd??d.cost_usd)}.</p><p>Saved jobs and statuses are stored with this page. Drafts are never sent for you.</p>`;
 }).catch(err=>{$("#headline").textContent="Couldn't load your results ("+err.message+"). Reload the page to try again."});
 
 window.claude?.use?.("db").then(async d=>{

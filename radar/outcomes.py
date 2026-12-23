@@ -23,7 +23,8 @@ def summary(tracker, top15=()):
     for jid, t in tracker.items():
         p = tops.get(str(jid))
         ch = (p or {}).get("changes") or {}
-        tailored = bool(p and p.get("tailor") and (ch.get("reworded") or ch.get("reordered")))
+        # a change the person undid ("on": False) doesn't count; older results have no switch
+        tailored = bool(p and p.get("tailor") and any(c.get("on", True) for c in (ch.get("reworded") or []) + (ch.get("reordered") or [])))
         rows.append({**t, "pick": t.get("pick", bool(p)), "cv": t.get("cv") or ("tailored" if tailored else "standard")})
     applied = [t for t in rows if reached(t, "applied")]
 

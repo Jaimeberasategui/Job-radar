@@ -145,6 +145,13 @@ def cmd_run(a):
         print("\n> pick the 15 and tailor (Claude)")
         pick(pdir)
         engine("cv_render.py", a.name)
+        if not a.no_people:
+            print("\n> people who joined recently (treg)")
+            from .people import PeopleError, find
+            try:
+                find(pdir)
+            except PeopleError as e:  # everything else is ready: finish without them, they can be looked up later
+                print(f"  skipped: {e}")
         if a.contacts:
             print("\n> people to write to (Claude + web search)")
             contacts(pdir)
@@ -157,6 +164,24 @@ def cmd_run(a):
     engine("site.py", a.name)
     llm.costs.report(llm.DATA_DIR, before)
     print(f"\nDone. See it with: python -m radar serve {a.name}\nCV PDFs: people/{a.name}/output/cv/")
+
+
+def cmd_people(a):
+    from . import llm
+    from .people import PeopleError, find
+    pdir = pdir_of(a.name)
+    if not (pdir / "data" / "top15.json").exists():
+        sys.exit(f"No picks yet. Run `python -m radar run {a.name}` first.")
+    llm.DATA_DIR = pdir / "data"
+    before = len(llm.costs.rows(llm.DATA_DIR))
+    try:
+        find(pdir)
+    except PeopleError as e:
+        sys.exit(str(e))
+    finally:
+        llm.costs.report(llm.DATA_DIR, before)
+    from .app import sync_site
+    sync_site(pdir)
 
 
 def cmd_app(a):
@@ -204,9 +229,13 @@ def main():
     p = sub.add_parser("run", help="scan, research, pick, tailor and build the site")
     p.add_argument("name")
     p.add_argument("--contacts", action="store_true", help="also find people to write to and draft emails (off by default)")
+    p.add_argument("--no-people", action="store_true", help="don't look up who joined each company recently")
     p.add_argument("--no-web", action="store_true", help="skip employers' own job pages even if FIRECRAWL_API_KEY is set")
     p.add_argument("--skip-scan", action="store_true", help="reuse the last job scan (data/raw.json)")
     p.set_defaults(f=cmd_run)
+    p = sub.add_parser("people", help="find people who joined your picks' companies recently, for results you already have")
+    p.add_argument("name")
+    p.set_defaults(f=cmd_people)
     p = sub.add_parser("serve", help="open the results page")
     p.add_argument("name")
     p.add_argument("--port", type=int, default=8770)

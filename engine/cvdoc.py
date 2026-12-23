@@ -362,8 +362,9 @@ REASONS = [  # (words in a note from check() or tailor(), what the person reads)
 NOTE_RX = re.compile(r"^(\S+): (?:kept original|kept as in the original|order kept) \((.*)\)$")
 
 
-def describe(U, edits, orders, why=None, notes=()):
+def describe(U, edits, orders, why=None, notes=(), off=()):
     """What changed from the person's own CV: each change next to the line it came from and the heading it sits under.
+    on: False for a change the person undid (its id is in `off`), so it can be put back.
     left_out: changes that were suggested but not made, with the reason in plain words."""
     rows = {r["id"]: r for r in summary(U)}
     text = {it["id"]: it["text"] for it in U["items"]}
@@ -372,12 +373,14 @@ def describe(U, edits, orders, why=None, notes=()):
     def section(i):
         return (rows.get(i) or {}).get("under", "")
 
-    reworded = [{"id": i, "section": section(i), "before": text[i], "after": new, "why": why.get(i, "")}
+    reworded = [{"id": i, "section": section(i), "before": text[i], "after": new, "why": why.get(i, ""),
+                 "on": i not in off}
                 for i, new in edits.items()]
     reordered = []
     for lid, ids in orders.items():
         old = [it["id"] for it in U["lists"][lid]["items"]]
-        reordered.append({"section": section(old[0]), "before": [text[i] for i in old], "after": [text[i] for i in ids]})
+        reordered.append({"id": lid, "section": section(old[0]), "before": [text[i] for i in old], "after": [text[i] for i in ids],
+                          "on": lid not in off})
     left, seen = [], set()
     for n in notes:
         m = NOTE_RX.match(n)
@@ -393,6 +396,41 @@ def describe(U, edits, orders, why=None, notes=()):
             first = L["items"][0]["id"] if L and L["items"] else ""
             left.append({"list": section(first) or text.get(first, ""), "reason": reason})
     return {"reworded": reworded, "reordered": reordered, "left_out": left}
+
+
+def mark(pdf, out, U, edits, orders):
+    """A copy of the finished CV to look at on screen, with the changed words and the points that moved up highlighted.
+    The CV that gets downloaded is never this one. Returns how many places were marked."""
+    text = {it["id"]: it["text"] for it in U["items"]}
+    norm = lambda w: re.sub(r"\W", "", w.lower())  # noqa: E731
+    todo = []  # (words to find in a row, which of them to highlight)
+    for i, new in edits.items():
+        a, b = [norm(w) for w in text[i].split()], [norm(w) for w in new.split()]
+        hot = {j for op in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes() if op[0] != "equal" for j in range(op[3], op[4])}
+        todo.append((b, hot or {0}))
+    for lid, ids in orders.items():
+        old = [it["id"] for it in U["lists"][lid]["items"]]
+        for n, i in enumerate(ids):
+            if old.index(i) > n:
+                b = [norm(w) for w in edits.get(i, text[i]).split()]
+                todo.append((b, set(range(min(3, len(b))))))
+    doc, n = fitz.open(pdf), 0
+    pages = [[(norm(w[4]), fitz.Rect(w[:4])) for w in p.get_text("words", sort=False) if norm(w[4])] for p in doc]
+    for words, hot in todo:
+        keep = [(w, j in hot) for j, w in enumerate(words) if w]
+        want = [w for w, _ in keep]
+        for page, ws in zip(doc, pages):
+            at = next((k for k in range(len(ws) - len(want) + 1) if want and [w for w, _ in ws[k:k + len(want)]] == want), None)
+            if at is None:
+                continue
+            for (_, on), (_, box) in zip(keep, ws[at:at + len(want)]):
+                if on:
+                    page.draw_rect(box + (-1, 0, 1, 0), color=None, fill=(1, .86, .2), fill_opacity=.45, overlay=True)
+            n += 1
+            break
+    doc.save(out)
+    doc.close()
+    return n
 
 
 def still_valid(U, tail):

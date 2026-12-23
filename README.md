@@ -14,22 +14,27 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - the 50 companies hiring for you, on an interactive map (Spain down to the municipality; the rest of Europe by city);
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
   with reply rates for tailored vs standard CVs;
-- optionally, people you could write to at your top companies, with a short draft email for each. Nothing is ever sent.
+- people to reach out to for each pick: who joined that company in the last 6 months or, if nobody turns up, who does similar
+  work elsewhere, with their LinkedIn, a first note you edit and, on request, their work email. Nothing is ever sent;
+- control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time.
 
 There is no hosted service. You run it yourself with your own accounts and keys, and your data stays in `people/<you>/`
 on your computer.
 
 ## What it costs you
 
-You pay the services directly. A typical search costs about **$0.50**:
+You pay the services directly. A typical search costs up to about **$0.80**:
 
 | Service | Used for | Typical cost per run |
 |---|---|---|
 | [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.30 |
 | [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.10–0.15 |
+| treg | people who joined your picks' companies recently ($0.009 per person found) | up to $0.30 |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' own job pages, beyond LinkedIn | up to ~100 credits, plus Claude reading the pages |
 
-Reading your CV is paid once, when you upload it. Looking for contacts is optional and extra: up to 20 web searches
+Reading your CV is paid once, when you upload it. The people search stops at `RADAR_PEOPLE_BUDGET`
+(default $0.30 a run), keeps what it finds for 30 days, and can be skipped with `--no-people`. Work emails are looked up one at
+a time when you ask: free sources first, and paid ones (about $0.02) only if you say so. Looking for the hiring manager is optional and extra: up to 20 web searches
 ($0.20) plus Claude reading the pages. Each search ends with what every step cost, also kept in
 `people/<you>/data/costs.jsonl`. These are estimates from list prices; your accounts show the exact amounts.
 
@@ -156,17 +161,17 @@ Overleaf, with two columns, tables, icons or photos. Replace names, contact deta
 (keep the layout), run `python tests/check_tailoring.py your.pdf`, and open an issue with the before/after image if
 anything looks off.
 
-## Contacts (optional, off by default)
+## Hiring managers (optional, off by default)
 
-Tick *Find people to contact?* in the app, or use `--contacts`. It asks Claude, with web search, to find the likely hiring manager and their manager at your top companies
+Tick *Find who is hiring?* in the app, or use `--contacts`. It asks Claude, with web search, to find the likely hiring manager and their manager at your top companies
 from public pages, note one recent post or news item, and draft a short email in your voice. It **never guesses email
 addresses and never sends anything**. The page shows the drafts; you decide whether and how to reach out.
 
 ## Be responsible
 
 - **Job data** comes from LinkedIn through treg and, if you turn it on, employers' job pages through Firecrawl. Use it for your own job search and respect the sites' terms.
-- **Contacts** are real people. If you use `--contacts`, keep what you store to what you need, don't share it, and delete
-  it when you're done (`people/<you>/data/outreach.json`). In the EU, GDPR applies to you as the person keeping it.
+- **People and contacts** are real people, and their profile data comes from a third-party source that can be out of date. Keep what you store to what you need, don't share it, and delete
+  it when you're done (`people/<you>/data/people.json` and `outreach.json`). In the EU, GDPR applies to you as the person keeping it.
 - **Check everything before you send it.** The picks and drafts are suggestions; the model can be wrong.
 
 ## How it works
@@ -174,6 +179,7 @@ addresses and never sends anything**. The page shows the drafts; you decide whet
 ```
 radar/            the app (app.py), the CLI, and the Claude API steps (read CV, classify, pick + tailor, contacts)
 radar/web_jobs.py optional second job source (Firecrawl)
+radar/people.py   people who joined each pick's company recently, or do similar work elsewhere (treg)
 engine/match.py   the match matrix
 engine/           the mechanical steps:
   fetch_jobs.py     LinkedIn searches from profile.json (treg)

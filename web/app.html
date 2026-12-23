@@ -65,6 +65,8 @@ pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;p
 :focus-visible{outline:3px solid var(--mag);outline-offset:2px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.then{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.then legend{font-weight:700;padding:0;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -81,11 +83,29 @@ pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;p
     <div class="row"><label class="f">Your first name<input type="text" id="name" autocomplete="given-name" placeholder="e.g. Alex" maxlength="30"></label>
       <button type="submit" class="btn go" id="up" disabled>Read my CV</button></div>
     <p class="err" id="upErr" role="alert"></p>
-    <p class="muted" style="margin:0">A full run takes about 5–10 minutes and costs about $0.50 on your own Claude API and treg accounts.</p>
+    <p class="muted" style="margin:0">A full run takes about 5–10 minutes and costs about $0.80 on your own Claude API and treg accounts.</p>
   </form>
   <div class="prev" id="prev"></div>
 </div></header>
 </main>
+
+<!-- 1b. A newer CV, same person: nothing else to fill in -->
+<main id="vCv" hidden><div class="band hero"><div class="wrap">
+  <p class="kicker"><a id="cvBack" style="color:inherit;text-decoration:none">← Back to my results</a></p>
+  <h1>Update your CV.</h1>
+  <p class="lede">Your answers, saved roles and applications stay as they are.</p>
+  <form class="drop" id="drop2">
+    <div class="file"><input type="file" id="cv2" accept="application/pdf,.pdf" hidden>
+      <button type="button" class="btn" id="pick2">Choose your new CV (PDF)</button><b id="fname2" class="muted">or drop it here</b></div>
+    <fieldset class="then"><legend>Then</legend>
+      <label class="opt"><input type="radio" name="then" value="same" checked>Match it to the jobs already found<small>Picks your 15 again and adapts the new CV to them. About $0.60.</small></label>
+      <label class="opt"><input type="radio" name="then" value="new">Search for new jobs too<small>A full search with the new CV. About $0.80.</small></label>
+    </fieldset>
+    <div class="row"><button type="submit" class="btn go" id="up2" disabled>Update my CV</button></div>
+    <p class="err" id="upErr2" role="alert"></p>
+    <p class="muted" style="margin:0">Your earlier CV is kept on this computer. If the new one can't be read, the earlier one stays in use.</p>
+  </form>
+</div></div></main>
 
 <!-- 2. Questions -->
 <main id="vQ" hidden><div class="band"><div class="wrap">
@@ -139,9 +159,9 @@ pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;p
     <label class="tog" style="margin:0"><input type="checkbox" id="web" checked> Also search employers' own job pages, including hospitals, universities and public bodies</label>
     <p class="h" style="margin:8px 0 0">Uses your Firecrawl credits, up to about 100 per search.</p></section>
 
-  <section class="q"><h3><span>+</span>Find people to contact? <span class="muted" style="color:var(--mute);font-weight:400">(optional)</span></h3>
+  <section class="q"><h3><span>+</span>Find who is hiring? <span class="muted" style="color:var(--mute);font-weight:400">(optional)</span></h3>
     <label class="tog" style="margin:0"><input type="checkbox" id="contacts"> Look up who is likely hiring at your top companies and draft an email to each</label>
-    <p class="h" style="margin:8px 0 0">Uses public web pages. Adds a few minutes and some Claude cost. Nothing is ever sent.</p></section>
+    <p class="h" style="margin:8px 0 0">People who joined each company recently are always looked up. This adds the likely hiring manager, from public web pages: a few more minutes and some Claude cost. Nothing is ever sent.</p></section>
 
   <div class="submit">
     <button type="button" class="btn go" id="go">Find my matches</button>
@@ -165,16 +185,16 @@ pre.tail{background:var(--card);border:1px solid var(--rule);border-radius:8px;p
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const params=new URLSearchParams(location.search);
-let slug=params.get("p"),file=null,S=null,timer=null,editing=params.has("edit");
+let slug=params.get("p"),file=null,S=null,timer=null,editing=params.has("edit"),renewing=params.has("cv");
 const ROLES=new Map(),PLACES=new Map();let placeOrder=[];
-const views=["vIntro","vQ","vRun"];
+const views=["vIntro","vCv","vQ","vRun"];
 const show=v=>{for(const x of views)$("#"+x).hidden=x!==v;window.scrollTo(0,0)};
 
 /* ---------- intro ---------- */
 fetch("/api/people").then(r=>r.json()).then(d=>{
   if(!d.people.length)return;
   $("#prev").innerHTML=`<span class="muted">Continue:</span>`+d.people.map(p=>p.has_site
-    ?`<a class="btn" href="/p/${esc(p.slug)}/">${esc(p.name.split(" ")[0])} (${esc(p.slug)}) · results</a><a class="btn" href="/start?p=${esc(p.slug)}&edit=1">Change answers</a>`
+    ?`<a class="btn" href="/p/${esc(p.slug)}/">${esc(p.name.split(" ")[0])} (${esc(p.slug)}) · results</a><a class="btn" href="/start?p=${esc(p.slug)}&edit=1">Change answers</a><a class="btn" href="/start?p=${esc(p.slug)}&cv=1">Update CV</a>`
     :`<a class="btn" href="/start?p=${esc(p.slug)}">${esc(p.name)}</a>`).join("");
 });
 const setFile=f=>{if(!f)return;file=f;$("#fname").textContent=f.name;$("#fname").classList.remove("muted");$("#upErr").textContent=f.type&&f.type!=="application/pdf"?"That doesn't look like a PDF.":"";check()};
@@ -191,6 +211,21 @@ drop.onsubmit=async e=>{e.preventDefault();$("#up").disabled=true;$("#upErr").te
     const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);
     slug=d.slug;history.replaceState(null,"","/start?p="+slug);editing=true;show("vQ");poll()}
   catch(err){$("#upErr").textContent=err.message;$("#up").disabled=false}};
+
+/* ---------- a newer CV ---------- */
+let file2=null;
+const setFile2=f=>{if(!f)return;const ok=!f.type||f.type==="application/pdf";$("#fname2").textContent=f.name;$("#fname2").classList.remove("muted");$("#upErr2").textContent=ok?"":"That isn't a PDF. Export your CV as PDF and try again.";file2=ok?f:null;$("#up2").disabled=!ok};
+$("#pick2").onclick=()=>$("#cv2").click();
+$("#cv2").onchange=e=>setFile2(e.target.files[0]);
+const drop2=$("#drop2");
+["dragenter","dragover"].forEach(t=>drop2.addEventListener(t,e=>{e.preventDefault();drop2.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop2.addEventListener(t,e=>{e.preventDefault();drop2.classList.remove("over")}));
+drop2.addEventListener("drop",e=>setFile2(e.dataTransfer.files[0]));
+drop2.onsubmit=async e=>{e.preventDefault();if(!file2)return;$("#up2").disabled=true;$("#upErr2").textContent="";
+  try{const r=await fetch(`/api/renew/${slug}?then=${document.querySelector("input[name=then]:checked").value}`,{method:"POST",body:file2,headers:{"Content-Type":"application/pdf"}});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);
+    renewing=false;editing=false;S=d;history.replaceState(null,"","/start?p="+slug);render();poll()}
+  catch(err){$("#upErr2").textContent=err.message;$("#up2").disabled=false}};
 
 fetch("/api/setup").then(r=>r.json()).then(s=>{$("#webWrap").hidden=!s.firecrawl}).catch(()=>{});
 
@@ -265,7 +300,7 @@ $("#retry").onclick=async()=>{await fetch("/api/retry/"+slug,{method:"POST"});po
 
 function render(){const st=S.state||{};
   if(st.stage==="done"&&!editing){location.href=`/p/${slug}/`;return}
-  if(editing||st.stage==="questions"||(st.stage==="reading"&&!st.answered)){
+  if(editing||st.stage==="questions"||(st.stage==="reading"&&!st.answered&&!st.renewing)){
     show("vQ");fillFrom(S);
     const pill=$("#readPill");
     if(st.stage==="error"){pill.className="pill";pill.innerHTML=`<span class="err">Couldn't read the CV: ${esc(st.error)}</span>`}
@@ -279,7 +314,7 @@ async function poll(){clearTimeout(timer);
   const st=S?.state||{};if(!(st.stage==="done"&&!editing)&&st.stage!=="error")timer=setTimeout(poll,2000);
   else if(st.stage==="error"&&!editing)show("vRun");
 }
-if(slug)poll();else show("vIntro");
+if(slug&&renewing){$("#cvBack").href=`/p/${slug}/`;show("vCv")}else if(slug)poll();else show("vIntro");
 }
 </script>
 </body>

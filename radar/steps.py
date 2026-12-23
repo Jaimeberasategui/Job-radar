@@ -480,6 +480,26 @@ def pick(pdir):
     print(f"  {len(top)} picks")
 
 
+WHY_SCHEMA = obj({"reasons": arr(obj({"id": S, "why": S}))})
+
+
+def explain_changes(pdir, t, post=""):
+    """Write the missing reasons for a pick's CV changes (picks made before reasons were kept). Small model, about $0.001."""
+    from .llm import SMALL_MODEL, ask_json
+    tail = t.get("tailoring") or {}
+    why, was = tail.get("pdf_why") or {}, tail.get("pdf_before") or {}
+    todo = [{"id": i, "before": was.get(i, ""), "after": x} for i, x in (tail.get("pdf_edits") or {}).items() if not why.get(i)]
+    if not todo:
+        return
+    out = ask_json("A CV line was reworded for one job. For each change, say in one plain sentence of at most 20 words what in the "
+                   "job it brings the line closer to. Use only the texts given. Don't praise the change.",
+                   f"Job: {t['title']} at {t['company']}\nWhat fits: {json.dumps(t.get('reasons', []), ensure_ascii=False)}\n"
+                   f"Post: {post[:3000]}\n\nChanges: {json.dumps(todo, ensure_ascii=False)}",
+                   WHY_SCHEMA, effort="low", max_tokens=4000, label="reasons for CV changes", model=SMALL_MODEL)
+    new = {r["id"]: r["why"].strip()[:160] for r in out["reasons"] if r["id"] in {x["id"] for x in todo}}
+    t["tailoring"] = {**tail, "pdf_why": {**why, **new}}
+
+
 def _sentences(t):
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", t.strip()) if s.strip()]
 

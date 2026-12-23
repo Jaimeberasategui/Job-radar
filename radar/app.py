@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import webbrowser
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -24,7 +25,8 @@ sys.path.insert(0, str(ROOT))
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
 MAX_CV = 10 * 1024 * 1024
-CONTACTS = "Finding people to contact"
+CONTACTS = "Finding who is hiring for each role"
+PEOPLE_STEP = "Finding people who joined recently"
 WEB_JOBS = "Searching employers' own job pages"
 STEPS = [  # (marker printed by `radar run`, label shown in the app)
     ("fetch_jobs.py", "Searching LinkedIn for roles"),
@@ -34,6 +36,7 @@ STEPS = [  # (marker printed by `radar run`, label shown in the app)
     ("research_growth.py", "Checking which companies are growing"),
     ("pick the 15", "Picking your 15 and tailoring your CV"),
     ("cv_render.py", "Printing your tailored CVs"),
+    ("people who joined recently", PEOPLE_STEP),
     ("people to write to", CONTACTS),
     ("enrich_site.py", "Placing companies on the map"),
     ("> site.py", "Building your page"),
@@ -97,17 +100,28 @@ def _pump(slug, proc, kind):
             f.flush()
     code = proc.wait()
     lines = JOBS[slug]["lines"]
+    st = read_json(state_path(slug), {}) or {}
     if code:
         msg = next((l for l in reversed(lines) if l.strip()), f"stopped (exit {code})")
+        if kind == "init" and st.get("renewing"):  # the new CV couldn't be read: put the earlier one back
+            restore_cv(pdir(slug), st["renewing"])
+            set_state(slug, stage="done" if (pdir(slug) / "site" / "index.html").exists() else "questions", read=True, renewing=None,
+                      notice="Your new CV couldn't be read, so your earlier CV is still in use. " + (
+                          "Export it as a PDF again and try once more." if re.match(r"[\w.]+(Error|Exception)\b", msg) else msg[-200:]))
+            return
         set_state(slug, stage="error", error=msg[-400:], failed=kind)
         return
     if kind == "init":
-        st = set_state(slug, stage="questions", read=True)
+        d, then = pdir(slug), st.get("then")
+        if st.get("renewing") and read_json(d / "data" / "top15.json"):
+            print_cvs(slug)  # the results already on the page now use the new CV; changes made to the old one no longer apply
+            sync_site(d)
+        st = set_state(slug, stage="questions", read=True, renewing=None, then=None)
         if st.get("answered"):
-            a = read_json(pdir(slug) / "data" / "answers.json", {}) or {}
+            a = read_json(d / "data" / "answers.json", {}) or {}
             from radar.steps import apply_answers
-            apply_answers(pdir(slug), a)
-            start(slug, "run", *run_flags(a))
+            apply_answers(d, a)
+            start(slug, "run", *run_flags(a), *(["--skip-scan"] if then == "same" and (d / "data" / "raw.json").exists() else []))
     else:
         set_state(slug, stage="done", finished=time.time())
 
@@ -139,6 +153,102 @@ def merge_tracker(d, recs):
         tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, path)
         return cur
+
+
+def running(slug):
+    j = JOBS.get(slug)
+    return bool(j and j["proc"] and j["proc"].poll() is None)
+
+
+SITE_LOCK = threading.Lock()
+
+
+def sync_site(d):
+    """Put the current picks, CVs and people into the results page's data, without running anything else."""
+    path = d / "site" / "jobs.json"
+    with SITE_LOCK:
+        site = read_json(path)
+        if not site:
+            return
+        site["top15"] = read_json(d / "data" / "top15.json", site.get("top15", []))
+        site["people"] = people_for(d, site["top15"])
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(site, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, path)
+
+
+def people_for(d, top):
+    known = read_json(d / "data" / "people.json", {}) or {}
+    return {t["id"]: known[t["id"]] for t in top if t["id"] in known}
+
+
+CV_LOCK = threading.Lock()
+
+
+def print_cvs(slug, *args):
+    """Print the CVs again from what is saved. Claude isn't asked. False when it failed (the reason goes to the app's window)."""
+    p = subprocess.run([sys.executable, str(ROOT / "engine" / "cv_render.py"), "--person", slug, *args], cwd=ROOT,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    if p.returncode:
+        print(p.stderr[-2000:], file=sys.stderr)
+    return not p.returncode
+
+
+def set_cv(slug, job_id, off):
+    """Undo changes to one pick's CV or put them back, and print that CV again. `off`: ids of the changes to leave out,
+    or None to print it again as it is and fill in any reason that is missing. Returns the updated pick."""
+    d = pdir(slug)
+    with CV_LOCK:
+        path = d / "data" / "top15.json"
+        top = read_json(path, []) or []
+        t = next((t for t in top if t["id"] == job_id), None)
+        if not t or not t.get("tailoring"):
+            raise ValueError("That CV has no changes to undo.")
+        if off is not None:
+            tail = t["tailoring"]
+            known = {*(tail.get("pdf_edits") or {}), *(tail.get("pdf_orders") or {})}
+            if not isinstance(off, list) or not all(isinstance(i, str) and i in known for i in off):
+                raise ValueError("Unknown change. Reload the page and try again.")
+            t["off"] = sorted(set(off))
+        elif any(not (t["tailoring"].get("pdf_why") or {}).get(i) for i in t["tailoring"].get("pdf_edits") or {}):
+            from radar import llm, steps
+            llm.DATA_DIR = d / "data"
+            job = next((j for j in (read_json(d / "site" / "jobs.json", {}) or {}).get("jobs", []) if j.get("id") == job_id), {})
+            try:
+                steps.explain_changes(d, t, job.get("desc") or "")
+            except llm.LLMError as e:  # the CV and its changes still show, just without the missing reasons
+                print(f"  no reasons written: {e}", file=sys.stderr)
+        before = path.read_bytes()
+        path.write_text(json.dumps(top, ensure_ascii=False, indent=1), encoding="utf-8")
+        if not print_cvs(slug, "--only", job_id):
+            path.write_bytes(before)  # what is saved must match the CV on disk
+            raise ValueError("Couldn't print the CV again. Close it if it's open in another program, then try again.")
+        sync_site(d)
+        return next(t for t in read_json(path) if t["id"] == job_id)
+
+
+CV_FILES = ("cv.pdf", "data/cv_base.json", "data/profile.json")
+
+
+def renew_cv(slug, body, then):
+    """Swap in a new CV. Name, answers, saved roles and applications stay. The earlier CV is kept in data/cv_history/."""
+    d = pdir(slug)
+    keep = d / "data" / "cv_history" / time.strftime("%Y-%m-%d-%H%M%S")
+    keep.mkdir(parents=True, exist_ok=True)
+    for f in CV_FILES:
+        if (d / f).exists():
+            shutil.copy2(d / f, keep / Path(f).name)
+    (d / "cv.pdf").write_bytes(body)
+    set_state(slug, read=False, renewing=keep.name, then=then, notice=None, answered=(d / "data" / "answers.json").exists())
+    start(slug, "init", "--cv", str(d / "cv.pdf"))
+
+
+def restore_cv(d, name):
+    keep = d / "data" / "cv_history" / name
+    for f in CV_FILES:
+        if (keep / Path(f).name).exists():
+            shutil.copy2(keep / Path(f).name, d / f)
 
 
 def setup_status():
@@ -182,7 +292,7 @@ def person_view(slug):
     if not st and (d / "site" / "index.html").exists():
         st = {"stage": "done"}
     return {
-        "slug": slug, "state": st, "progress": progress(slug), "has_site": (d / "site" / "index.html").exists(),
+        "slug": slug, "state": st, "cv_date": time.strftime("%Y-%m-%d", time.localtime((d / "cv.pdf").stat().st_mtime)) if (d / "cv.pdf").exists() else None, "progress": progress(slug), "has_site": (d / "site" / "index.html").exists(),
         "has_scan": (d / "data" / "raw.json").exists(),
         "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "years_experience",
                                          "languages_label", "role_labels", "role_suggestions", "buckets",
@@ -231,6 +341,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def is_json(self, n):
+        """JSON only: a browser can't send that cross-site without asking first, so other sites can't write here or spend money."""
+        return (self.headers.get("Content-Type") or "").startswith("application/json") and n <= 2_000_000
 
     def end_headers(self):
         if self.path.startswith("/p/") and self.path.split("?")[0].endswith(("jobs.json", ".html", "/")):
@@ -295,10 +409,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 d = pdir(m.group(1))
                 if not (d / "data").is_dir():
                     return self.send_json({"error": "not found"}, 404)
-                # JSON only: a browser can't send that cross-site without asking first, so other sites can't write here
-                if not (self.headers.get("Content-Type") or "").startswith("application/json") or n > 2_000_000:
+                if not self.is_json(n):
                     return self.send_json({"error": "expected JSON under 2 MB"}, 400)
                 return self.send_json({"tracker": merge_tracker(d, json.loads(body or b"{}"))})
+            m = re.fullmatch(r"/api/renew/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m:
+                slug = m.group(1)
+                if slug == "example" or not (pdir(slug) / "cv.pdf").exists():
+                    return self.send_json({"error": "not found"}, 404)
+                if not (self.headers.get("Content-Type") or "").startswith("application/pdf") or not body.startswith(b"%PDF"):
+                    return self.send_json({"error": "That isn't a PDF. Export your CV as PDF and try again."}, 400)
+                if running(slug):
+                    return self.send_json({"error": "A search is running. Update your CV when it finishes."}, 409)
+                renew_cv(slug, body, "same" if (q.get("then") or [""])[0] == "same" else "new")
+                return self.send_json(person_view(slug))
+            m = re.fullmatch(r"/api/(cv|people|email)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m:
+                action, slug = m.groups()
+                if slug == "example" or not (pdir(slug) / "data" / "top15.json").exists():
+                    return self.send_json({"error": "not found"}, 404)
+                if not self.is_json(n):
+                    return self.send_json({"error": "expected JSON"}, 400)
+                if running(slug):
+                    return self.send_json({"error": "A search is running. Try again when it finishes."}, 409)
+                a = json.loads(body or b"{}")
+                if not isinstance(a, dict) or not isinstance(a.get("id"), str):
+                    return self.send_json({"error": "expected a role id"}, 400)
+                if action == "cv":
+                    return self.send_json({"pick": set_cv(slug, a["id"], a.get("off"))})
+                return self.find_people(action, slug, a)
             m = re.fullmatch(r"/api/(answers|rerun|retry)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if not m or not pdir(m.group(2)).exists():
                 return self.send_json({"error": "not found"}, 404)
@@ -326,6 +465,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({"error": "unknown"}, 400)
         except (ValueError, json.JSONDecodeError) as e:
             return self.send_json({"error": str(e)}, 400)
+        except Exception:  # the page must always get an answer; the details go to the app's window
+            traceback.print_exc()
+            return self.send_json({"error": "Something went wrong. The details are in the window where the app is running."}, 500)
+
+    def find_people(self, action, slug, a):
+        from radar import llm, people
+        d = pdir(slug)
+        llm.DATA_DIR = d / "data"
+        try:
+            with PEOPLE_LOCK:
+                if action == "email":
+                    people.find_email(d, a["id"], str(a.get("person") or ""), paid=a.get("paid") is True)
+                else:
+                    people.find(d, [a["id"]])
+        except people.PeopleError as e:
+            return self.send_json({"error": str(e)}, 502)
+        sync_site(d)
+        return self.send_json({"entry": people_for(d, [{"id": a["id"]}]).get(a["id"])})
+
+
+PEOPLE_LOCK = threading.Lock()  # one paid lookup at a time, so a double click can't pay twice
 
 
 def serve(port=8770, open_browser=True):

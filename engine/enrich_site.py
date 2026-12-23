@@ -166,6 +166,8 @@ def main():
     top = site.get("top15", [])
     contacts = [c for o in outreach for c in o.get("contacts", [])]
     site["outreach"] = outreach
+    known = load("people.json", {})
+    site["people"] = {t["id"]: known[t["id"]] for t in top if t["id"] in known}  # radar/people.py
     site["agent"] = {
         "scanned": site.get("scanned", 0), "kept": sum(1 for j in jobs if j.get("source") != "firecrawl"),
         "companies": len({j["company"] for j in jobs}),

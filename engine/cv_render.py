@@ -147,64 +147,86 @@ def pages(p):
         return 0
 
 
+def make(t, U, src, who, base):
+    """Print the CV for one pick and record what changed. t["off"]: ids of changes the person undid."""
+    tail, std = t.get("tailoring") or {}, "cv/base.pdf"
+    if not t.get("tailor"):
+        t["cv"], t["pdf"], t["marked"], t["changes"] = std, None, None, None
+        return
+    name = f"{t['bucket']}-{t.get('rank')}-{slug(t['company'])}"
+    file = f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf"
+    if "pdf_edits" in tail:
+        out, marked, dst = CVDIR / f"{name}.pdf", CVDIR / f"{name}-marked.pdf", PDFDIR / file
+        for f in (out, marked, dst):
+            f.unlink(missing_ok=True)
+        E, O, stale = cvdoc.still_valid(U, tail)
+        off = [i for i in t.get("off") or [] if i in E or i in O]
+        on_e, on_o = {i: x for i, x in E.items() if i not in off}, {i: x for i, x in O.items() if i not in off}
+        ok, notes, kept_e, kept_o = (False, [], {}, {}) if not (on_e or on_o) else cvdoc.tailor(src, U, on_e, on_o, str(out))
+        for n in stale + notes:
+            print(f"  {t['company']}: {n}")
+        if off:  # keep every suggestion so it can be put back; one that didn't fit this combination counts as undone
+            off += [i for i in [*on_e, *on_o] if i not in kept_e and i not in kept_o]
+        else:
+            E, O = kept_e, kept_o
+        if not E and not O:
+            t["cv"], t["pdf"], t["marked"], t["tailor"], t["changes"] = std, None, None, False, None
+            print(f"SAME {name}: kept your standard CV")
+            return
+        why = {i: w for i, w in (tail.get("pdf_why") or {}).items() if i in E}
+        was = {it["id"]: it["text"] for it in U["items"]}
+        t["tailoring"] = {"pdf_edits": E, "pdf_orders": O, "pdf_before": {i: was[i] for i in E}, **({"pdf_why": why} if why else {})}
+        t["off"] = off
+        t["changes"] = cvdoc.describe(U, E, O, why, (t.get("check_notes") or []) + stale + notes, off)
+        if ok:
+            shutil.copyfile(out, dst)
+            cvdoc.mark(str(out), str(marked), U, kept_e, kept_o)
+            t["cv"], t["pdf"], t["marked"] = f"cv/{name}.pdf", str(dst), f"cv/{name}-marked.pdf"
+            print(f"OK   {name} ({len(kept_e)} reworded, {len(kept_o)} lists reordered{f', {len(off)} undone' if off else ''})")
+        else:
+            t["cv"], t["pdf"], t["marked"] = std, None, None
+            print(f"OWN  {name}: every change undone, your own CV")
+        return
+    t["marked"], t["changes"] = None, None
+    if not EDGE:
+        t["cv"], t["pdf"], t["tailor"] = std, None, False
+        return
+    page = CVDIR / f"{name}.html"
+    page.write_text(render(apply(base, tail), f"CV {who} - {t['company']}"), encoding="utf-8")
+    p = pdf(page, PDFDIR / file)
+    t["cv"], t["pdf"] = f"cv/{name}.html", (str(p) if p else None)
+    n = pages(p) if p else 0
+    print(("OK  " if n == 1 else f"CHECK ({n} pages) " if p else "NO PDF ") + name)
+
+
 def main():
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
     base = load(DATA / "cv_base.json")
     top = load(DATA / "top15.json", [])
     CVDIR.mkdir(parents=True, exist_ok=True)
     PDFDIR.mkdir(parents=True, exist_ok=True)
-    for f in list(CVDIR.glob("*.html")) + list(CVDIR.glob("*.pdf")) + list(PDFDIR.glob("*.pdf")):
-        f.unlink()
     who = re.sub(r"\s+", " ", base["name"]).title()
     src = PDIR / "cv.pdf"
     in_place = any("pdf_edits" in (t.get("tailoring") or {}) for t in top)
-    if in_place or not EDGE:
-        # the person's own PDF is the standard CV; tailored ones are that same file with a few pieces changed
+    if only:  # one CV again, after a change was undone or put back
+        t = next((t for t in top if t["id"] == only), None)
+        if not t:
+            sys.exit(f"no pick with id {only}")
         shutil.copyfile(src, CVDIR / "base.pdf")
-        shutil.copyfile(src, PDFDIR / f"CV {who} - standard.pdf")
-        print("STANDARD your own PDF")
-        U = cvdoc.units(src) if in_place else None
-    else:
-        b = CVDIR / "base.html"
-        b.write_text(render(base, f"CV {who}"), encoding="utf-8")
-        bp = pdf(b, PDFDIR / f"CV {who} - standard.pdf")
-        print(f"STANDARD {pages(bp) if bp else 'no PDF'} page(s)")
+        make(t, cvdoc.units(src) if in_place else None, src, who, base)
+        save(DATA / "top15.json", top)
+        return
+    for f in list(CVDIR.glob("*.html")) + list(CVDIR.glob("*.pdf")) + list(PDFDIR.glob("*.pdf")):
+        f.unlink()
+    # "your own CV" is always the file the person uploaded; adapted ones are that same file with a few pieces changed
+    shutil.copyfile(src, CVDIR / "base.pdf")
+    shutil.copyfile(src, PDFDIR / f"CV {who} - standard.pdf")
+    print("STANDARD your own PDF")
+    if not in_place and EDGE:  # a rebuilt copy, to check the CV was read right (and what older results are made from)
+        (CVDIR / "base.html").write_text(render(base, f"CV {who}"), encoding="utf-8")
+    U = cvdoc.units(src) if in_place else None
     for t in top:
-        tail = t.get("tailoring") or {}
-        std = "cv/base.pdf" if (in_place or not EDGE) else "cv/base.html"
-        if not t.get("tailor"):
-            t["cv"], t["pdf"], t["changes"] = std, None, None
-            continue
-        name = f"{t['bucket']}-{t.get('rank')}-{slug(t['company'])}"
-        if "pdf_edits" in tail:
-            out = CVDIR / f"{name}.pdf"
-            E, O, stale = cvdoc.still_valid(U, tail)
-            ok, notes, kept_e, kept_o = cvdoc.tailor(src, U, E, O, str(out))
-            notes = stale + notes
-            for n in notes:
-                print(f"  {t['company']}: {n}")
-            if ok:
-                dst = PDFDIR / f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf"
-                shutil.copyfile(out, dst)
-                t["cv"], t["pdf"] = f"cv/{name}.pdf", str(dst)
-                why = {i: w for i, w in (tail.get("pdf_why") or {}).items() if i in kept_e}
-                was = {it["id"]: it["text"] for it in U["items"]}
-                t["tailoring"] = {"pdf_edits": kept_e, "pdf_orders": kept_o, "pdf_before": {i: was[i] for i in kept_e},
-                                  **({"pdf_why": why} if why else {})}
-                t["changes"] = cvdoc.describe(U, kept_e, kept_o, why, (t.get("check_notes") or []) + notes)
-                print(f"OK   {name} ({len(kept_e)} reworded, {len(kept_o)} lists reordered)")
-            else:
-                t["cv"], t["pdf"], t["tailor"], t["changes"] = std, None, False, None
-                print(f"SAME {name}: kept your standard CV")
-            continue
-        if not EDGE:
-            t["cv"], t["pdf"], t["tailor"] = std, None, False
-            continue
-        page = CVDIR / f"{name}.html"
-        page.write_text(render(apply(base, tail), f"CV {who} - {t['company']}"), encoding="utf-8")
-        p = pdf(page, PDFDIR / f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf")
-        t["cv"], t["pdf"] = f"cv/{name}.html", (str(p) if p else None)
-        n = pages(p) if p else 0
-        print(("OK  " if n == 1 else f"CHECK ({n} pages) " if p else "NO PDF ") + name)
+        make(t, U, src, who, base)
     save(DATA / "top15.json", top)
     print(f"PDFs in {PDFDIR}")
 
