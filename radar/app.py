@@ -26,8 +26,10 @@ WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
 MAX_CV = 10 * 1024 * 1024
 CONTACTS = "Finding who is hiring for each role"
-PEOPLE_STEP = "Finding people who joined recently"
+PEOPLE_STEP = "Finding people to reach out to"
+VERSION = 2  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
+TOGETHER = [{"fetch_jobs.py", "own job pages (Firecrawl)"}, {"cv_render.py", "people who joined recently", "people to write to"}]  # run at the same time
 STEPS = [  # (marker printed by `radar run`, label shown in the app)
     ("fetch_jobs.py", "Searching LinkedIn for roles"),
     ("own job pages (Firecrawl)", WEB_JOBS),
@@ -257,6 +259,7 @@ def setup_status():
     from browser import find_browser
     home = Path.home() / ".local" / "bin"
     return {
+        "version": VERSION,
         "packages": all(importlib.util.find_spec(m) for m in ("anthropic", "fitz")),
         "claude": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or shutil.which("ant")),
         "treg": bool(os.environ.get("TREG_BIN") or shutil.which("treg") or (home / "treg.exe").exists() or (home / "treg").exists()),
@@ -271,17 +274,20 @@ def progress(slug):
     text = "\n".join(lines)
     seen = [i for i, (marker, _) in enumerate(STEPS) if marker in text]
     last = seen[-1] if seen else -1
+    # steps in the same group run together: each is done when it says so, or when a later step has started
+    group = lambda i: next((g for g in TOGETHER if STEPS[i][0] in g), {STEPS[i][0]})  # noqa: E731
+    over = {i for i in seen if f"[done] {STEPS[i][0]}" in text or (i < last and group(i) is not group(last) and STEPS[last][0] not in group(i))}
     finished = not (j and j["proc"] and j["proc"].poll() is None) and j and j["proc"].returncode == 0
-    done = [l for i, (_, l) in enumerate(STEPS) if i < last or (finished and i <= last)]
+    done = [l for i, (_, l) in enumerate(STEPS) if i in over or (finished and i <= last)]
     a = read_json(pdir(slug) / "data" / "answers.json", {}) or {}
     skip = set() if a.get("contacts") else {CONTACTS}
     if not os.environ.get("FIRECRAWL_API_KEY") or a.get("web") is False or a.get("reuse_scan"):
         skip.add(WEB_JOBS)
     steps = [l for _, l in STEPS if l not in skip]
     done = [l for l in done if l in steps]
-    current = None if finished or last < 0 else STEPS[last][1]
-    return {"done": done, "current": current, "steps": steps,
-            "tail": [l for l in lines if l.strip()][-6:],
+    now = [] if finished else [STEPS[i][1] for i in seen if i not in over and STEPS[i][1] in steps]
+    return {"done": done, "current": now[-1] if now else None, "now": now, "steps": steps,
+            "seconds": round(time.time() - j["started"]) if j else 0,
             "running": bool(j and j["proc"] and j["proc"].poll() is None)}
 
 
@@ -427,7 +433,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if m:
                 action, slug = m.groups()
                 if slug == "example" or not (pdir(slug) / "data" / "top15.json").exists():
-                    return self.send_json({"error": "not found"}, 404)
+                    return self.send_json({"error": "These results aren't on this computer any more."}, 404)
                 if not self.is_json(n):
                     return self.send_json({"error": "expected JSON"}, 400)
                 if running(slug):
@@ -478,10 +484,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if action == "email":
                     people.find_email(d, a["id"], str(a.get("person") or ""), paid=a.get("paid") is True)
                 else:
-                    people.find(d, [a["id"]])
+                    had = read_json(d / "data" / "people.json", {}) or {}
+                    ids = [t["id"] for t in read_json(d / "data" / "top15.json", []) if not (had.get(t["id"]) or {}).get("people")] if a["id"] == "all" else [a["id"]]
+                    if ids:
+                        people.find(d, ids)
         except people.PeopleError as e:
             return self.send_json({"error": str(e)}, 502)
         sync_site(d)
+        if a["id"] == "all":
+            return self.send_json({"people": people_for(d, read_json(d / "data" / "top15.json", []))})
         return self.send_json({"entry": people_for(d, [{"id": a["id"]}]).get(a["id"])})
 
 

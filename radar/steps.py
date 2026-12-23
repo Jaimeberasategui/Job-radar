@@ -548,9 +548,9 @@ CONTACT_SCHEMA = obj({"companies": arr(obj({"company": S, "contacts": arr(obj({
     "recent_date": S, "recent_text": S, "recent_url": S, "draft_subject": S, "draft_body": S}))}))})
 
 
-def contacts(pdir, companies=6):
+def contacts(pdir, companies=6, top=None):
     prof, cv = load(pdir / "data" / "profile.json"), load(pdir / "data" / "cv_base.json")
-    top = load(pdir / "data" / "top15.json", [])
+    top = top or load(pdir / "data" / "top15.json", [])
     best = sorted(top, key=lambda t: t["rank"])[:companies]
     system = f"""You find who to write to about a job, using public web pages only, and draft a short first email.
 {NO_FACTS} For each company: up to 2 people - the likely hiring manager for the role and their manager - with a public

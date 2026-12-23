@@ -1,8 +1,11 @@
 """People to reach out to, undoing CV changes, and updating a CV. No network, no Claude, no spend: python tests/test_people_and_cv_edits.py"""
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -29,16 +32,29 @@ def row(name, site, start, past=(), url="https://www.linkedin.com/in/x"):
                                                               "start_date": start}], "past": list(past)}}}
 
 
+def mate(name, title, place="Madrid, Spain", site="acme.com", url=None):
+    first, last = name.split()
+    return {"emp_id": name, "first_name": first, "last_name": last, "title": title, "employee_linkedin": url or f"https://www.linkedin.com/in/{first}",
+            "company_url": site, "locality": place}
+
+
 def dump(path, doc):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 
 class WhoIsFound(unittest.TestCase):
-    def look(self, answer, usd=1.0, pick=PICK):
+    def look(self, answer, usd=1.0, pick=PICK, broke=False):
         self.asked = []
 
         def call(endpoint, body):
+            if endpoint == people.FREE_SEARCH:
+                kind = "hiring" if "Recruiter" in json.dumps(body) else "colleague" if "acme.com" in json.dumps(body) else "near"
+                self.asked.append(kind)
+                return {"data": answer.get(kind, [])}, 0, {}
+            if broke:
+                self.asked.append("refused")
+                raise people.NoCredit("top up")
             kind = "joined" if "acme.com" in json.dumps(body) else "similar" if "peer.com" in json.dumps(body) else "role"
             self.asked.append(kind)
             rows = answer.get(kind, [])
@@ -63,7 +79,32 @@ class WhoIsFound(unittest.TestCase):
 
     def test_the_spending_limit_stops_the_search_before_it_is_passed(self):
         self.assertEqual(self.look({}, usd=.01), (None, []))
-        self.assertEqual(self.asked, [])
+        self.assertEqual(self.asked, ["colleague", "hiring", "near"])  # only the free ones
+
+    def test_an_empty_balance_still_finds_people_who_work_there(self):
+        kind, found = self.look({"colleague": [mate("Ana Diaz", "analyst")]}, broke=True)
+        self.assertEqual((kind, found[0]["title"], found[0]["since"]), ("colleague", "Analyst", ""))
+        self.assertEqual(self.asked, ["refused", "colleague"])  # refused once, then not asked again
+        self.assertEqual(self.look({}, broke=True)[0], None)  # nobody at all: not saved as "none", so it can be tried again
+
+    def test_recruiters_when_nobody_does_that_job_there(self):
+        self.assertEqual(self.look({"hiring": [mate("Bo Lee", "Recruiter")]})[0], "hiring")
+
+    def test_same_role_at_a_similar_company_for_free(self):
+        kind, found = self.look({"near": [mate("Cy Mo", "Analyst", site="peer.com"), mate("At Ac", "Analyst")]}, broke=True)
+        self.assertEqual((kind, [p["name"] for p in found]), ("similar", ["Cy Mo"]))
+
+    def test_a_recruiter_is_not_called_a_colleague(self):
+        self.assertEqual(self.look({"colleague": [mate("Re Cr", "Analyst Recruitment")]})[0], "none")
+
+    def test_colleagues_near_the_role_and_country_come_first(self):
+        _, found = self.look({"colleague": [mate("Vi Pe", "VP Analytics"), mate("Al Fr", "Analyst", "Paris, France"), mate("Es Pa", "Analyst"), mate("Ex On", "Former Analyst"),
+                                            mate("No Co", "Analyst", site="other.com"), mate("No Li", "Analyst", url="https://evil.com/in/x")]})
+        self.assertEqual([p["name"] for p in found], ["Es Pa", "Al Fr"])
+
+    def test_job_titles_without_claude(self):
+        for title, want in (("Junior Product Manager", "Product Manager"), ("Operations Analyst – Global Merchandising", "Operations Analyst"), ("Graduate Programme 2027: Strategy", "Programme 2027")):
+            self.assertEqual(people.plain_titles(title), [want])
 
 
 class Email(unittest.TestCase):
@@ -183,6 +224,29 @@ class Api(unittest.TestCase):
         self.assertEqual(self.post("cv/nobody", {"id": "j1"})[0], 404)
         self.start.assert_not_called()
 
+    def test_one_request_looks_up_every_pick(self):
+        def find(d, ids):
+            self.assertEqual(ids, ["j1"])
+            dump(d / "data/people.json", {"j1": {"kind": "colleague", "people": [{"id": "a"}]}})
+        with mock.patch.object(people, "find", side_effect=find):
+            code, got = self.post("people/zed", {"id": "all"})
+        self.assertEqual((code, list(got["people"])), (200, ["j1"]))
+        self.assertIn("j1", json.loads((self.z / "site/jobs.json").read_text(encoding="utf-8"))["people"])
+
+    def test_a_missing_folder_is_not_answered_like_an_old_app(self):
+        self.assertNotEqual(self.post("people/nobody", {"id": "j1"})[1]["error"], "not found")  # the page reads that as "restart the app"
+
+    def test_steps_that_run_together_are_both_shown_as_running(self):
+        def at(*lines):
+            app.JOBS["zed"] = {"proc": mock.Mock(poll=lambda: None), "lines": lines, "kind": "run", "started": 0}
+            p = app.progress("zed")
+            return p["now"], len(p["done"])
+        self.assertEqual(at("> fetch_jobs.py")[0], ["Searching LinkedIn for roles"])
+        cvs, ppl = "Printing your tailored CVs", app.PEOPLE_STEP
+        self.assertEqual(at("> pick the 15", "> cv_render.py", "> people who joined recently"), ([cvs, ppl], 1))
+        self.assertEqual(at("> pick the 15", "> cv_render.py", "> people who joined recently", "[done] cv_render.py"), ([ppl], 2))
+        self.assertEqual(at("> cv_render.py", "> people who joined recently", "> enrich_site.py")[0], ["Placing companies on the map"])
+
     def test_nothing_changes_while_a_search_runs(self):
         self.busy()
         self.assertEqual(self.post("cv/zed", {"id": "j1", "off": []})[0], 409)
@@ -225,6 +289,54 @@ class Api(unittest.TestCase):
                 self.finish(0)
             self.assertEqual(self.start.call_args[0][:2], ("zed", "run"))
             self.assertEqual("--skip-scan" in self.start.call_args[0], reuse)
+
+
+class SearchOrder(unittest.TestCase):
+    """The whole search with stand-ins for every step: what may overlap does, and what needs an earlier result waits for it."""
+
+    def run_it(self, fail=None):
+        from radar import __main__ as cli, web_jobs
+        d = Path(tempfile.mkdtemp())
+        for f, doc in (("data/profile.json", {}), ("data/shortlist.json", {}), ("data/top15.json", [{"id": "j1", "rank": 1}])):
+            dump(d / f, doc)
+        self.log, lock = [], threading.Lock()
+
+        def step(name, result=None, secs=.05):
+            def go(*a, **k):
+                label = " ".join([a[0], *a[2:]]) if name == "engine" else name
+                with lock:
+                    self.log.append("start " + label)
+                time.sleep(secs)
+                if label == fail:
+                    sys.exit(label + " failed")
+                with lock:
+                    self.log.append("end " + label)
+                return result
+            return go
+        fakes = {"radar.__main__.pdir_of": lambda n: d, "radar.__main__.engine": step("engine"), "radar.web_jobs.enabled": lambda: True,
+                 "radar.web_jobs.fetch_pages": step("web", "pages"), "radar.web_jobs.add_web_jobs": step("add web"), "radar.steps.classify": step("classify"),
+                 "radar.steps.pick": step("pick"), "radar.steps.contacts": step("contacts"), "radar.people.find": step("people"), "radar.people.picks_of": lambda p: []}
+        with contextlib.ExitStack() as s:
+            for k, v in fakes.items():
+                s.enter_context(mock.patch(k, v))
+            s.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            cli.cmd_run(mock.Mock(name="x", skip_scan=False, no_web=False, no_people=False, contacts=True))
+        return self.log.index
+
+    def test_independent_steps_overlap_and_the_rest_wait(self):
+        at = self.run_it()
+        overlap = lambda a, b: at("start " + a) < at("end " + b) and at("start " + b) < at("end " + a)  # noqa: E731
+        self.assertTrue(overlap("fetch_jobs.py", "web"))
+        self.assertTrue(overlap("cv_render.py", "people") and overlap("cv_render.py", "contacts"))
+        for first, then in (("fetch_jobs.py", "add web"), ("web", "add web"), ("add web", "build.py --candidates"), ("pick", "cv_render.py"), ("pick", "people"),
+                            ("contacts", "outreach_render.py"), ("people", "build.py"), ("cv_render.py", "build.py")):
+            self.assertLess(at("end " + first), at("start " + then), f"{first} before {then}")
+
+    def test_a_failed_step_still_stops_the_search(self):
+        with self.assertRaises(SystemExit):
+            self.run_it(fail="cv_render.py")
+        self.assertIn("end people", self.log)  # the others finish, so what they found is kept
+        self.assertNotIn("start enrich_site.py", self.log)
 
 
 if __name__ == "__main__":

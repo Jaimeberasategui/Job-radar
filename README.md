@@ -14,8 +14,8 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - the 50 companies hiring for you, on an interactive map (Spain down to the municipality; the rest of Europe by city);
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
   with reply rates for tailored vs standard CVs;
-- people to reach out to for each pick: who joined that company in the last 6 months or, if nobody turns up, who does similar
-  work elsewhere, with their LinkedIn, a first note you edit and, on request, their work email. Nothing is ever sent;
+- people to reach out to for each pick: who joined that company in the last 6 months, who works there now in a similar
+  role, who recruits for it or, if nobody turns up, who does similar work elsewhere, with their LinkedIn, a first note you edit and, on request, their work email. Nothing is ever sent;
 - control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time.
 
 There is no hosted service. You run it yourself with your own accounts and keys, and your data stays in `people/<you>/`
@@ -30,6 +30,7 @@ You pay the services directly. A typical search costs up to about **$0.80**:
 | [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.30 |
 | [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.10–0.15 |
 | treg | people who joined your picks' companies recently ($0.009 per person found) | up to $0.30 |
+| treg | people who work at or recruit for those companies, when nobody joined recently | free |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' own job pages, beyond LinkedIn | up to ~100 credits, plus Claude reading the pages |
 
 Reading your CV is paid once, when you upload it. The people search stops at `RADAR_PEOPLE_BUDGET`
@@ -179,7 +180,7 @@ addresses and never sends anything**. The page shows the drafts; you decide whet
 ```
 radar/            the app (app.py), the CLI, and the Claude API steps (read CV, classify, pick + tailor, contacts)
 radar/web_jobs.py optional second job source (Firecrawl)
-radar/people.py   people who joined each pick's company recently, or do similar work elsewhere (treg)
+radar/people.py   people at each pick's company, or in similar work elsewhere (treg)
 engine/match.py   the match matrix
 engine/           the mechanical steps:
   fetch_jobs.py     LinkedIn searches from profile.json (treg)

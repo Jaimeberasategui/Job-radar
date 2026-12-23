@@ -15,6 +15,7 @@ import subprocess
 import sys
 import unicodedata
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -103,17 +104,53 @@ def main():
               "bucket": o.get("bucket", "spain"), "category": "Found by Firecrawl", "source": "firecrawl"}
              for o in outreach if o["company"] not in {j["company"] for j in jobs}]
     jobs.extend(extra)
+    office_key = lambda co, loc: norm(co) + "|" + norm(city_of(loc) or loc)  # noqa: E731
+
+    def office(want):
+        co, loc = want
+        city = city_of(loc)
+        q = f"{co} oficinas {'España' if norm(city) in ('spain', '') else city}"
+        hit = next((p for p in places(q) if "latitude" in p and matches(co, p.get("title", ""))), None)
+        return {"checked": date.today().isoformat(), **({"lat": hit["latitude"], "lon": hit["longitude"],
+                "address": hit.get("address", ""), "website": hit.get("website", ""),
+                "place": hit.get("title", "")} if hit else {"miss": True})}
+
+    want = {}
+    for j in jobs:
+        key = office_key(j["company"], j.get("location", ""))
+        if TREG.exists() and (key not in offices or offices[key].get("checked", "") < stale):
+            want.setdefault(key, (j["company"], j.get("location", "")))
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        offices.update(zip(want, pool.map(office, want.values())))
+    spent += 0.001 * len(want)
+
+    def domain_of(j):
+        o = offices.get(office_key(j["company"], j.get("location", "")), {})
+        dom = (growth.get(j["company"]) or {}).get("domain") or (companies.get(j["company"]) or {}).get("domain") or re.sub(r"^https?://(www\.)?([^/?]+).*$", r"\2", o.get("website", "") or "")
+        return "" if re.search(r"(google|linkedin|facebook|instagram|wix|business\.site)\.", dom or "") else dom or ""
+
+    def logo(item):
+        lp, dom = item
+        try:
+            with urllib.request.urlopen(f"https://www.google.com/s2/favicons?domain={dom}&sz=64", timeout=15) as r:
+                b = r.read()
+            if len(b) > 120:
+                lp.write_bytes(b)
+        except Exception:
+            pass
+
+    logos = {}
+    for j in jobs:
+        lp, dom = ASSETS / "logos" / f"{slug(j['company'])}.png", domain_of(j)
+        if dom and not lp.exists():
+            logos.setdefault(lp, dom)
+    (ASSETS / "logos").mkdir(exist_ok=True)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(logo, logos.items()))
+
     for j in jobs:
         co, loc = j["company"], j.get("location", "")
-        key = norm(co) + "|" + norm(city_of(loc) or loc)
-        if TREG.exists() and (key not in offices or offices[key].get("checked", "") < stale):
-            city = city_of(loc)
-            q = f"{co} oficinas {'España' if norm(city) in ('spain', '') else city}"
-            hit = next((p for p in places(q) if "latitude" in p and matches(co, p.get("title", ""))), None)
-            spent += 0.001
-            offices[key] = {"checked": date.today().isoformat(), **({"lat": hit["latitude"], "lon": hit["longitude"],
-                            "address": hit.get("address", ""), "website": hit.get("website", ""),
-                            "place": hit.get("title", "")} if hit else {"miss": True})}
+        key = office_key(co, loc)
         o = offices.get(key, {})
         parts = [norm(p) for p in loc.split(",")]
         exp = None  # where the posting says the job is
@@ -144,21 +181,9 @@ def main():
         elif in_spain(loc):
             geo = {"country": "es", "anywhere": True}
         j["geo"] = geo
-        dom = (growth.get(co) or {}).get("domain") or (companies.get(co) or {}).get("domain") or re.sub(r"^https?://(www\.)?([^/?]+).*$", r"\2", o.get("website", "") or "")
-        if dom and re.search(r"(google|linkedin|facebook|instagram|wix|business\.site)\.", dom):
-            dom = ""
+        dom = domain_of(j)
         if dom:
             lp = ASSETS / "logos" / f"{slug(co)}.png"
-            if not lp.exists():
-                lp.parent.mkdir(exist_ok=True)
-                try:
-                    url = f"https://www.google.com/s2/favicons?domain={dom}&sz=64"
-                    with urllib.request.urlopen(url, timeout=15) as r:
-                        b = r.read()
-                    if len(b) > 120:
-                        lp.write_bytes(b)
-                except Exception:
-                    pass
             if lp.exists():
                 j["logo"] = f"logos/{lp.name}"
             j["domain"] = dom

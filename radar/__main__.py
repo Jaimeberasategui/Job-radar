@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
@@ -41,6 +42,13 @@ def engine(script, person, *args):
     r = subprocess.run([sys.executable, str(ENGINE / script), "--person", person, *args], cwd=ROOT)
     if r.returncode:
         sys.exit(f"{script} failed (exit {r.returncode}). Fix the message above and run again; finished steps are kept.")
+
+
+def together(*jobs):
+    """Run these at the same time and return their results. All of them finish before an error is raised."""
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        futures = [pool.submit(j) for j in jobs]
+    return [f.result() for f in futures]
 
 
 def pdir_of(name):
@@ -126,11 +134,15 @@ def cmd_run(a):
     before = len(llm.costs.rows(llm.DATA_DIR))
     try:
         if not a.skip_scan:
-            engine("fetch_jobs.py", a.name)
             from . import web_jobs
-            if web_jobs.enabled() and not a.no_web:
-                print("\n> employers' own job pages (Firecrawl)")
-                web_jobs.add_web_jobs(pdir)
+            if web_jobs.enabled() and not a.no_web:  # both searches at once; the web results are added after LinkedIn's
+                def web():
+                    print("\n> employers' own job pages (Firecrawl)")
+                    return web_jobs.fetch_pages(pdir)
+                _, found = together(lambda: engine("fetch_jobs.py", a.name), web)
+                web_jobs.add_web_jobs(pdir, found)
+            else:
+                engine("fetch_jobs.py", a.name)
         engine("build.py", a.name, "--candidates")
         print("\n> classify companies (Claude)")
         classify(pdir)
@@ -144,17 +156,29 @@ def cmd_run(a):
             engine("build.py", a.name, "--shortlist")
         print("\n> pick the 15 and tailor (Claude)")
         pick(pdir)
-        engine("cv_render.py", a.name)
-        if not a.no_people:
+        # each of these only needs the picks and writes its own file
+        def cvs():
+            engine("cv_render.py", a.name)
+            print("[done] cv_render.py")
+
+        def people():
             print("\n> people who joined recently (treg)")
             from .people import PeopleError, find
             try:
-                find(pdir)
+                find(pdir, picks=picks)
             except PeopleError as e:  # everything else is ready: finish without them, they can be looked up later
                 print(f"  skipped: {e}")
-        if a.contacts:
+            print("[done] people who joined recently")
+
+        def hiring():
             print("\n> people to write to (Claude + web search)")
-            contacts(pdir)
+            contacts(pdir, top=top)
+            print("[done] people to write to")
+
+        from .people import picks_of
+        top, picks = json.loads((pdir / "data" / "top15.json").read_text(encoding="utf-8")), picks_of(pdir)  # read before cv_render rewrites it
+        together(cvs, *([] if a.no_people else [people]), *([hiring] if a.contacts else []))
+        if a.contacts:
             engine("outreach_render.py", a.name)
     except LLMError as e:
         llm.costs.report(llm.DATA_DIR, before)
