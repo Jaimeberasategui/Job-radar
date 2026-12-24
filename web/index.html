@@ -150,6 +150,18 @@ select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 
 .fit small{display:block;font-size:12px;font-weight:600;color:var(--mute)}
 .why{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
 .why li{font-size:13.5px;color:var(--mute);border:1px solid var(--rule);padding:1px 10px;border-radius:12px}
+.tgrid:has(.req[open]){align-items:start}
+.req{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:15px;line-height:1.45}
+.req summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
+.req summary:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.req h4{margin:8px 0 0;font-size:14px;color:var(--mute);font-weight:600}
+.req ul{list-style:none;margin:0;padding:0;display:block;font-size:15px}
+.req li{padding:10px 0;border-bottom:1px solid var(--rule)}.req li:last-child{border:0}
+.req li>span{display:flex;justify-content:space-between;gap:12px}.req li b{font-weight:600}
+.req em{font-style:normal;font-size:14px;color:var(--mute);text-align:right;flex:none}.req .met em{color:var(--ok)}.req .missing em{color:var(--ink)}
+.req q{display:block;margin-top:2px;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.req p{margin:4px 0 12px;font-size:14px;color:var(--mute)}
+.job .req{max-width:640px;margin-top:10px}
 dialog.cvd{width:min(1100px,96vw);height:min(94vh,1200px);padding:0;border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);overflow:hidden}
 dialog.cvd::backdrop{background:rgb(0 0 0 / .75)}
 .cvbar{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 18px;border-bottom:1px solid var(--rule)}
@@ -532,10 +544,17 @@ async function saveCV(off){if(cvBusy)return;cvBusy=true;$("#cvChg").setAttribute
 $("#cvChg").addEventListener("click",e=>{const c=cvT&&cvT.changes;if(!c)return;const all=[...(c.reworded||[]),...(c.reordered||[])],off=all.filter(x=>x.on===false).map(x=>x.id);
   const b=e.target.closest("[data-chg]");if(b)return saveCV(b.dataset.on==="1"?[...off,b.dataset.chg]:off.filter(i=>i!==b.dataset.chg));
   const w=e.target.closest("[data-cvall]");if(w)saveCV(w.dataset.cvall==="off"?all.map(x=>x.id):[])});
+const RQ={met:"On your CV",close:"Close",missing:"Not on your CV",unclear:"Check yourself"},RQO=["missing","close","unclear","met"];
+function reqHTML(j){const r=j&&j.reqs;if(!r)return "";
+  if(!r.items.length)return `<p class="cvnote">${r.status==="no_text"?"This ad's full text wasn't available, so its requirements aren't checked.":"No requirements we can check in this ad."}</p>`;
+  const list=(t,must)=>{const L=r.items.filter(i=>i.must===must).sort((a,b)=>RQO.indexOf(a.status)-RQO.indexOf(b.status));
+    return L.length?`<h4>${t}</h4><ul>${L.map(i=>`<li class="${esc(i.status)}"><span><b>${esc(i.label)}</b><em>${RQ[i.status]||""}</em></span><q>${esc(i.ask)}</q></li>`).join("")}</ul>`:""};
+  return `<details class="req"><summary>${r.status==="ok"?`Your CV covers ${r.met} of ${r.total} must-haves`:"See the few requirements we could check"}</summary>${list("Must-haves",true)}${list("Nice to have",false)}<p>Checks skills, languages, degree and years of experience. Soft skills and unusual requirements aren't checked, so read the ad too. This isn't your chance of being hired.</p></details>`}
 function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
   <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
   ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
+  ${reqHTML(j)}
   <div class="acts">${t?cvBtn(t):""}
   ${real?`<button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select>`:""}
   <a class="btn go" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">Apply ↗</a></div>${t?cvNote(t):""}</article>`}
@@ -608,6 +627,7 @@ function renderTop15(){
     <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
     <div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div>
     <ul>${(t.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+    ${reqHTML(j)}
     <div class="acts"><a class="btn go" href="${esc(safeUrl(j.url||"https://www.linkedin.com/jobs/view/"+t.id+"/"))}" target="_blank" rel="noopener">Apply ↗</a>${cvBtn(t)}<button type="button" class="btn" data-rep="${esc(t.company)}">Details</button></div>${cvNote(t)}${reachBtn(t)}</article>`}).join("");
 }
 const early=j=>j.ctype==="startup"||j.ctype==="scaleup";
@@ -635,6 +655,7 @@ function renderList(){
     <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""}</h3>
     <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
     <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
+    ${reqHTML(j)}
     <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button></div></div>
     <div class="fit">${esc(j.score??"")}<small>fit</small></div></article>`}).join(""):`<p class="count">${sv?"Nothing saved yet. Star a role to keep it here.":"No roles match. Clear a filter."}</p>`;
 }

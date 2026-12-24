@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, SHARED, SITE, load as _load, profile  # noqa: E402
+import requirements  # noqa: E402
 from match import CRITERIA, FX, STAGE_TABLE, SYMBOL, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
 
 P = profile()
@@ -344,6 +345,7 @@ def main():
             "desc": re.sub(r"\s+", " ", j.get("description") or "")[:900],
             "first_seen": first, "is_new": first == today,
         })
+    requirements.attach(out, raw["jobs"], requirements.cv_facts(load("cv_base.json", {}), P))
     (DATA / "seen.json").write_text(json.dumps(seen, indent=0), encoding="utf-8")
     payload = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),

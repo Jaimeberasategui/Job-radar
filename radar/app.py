@@ -165,6 +165,41 @@ def running(slug):
 SITE_LOCK = threading.Lock()
 
 
+REQS = 1  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
+
+
+def check_requirements(d, site):
+    """Compare every job on the page with the CV as it is now. Results without the scan's ad texts keep what they had."""
+    raw = read_json(d / "data" / "raw.json")
+    if raw:
+        sys.path.insert(0, str(ROOT / "engine"))
+        import requirements
+        requirements.attach(site.get("jobs", []), raw.get("jobs", []), requirements.cv_facts(
+            read_json(d / "data" / "cv_base.json", {}) or {}, read_json(d / "data" / "profile.json", {}) or {}))
+        site["reqs"] = REQS
+
+
+def update_old_results():
+    """Results made before this version get the requirements check too, without a new search."""
+    for d in PEOPLE.iterdir():
+        path = d / "site" / "jobs.json"
+        try:
+            with SITE_LOCK:
+                site = read_json(path)
+                if not site or site.get("reqs") == REQS:
+                    continue
+                check_requirements(d, site)
+                save_site(path, site)
+        except Exception:  # one person's odd file must not stop the app from starting
+            traceback.print_exc()
+
+
+def save_site(path, site):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(site, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def sync_site(d):
     """Put the current picks, CVs and people into the results page's data, without running anything else."""
     path = d / "site" / "jobs.json"
@@ -174,9 +209,8 @@ def sync_site(d):
             return
         site["top15"] = read_json(d / "data" / "top15.json", site.get("top15", []))
         site["people"] = people_for(d, site["top15"])
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(site, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        os.replace(tmp, path)
+        check_requirements(d, site)
+        save_site(path, site)
 
 
 def people_for(d, top):
@@ -501,6 +535,7 @@ PEOPLE_LOCK = threading.Lock()  # one paid lookup at a time, so a double click c
 
 def serve(port=8770, open_browser=True):
     PEOPLE.mkdir(exist_ok=True)
+    update_old_results()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://localhost:{port}/"
     print(f"Job radar running at {url}  (Ctrl+C to stop)")

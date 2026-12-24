@@ -12,6 +12,7 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - what you're looking for, and your 15 picks with reasons, growth, pay and the tailored CV;
 - your match matrix: every role scored on six criteria, weighted by what you said matters most, sortable;
 - the 50 companies hiring for you, on an interactive map (Spain down to the municipality; the rest of Europe by city);
+- what each ad asks for next to your CV (skills, languages, degree, years), with the ad's own words;
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
   with reply rates for tailored vs standard CVs;
 - people to reach out to for each pick: who joined that company in the last 6 months, who works there now in a similar
@@ -182,6 +183,7 @@ radar/            the app (app.py), the CLI, and the Claude API steps (read CV, 
 radar/web_jobs.py optional second job source (Firecrawl)
 radar/people.py   people at each pick's company, or in similar work elsewhere (treg)
 engine/match.py   the match matrix
+engine/requirements.py   what an ad asks for, compared with the CV (text rules, no AI)
 engine/           the mechanical steps:
   fetch_jobs.py     LinkedIn searches from profile.json (treg)
   build.py          scoring against the profile; candidates, shortlist, final list of 50 companies
