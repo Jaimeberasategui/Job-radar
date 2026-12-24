@@ -22,6 +22,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from radar import open_jobs  # noqa: E402
+
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
 MAX_CV = 10 * 1024 * 1024
@@ -29,9 +31,11 @@ CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
 VERSION = 2  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
-TOGETHER = [{"fetch_jobs.py", "own job pages (Firecrawl)"}, {"cv_render.py", "people who joined recently", "people to write to"}]  # run at the same time
+OPEN_JOBS = "Searching employers' hiring systems"
+TOGETHER = [{"fetch_jobs.py", "employers' hiring systems (free)", "own job pages (Firecrawl)"}, {"cv_render.py", "people who joined recently", "people to write to"}]  # run at the same time
 STEPS = [  # (marker printed by `radar run`, label shown in the app)
     ("fetch_jobs.py", "Searching LinkedIn for roles"),
+    ("employers' hiring systems (free)", OPEN_JOBS),
     ("own job pages (Firecrawl)", WEB_JOBS),
     ("build.py --candidates", "Scoring every post on your match matrix"),
     ("classify companies", "Checking what kind of employer each one is"),
@@ -165,7 +169,7 @@ def running(slug):
 SITE_LOCK = threading.Lock()
 
 
-REQS = 1  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
+REQS = 2  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
 
 
 def check_requirements(d, site):
@@ -317,6 +321,8 @@ def progress(slug):
     skip = set() if a.get("contacts") else {CONTACTS}
     if not os.environ.get("FIRECRAWL_API_KEY") or a.get("web") is False or a.get("reuse_scan"):
         skip.add(WEB_JOBS)
+    if a.get("reuse_scan") or not open_jobs.enabled():
+        skip.add(OPEN_JOBS)
     steps = [l for _, l in STEPS if l not in skip]
     done = [l for l in done if l in steps]
     now = [] if finished else [STEPS[i][1] for i in seen if i not in over and STEPS[i][1] in steps]

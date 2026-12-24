@@ -77,6 +77,9 @@ def cmd_check(_):
     ok &= bool(treg)
     fc = bool(os.environ.get("FIRECRAWL_API_KEY"))
     print(("ok  " if fc else "--  ") + "Firecrawl (optional): " + ("key set" if fc else "no FIRECRAWL_API_KEY in .env; LinkedIn only"))
+    from . import open_jobs
+    print(("ok  " if open_jobs.enabled() else "--  ") + "employers' hiring systems (free): " +
+          ("on" if open_jobs.enabled() else "off. Run: pip install -r requirements.txt"))
     sys.path.insert(0, str(ENGINE))
     os.environ.setdefault("RADAR_PERSON", "_check")
     from browser import find_browser  # noqa: E402
@@ -134,15 +137,31 @@ def cmd_run(a):
     before = len(llm.costs.rows(llm.DATA_DIR))
     try:
         if not a.skip_scan:
-            from . import web_jobs
-            if web_jobs.enabled() and not a.no_web:  # both searches at once; the web results are added after LinkedIn's
-                def web():
-                    print("\n> employers' own job pages (Firecrawl)")
-                    return web_jobs.fetch_pages(pdir)
-                _, found = together(lambda: engine("fetch_jobs.py", a.name), web)
-                web_jobs.add_web_jobs(pdir, found)
-            else:
+            from . import open_jobs, web_jobs
+            use_web = web_jobs.enabled() and not a.no_web
+
+            def linkedin():
                 engine("fetch_jobs.py", a.name)
+                print("[done] fetch_jobs.py")
+
+            def web():
+                print("\n> employers' own job pages (Firecrawl)")
+                found = web_jobs.fetch_pages(pdir)
+                print("[done] own job pages (Firecrawl)")
+                return found
+
+            def hiring_systems():
+                print("\n> employers' hiring systems (free)")
+                found = open_jobs.fetch(json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8")))
+                print("[done] employers' hiring systems (free)")
+                return found
+            # all searches at once; the others' results are added after LinkedIn's
+            use_open = open_jobs.enabled()
+            _, *found = together(linkedin, *([hiring_systems] if use_open else []), *([web] if use_web else []))
+            if use_open:
+                open_jobs.add_open_jobs(pdir, found.pop(0))
+            if use_web:
+                web_jobs.add_web_jobs(pdir, found.pop(0))
         engine("build.py", a.name, "--candidates")
         print("\n> classify companies (Claude)")
         classify(pdir)

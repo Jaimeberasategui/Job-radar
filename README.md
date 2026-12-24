@@ -32,6 +32,7 @@ You pay the services directly. A typical search costs up to about **$0.80**:
 | [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.10–0.15 |
 | treg | people who joined your picks' companies recently ($0.009 per person found) | up to $0.30 |
 | treg | people who work at or recruit for those companies, when nobody joined recently | free |
+| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | jobs on employers' own hiring systems, such as Greenhouse, Lever, Ashby and Workday | free |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' own job pages, beyond LinkedIn | up to ~100 credits, plus Claude reading the pages |
 
 Reading your CV is paid once, when you upload it. The people search stops at `RADAR_PEOPLE_BUDGET`
@@ -171,7 +172,7 @@ addresses and never sends anything**. The page shows the drafts; you decide whet
 
 ## Be responsible
 
-- **Job data** comes from LinkedIn through treg and, if you turn it on, employers' job pages through Firecrawl. Use it for your own job search and respect the sites' terms.
+- **Job data** comes from LinkedIn through treg, from a public dataset of employers' hiring systems (your searches stay on your computer; the chosen jobs' own pages are then opened) and, if you turn it on, employers' job pages through Firecrawl. Use it for your own job search and respect the sites' terms.
 - **People and contacts** are real people, and their profile data comes from a third-party source that can be out of date. Keep what you store to what you need, don't share it, and delete
   it when you're done (`people/<you>/data/people.json` and `outreach.json`). In the EU, GDPR applies to you as the person keeping it.
 - **Check everything before you send it.** The picks and drafts are suggestions; the model can be wrong.
@@ -180,7 +181,8 @@ addresses and never sends anything**. The page shows the drafts; you decide whet
 
 ```
 radar/            the app (app.py), the CLI, and the Claude API steps (read CV, classify, pick + tailor, contacts)
-radar/web_jobs.py optional second job source (Firecrawl)
+radar/open_jobs.py free job source: employers' hiring systems (public dataset, read with DuckDB)
+radar/web_jobs.py optional job source (Firecrawl)
 radar/people.py   people at each pick's company, or in similar work elsewhere (treg)
 engine/match.py   the match matrix
 engine/requirements.py   what an ad asks for, compared with the CV (text rules, no AI)

@@ -395,6 +395,8 @@ def pick_system(per, pdf_mode=True):
 Choose from the shortlist only, by id. One role per company across all picks. Prefer: strong fit with what the CV shows,
 a level that suits the person, the kind of employer and the priorities they asked for, decent pay, languages they speak.
 Work in any field and country: judge fit from the CV and the posting, not from a fixed list of job types.
+must_haves was read from the ad by simple rules that misread about 1 in 15: use it to spot gaps, check it against the posting
+and the CV, and between similar jobs prefer the one where the CV shows more of what is asked. A few gaps are normal.
 Never pick a posting by a recruiter, staffing firm or job board hiring for an unnamed client; a few may slip into the shortlist.
 Rank 1 = best in that area. For each pick:
 - reasons: exactly 3 short sentences, each tying something specific in the posting to something specific in the CV.
@@ -434,7 +436,7 @@ def pick(pdir):
                                      "location": r["location"], "stage": r["ctype"], "score": r["score"],
                                      "headcount": g.get("employees"), "growth_12m_pct": g.get("growth_12m_pct"),
                                      "match_matrix": r.get("match"),
-                                     "salary_eur_k": r.get("salary_eur_k"), "posting": r["desc"]}, ensure_ascii=False))
+                                     "salary_eur_k": r.get("salary_eur_k"), "must_haves": r.get("must_haves"), "posting": r["desc"]}, ensure_ascii=False))
     if U:
         cvtxt = "CV pieces (id, list, heading, lines, text), one JSON per line:\n" + "\n".join(
             json.dumps([x["id"], x["list"], x["under"], x["lines"], x["text"]], ensure_ascii=False) for x in rows)

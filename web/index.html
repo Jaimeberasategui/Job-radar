@@ -315,7 +315,7 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let BUCK=[["spain","Spain"],["europe","Europe"],["remote","Remote or hybrid"]];
 const OWN={high:"Decides this hire",medium:"Likely involved",low:"May be involved"};
 const own=v=>OWN[String(v||"").split("-")[0]]||"";
-const CATN={Hybrid:"Tech × business",Operations:"Operations",Product:"Product",Developer:"Developer"};
+const CATN={Hybrid:"Tech × business"}; // the other kinds of role are shown under their own names
 // in the local app the page lives at /p/<name>/, and the tracker is also saved to people/<name>/data/tracker.json
 const SLUG=(location.pathname.match(/^\/p\/([a-z0-9][a-z0-9_-]{0,40})\//)||[])[1]||"";
 const TKEY=SLUG?"sjr:tracker:"+SLUG:"sjr:tracker:v1";
@@ -552,7 +552,7 @@ function reqHTML(j){const r=j&&j.reqs;if(!r)return "";
   return `<details class="req"><summary>${r.status==="ok"?`Your CV covers ${r.met} of ${r.total} must-haves`:"See the few requirements we could check"}</summary>${list("Must-haves",true)}${list("Nice to have",false)}<p>Checks skills, languages, degree and years of experience. Soft skills and unusual requirements aren't checked, so read the ad too. This isn't your chance of being hired.</p></details>`}
 function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
-  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
+  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
   ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
   ${reqHTML(j)}
   <div class="acts">${t?cvBtn(t):""}
@@ -645,7 +645,9 @@ function renderList(){
   if(/^#(all|saved)$/.test(location.hash))SAVED=location.hash==="#saved"; // other # links jump to a section and leave this choice alone
   const sv=SAVED;
   $("#tabAll").setAttribute("aria-current",sv?"false":"page");$("#tabSaved").setAttribute("aria-current",sv?"page":"false");
-  $("#cats").innerHTML=Object.keys(CATN).map(c=>`<button type="button" class="chip" data-cat="${c}" aria-pressed="${F.cats.includes(c)}">${CATN[c]} <small>${data.jobs.filter(j=>j.category===c&&pass(j,true)).length}</small></button>`).join("");
+  const n={};for(const j of data.jobs)if(j.source!=="firecrawl"&&j.category)n[j.category]=(n[j.category]||0)+1;
+  const cats=Object.keys(n).sort((a,b)=>n[b]-n[a]);F.cats=F.cats.filter(c=>c in n); // a filter kept from another search must not hide everything
+  $("#cats").innerHTML=cats.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${F.cats.includes(c)}">${esc(CATN[c]||c)} <small>${data.jobs.filter(j=>j.category===c&&pass(j,true)).length}</small></button>`).join("");
   let L=sv?savedList():data.jobs.filter(j=>pass(j)&&track[j.id]?.status!=="dismissed");
   L.sort(F.sort==="new"?(a,b)=>(b.posted||"").localeCompare(a.posted||""):F.sort==="co"?(a,b)=>a.company.localeCompare(b.company):(a,b)=>(b.score||0)-(a.score||0));
   $("#count").textContent=sv?`${L.length} saved or tracked`:`${L.length} roles`;
@@ -653,7 +655,7 @@ function renderList(){
   $("#list").innerHTML=L.length?L.slice(0,SHOWN).map(j=>{const c=CO.get(j.company)||{name:j.company,logo:j.logo};const tr=track[j.id]||{};
     return `<article class="job" data-id="${esc(j.id)}">${logo({...c,top:null},"lg","button",`type="button" data-rep="${esc(j.company)}" aria-label="${esc(j.company)} report"`)}<div>
     <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""}</h3>
-    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,j.source==="web"?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
+    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
     <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
     ${reqHTML(j)}
     <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button></div></div>

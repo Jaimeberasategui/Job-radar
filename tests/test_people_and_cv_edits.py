@@ -295,7 +295,7 @@ class SearchOrder(unittest.TestCase):
     """The whole search with stand-ins for every step: what may overlap does, and what needs an earlier result waits for it."""
 
     def run_it(self, fail=None):
-        from radar import __main__ as cli, web_jobs
+        from radar import __main__ as cli, open_jobs, web_jobs
         d = Path(tempfile.mkdtemp())
         for f, doc in (("data/profile.json", {}), ("data/shortlist.json", {}), ("data/top15.json", [{"id": "j1", "rank": 1}])):
             dump(d / f, doc)
@@ -314,6 +314,7 @@ class SearchOrder(unittest.TestCase):
                 return result
             return go
         fakes = {"radar.__main__.pdir_of": lambda n: d, "radar.__main__.engine": step("engine"), "radar.web_jobs.enabled": lambda: True,
+                 "radar.open_jobs.enabled": lambda: True, "radar.open_jobs.fetch": step("open", "found"), "radar.open_jobs.add_open_jobs": step("add open"),
                  "radar.web_jobs.fetch_pages": step("web", "pages"), "radar.web_jobs.add_web_jobs": step("add web"), "radar.steps.classify": step("classify"),
                  "radar.steps.pick": step("pick"), "radar.steps.contacts": step("contacts"), "radar.people.find": step("people"), "radar.people.picks_of": lambda p: []}
         with contextlib.ExitStack() as s:
@@ -326,9 +327,9 @@ class SearchOrder(unittest.TestCase):
     def test_independent_steps_overlap_and_the_rest_wait(self):
         at = self.run_it()
         overlap = lambda a, b: at("start " + a) < at("end " + b) and at("start " + b) < at("end " + a)  # noqa: E731
-        self.assertTrue(overlap("fetch_jobs.py", "web"))
+        self.assertTrue(overlap("fetch_jobs.py", "web") and overlap("fetch_jobs.py", "open"))
         self.assertTrue(overlap("cv_render.py", "people") and overlap("cv_render.py", "contacts"))
-        for first, then in (("fetch_jobs.py", "add web"), ("web", "add web"), ("add web", "build.py --candidates"), ("pick", "cv_render.py"), ("pick", "people"),
+        for first, then in (("fetch_jobs.py", "add open"), ("open", "add open"), ("add open", "add web"), ("fetch_jobs.py", "add web"), ("web", "add web"), ("add web", "build.py --candidates"), ("pick", "cv_render.py"), ("pick", "people"),
                             ("contacts", "outreach_render.py"), ("people", "build.py"), ("cv_render.py", "build.py")):
             self.assertLess(at("end " + first), at("start " + then), f"{first} before {then}")
 

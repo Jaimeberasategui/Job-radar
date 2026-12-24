@@ -57,9 +57,9 @@ SKILLS = [
     ("Lean / Six Sigma", "lean", r"six sigma|lean manufacturing|lean management|kaizen"),
     ("Supply chain / logistics", "supply", r"supply chain|logistics|logística|logistique|logistik|procurement|(?<!data )warehousing|warehouse (?:management|operations|experience)|inventory management"),
     ("Financial modelling", "finance", r"financial model\w*|modelización financiera|valuation|dcf"),
-    ("Accounting", "accounting", r"accounting|contabilidad|comptabilité|buchhaltung|contabilità|bookkeeping|ifrs|gaap|month-end clos\w+"),
+    ("Accounting", "accounting", r"accounting(?! (?:system|software|tool|package)s?)|contabilidad|comptabilité|buchhaltung|contabilità|bookkeeping|ifrs|gaap|month-end clos\w+"),
     ("Audit", "accounting", r"(?:external|internal|financial|statutory|senior) audit\w*|auditing|audit (?:experience|firm)|auditoría"), ("Tax", "accounting", r"tax(?:ation)?|fiscalidad|steuerrecht"),
-    ("Budgeting / forecasting", "finance", r"budgeting|forecasting|fp&a|presupuest\w+"),
+    ("Budgeting / forecasting", "finance", r"budgeting|(?<!production )(?<!demand )forecasting|fp&a|presupuest\w+"),
     ("ACCA / CPA / CFA", "fin_cert", r"acca|cpa|cfa|cima"),
     ("Sales experience", "sales", r"(?:b2b |saas |inside |direct |consultative )?sales (?:experience|role|background|environment)|experience (?:in|with) (?:b2b |saas |direct )?(?:sales|selling)(?! (?:tools?|data|teams?|operations|ops))|cold[- ]calling|prospecting|lead generation|experiencia (?:en ventas|comercial)|vertriebserfahrung|expérience commerciale"),
     ("Account management", "sales", r"account management|key accounts?|customer success|gestión de cuentas"),
@@ -71,7 +71,7 @@ SKILLS = [
     ("Content / copywriting", "content", r"copywriting|content (?:creation|marketing|writing)|redacción"),
     ("Market research", "research", r"market research|estudios? de mercado|investigación de mercados?|competitive analysis"),
     ("Figma", "design", r"figma"), ("Adobe Creative Suite", "design", r"photoshop|illustrator|indesign|adobe (?:creative|cc)\w*|premiere"),
-    ("UX design", "ux", r"ux(?:/ui)?|user research|user experience design|wireframes?"),
+    ("UX design", "ux", r"ux(?:/ui)?(?!-friendly)|user research|user experience design|wireframes?"),
     ("AutoCAD / CAD", "cad", r"auto ?cad|solidworks|catia|revit|cad"),
     ("Recruitment", "hr", r"recruit(?:ment|ing) experience|talent acquisition|selección de personal|experience in (?:recruitment|hr)"),
     ("Payroll", "hr", r"payroll|nóminas?|lohnabrechnung"), ("Labour law", "law", r"labou?r law|employment law|derecho laboral|arbeitsrecht"),
@@ -115,18 +115,21 @@ NEED_LINE = (r"requir|must have|you have|you've|experience (?:in|with|of|as)|yea
 NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "ten": 10,
        "dos": 2, "tres": 3, "cinco": 5, "zwei": 2, "drei": 3, "fünf": 5, "deux": 2, "trois": 3, "cinq": 5, "twee": 2, "drie": 3, "vijf": 5}
 BOILERPLATE = (r"\brace\b|religion|equal opportunit|applicants will|without regard|convenio colectivo|have trusted|discriminat|"
-               r"interest in|willing\w* to learn|years? (?:as|of being) (?:a|the) (?:leader|company)")
+               r"^whether it's .*\bour\b|kollektivvertrag|mindestentgelt|bewerber:innen-auszug|^focus on:|\bteam is responsible for\b|^mehr infos|^more info|interest in|willing\w* to learn|years? (?:as|of being) (?:a|the) (?:leader|company)")
 # skills named in passing: "from logistics to spreadsheets", "the three of us came from sales", "here, you get to ..."
 PASSING = re.compile(r"\bfrom (?:\w+ ){1,3}to \w+|.*\b(?:of us (?:came|come)|our (?:team|founders?) (?:came|comes?)) from\b.*|.*\byou(?:'ll| will)? get (?:access )?to\b.*|.*\byou (?:don't|do not|won't) need (?!to\b).*|.*\beven if you(?:'ve| have)? never\b.*", re.I | re.S)
 YEARS = re.compile(r"(?<![\w.,])(\d{1,2}|%s)\s*(?:\+|plus)?\s*(?:(?:-|–|—|to|a|bis|tot|à|or|y)\s*(?:\d{1,2}|%s)\s*\+?\s*)?"
                    r"(?:years?|yrs?|años?|ans|jahren?|anni|anos|jaar)\b" % ("|".join(NUM), "|".join(NUM)), re.I)
 NOT_MY_YEARS = (r"\bup to \d|\bhasta \d|founded|we have|we've|our (?:company|team)|years old|years of age|over the (?:last|past)|years in business|years of history|history of|year contract|leader in|is a (?:company|leading)|with \+\d+ years|"
-                r"fixed[- ]term|within \d|in the next|last \d|past \d|first \d|vesting|working permit|visa|residen|graduat\w+ (?:in|within)|años de edad|garantía")
+                r"fixed[- ]term|within \d|in the next|last \d|past \d|first \d|vesting|working permit|visa|residen|graduat\w+ (?:in|within)|años de edad|garantía|befristet|fixed term|annual leave|holidays?\b|continuous service|length of service|days (?:off|leave)|pension")
 EXP_WORD = r"experien|erfahrung|expérience|esperienz|ervaring|track record|worked|working|background|\bin (?:a|an)\b|as an?\b|\bin\b|\bof\b|\bde\b|\ben\b"
 DEGREE = [("PhD", 4, r"ph\.?d\b|doctorate|doctorado|promotion in"),
           ("Master's degree", 3, r"master['’]s|masters\b|master (?:degree|in\b|or\b)|mestrado|(?:bachelor|grado|licence)\w*(?:['’]s)?[ /,o]+(?:r )?master|\bmsc\b|\bmba\b|máster|bac ?\+ ?5|m\.sc|diplôme d['’]ingénieur|laurea magistrale"),
           ("Bachelor's degree", 2, r"bachelor\w*(?:['’]s)?|\bdegree\b|\bbsc\b|\bba/bs\b|b\.sc|undergraduate|university (?:education|graduate)|grado (?:en|universitario)|"
                                    r"titulaci[oó]n universitaria|licenciatura|licenciad|diplomad|graduad[oa] en|studium|hochschulabschluss|bac ?\+ ?[34]|laurea|\bhbo\b|\bwo[- ]niveau")]
+# short forms people write on a CV; too loose for an ad ("Scrum Master", "licence to operate")
+CV_DEGREE = [("", 3, r"\bmaster\b|\bm\.?tech\b|\bm\.?eng\b|\bm\.?a\.?(?= |,|$)|\bmagister\b|\bmestre\b|\blaurea magistrale\b|\bdipl\.-ing"),
+             ("", 2, r"\bb\.?tech\b|\bb\.?eng\b|\bb\.?com\b|\bb\.?a\.?(?= |,|$)|\bllb\b|\blicence\b|\bbacharel\w*|\bgrado\b|\blicenciatura\b")]
 RELATED = (r"related|similar|equivalent|relevant|any (?:field|discipline)|or other|comparable|quantitative|afin|similares|relacionad|vergleichbar|"
            r"équivalent|affini|etc")
 FIELDS = {
@@ -142,6 +145,18 @@ AD_LANG = {"de": r"\b(und|wir|für|mit|deine|unser|erfahrung|kenntnisse|oder|bei
            "it": r"\b(della|sono|nella|degli|delle|siamo|esperienza|che|gli|di)\b", "pt": r"\b(você|não|para|uma|dos|nossa|experiência|em|são|com)\b",
            "fr": r"\b(nous|vous|les|des|une|dans|notre|votre|avec|pour)\b", "es": r"\b(los|las|una|para|con|nuestro|experiencia|del|por|que)\b"}
 LANG_LABEL = {c: n.split("|")[0].title() for c, n in LANG_NAMES.items()}
+
+
+# a job someone has held says more than the words "experience in ..."
+CV_TITLES = [
+    ("Sales experience", r"\b(?:account executive|sales (?:representative|manager|executive|associate|director|consultant|development)|[sb]dr|key account manager|"
+                         r"comercial|vendedora?|ejecutiv[oa] de ventas|vertriebs\w*|commercial[e]? (?:btob|terrain|sédentaire)|venditore)\b"),
+    ("Account management", r"\b(?:key )?account manager\b|customer success manager"),
+    ("Accounting", r"\b(?:accountant|contable|contadora?|buchhalter\w*|comptable|contabile|bookkeeper)\b"),
+    ("Customer service", r"\b(?:customer (?:service|support) \w+|atención (?:al público|telefónica)|receptionist|recepcionista|réceptionniste)\b"),
+    ("Project management", r"\bproject manager\b|jefe de proyecto|chef de projet|projektleiter\w*|project lead"),
+    ("Recruitment", r"\b(?:recruiter|talent acquisition \w+)\b"), ("Consulting", r"\bconsultant\b|\bconsultora?\b|\bberater\w*"),
+]
 
 
 def cv_facts(cv, profile):
@@ -166,10 +181,13 @@ def cv_facts(cv, profile):
             edu += got
     text = "\n".join(parts)
     skills = {label for label, _, rx in SKILL_RX if rx.search(text)}
+    skills |= {label for label, rx in CV_TITLES if re.search(rx, text, re.I)}
     skills |= {i for s in list(skills) for i in IMPLIES.get(s, [])}
     etext = " \n".join(edu)
-    level = max([n for _, n, rx in DEGREE if re.search(rx, etext, re.I)] or [0])
-    return {"skills": skills, "languages": set(profile.get("languages") or []), "years": profile.get("years_experience") or 0,
+    level = max([n for _, n, rx in DEGREE + CV_DEGREE if re.search(rx, etext, re.I)] or [0])
+    letters = re.findall(r"[^\W\d_]", text)
+    latin = sum(c < "\u0250" for c in letters) > 0.7 * len(letters) if letters else False
+    return {"readable": latin, "skills": skills, "languages": set(profile.get("languages") or []), "years": profile.get("years_experience") or 0,
             "degree": level, "fields": {f for f, rx in FIELDS.items() if re.search(rx, etext, re.I)}}
 
 
@@ -234,19 +252,37 @@ def requirement_lines(desc):
     return out
 
 
+# "teams such as Sales and Account Management", "avec les équipes Customer Success": people you work with, not a skill to have
+TEAMS = re.compile(r"\b(?:teams?|équipes?|equipos?|departments?|departamentos?|stakeholders|colleagues|abteilungen)\b[^.;:]{0,45}$", re.I)
+TEAM_AFTER = re.compile(r"^[^.;:]{0,30}\b(?:teams?|departments?|stakeholders|colleagues)\b", re.I)
+WITH = re.compile(r"\b(?:with|across|alongside|between|avec|entre|con|mit|support(?:ing)?|partner\w*)\b", re.I)
+ROLE_FAMILIES = {"sales", "service", "marketing", "finance", "accounting", "supply", "hr", "law", "design", "ux"}
+SUBJECTS = re.compile(r"\b(?:physics|mathematics|maths|econometrics|economics|computer science|engineering|statistics|quantitative finance|"
+                      r"mathematik|physik|informatik|matemáticas|física|informática|estadística|mathématiques|physique|statistiques)\b", re.I)
+
+
+def _named_in_passing(said, start, end, fam):
+    if fam in ("consulting", "marketing", "finance", "supply") and re.search(r"\b(?:student|studies|studying|studium|étudiant\w*|estudiante)\b", said, re.I):
+        return True  # what you study, not what you have done
+    if fam in ROLE_FAMILIES and WITH.search(said[:start]) and (TEAMS.search(said[:start]) or TEAM_AFTER.search(said[end:])):
+        return True
+    # a list of degree subjects: "Econometrics, Physics, Mathematics, Statistics"
+    return fam == "analysis" and len({x.lower() for x in SUBJECTS.findall(said)}) >= 3
+
+
 def _skill_items(line, must, facts):
     found = []
     said = PASSING.sub(lambda m: " " * len(m.group()), line)  # blanked, so positions stay the same
     for label, fam, rx in SKILL_RX:
         m = rx.search(said)
-        if m:
+        if m and not _named_in_passing(said, m.start(), m.end(), fam):
             found.append((m.start(), m.end(), label))
     found.sort()
     labels = [f[2] for f in found]
     # "CRM (Salesforce or HubSpot)", "BI tools such as Tableau": the general word is covered by the named tools
     if len(labels) > 1:
         fams = [FAMILY[x] for x in labels]
-        found = [f for f in found if not (f[2] in ("CRM", "BI tools", "ERP", "Microsoft Office") and fams.count(FAMILY[f[2]]) > 1)]
+        found = [f for f in found if not (f[2] in ("CRM", "BI tools", "ERP", "Microsoft Office", "ETL") and fams.count(FAMILY[f[2]]) > 1)]
     groups = []
     for f in found:
         between = re.sub(r"and/or|y/o|e/o", "/", line[groups[-1][-1][1]:f[0]], flags=re.I) if groups else ""
@@ -264,6 +300,8 @@ def _skill_items(line, must, facts):
         names = list(dict.fromkeys(f[2] for f in g))
         if any(n in facts["skills"] for n in names):
             status = "met"
+        elif "Microsoft Office" in names and facts["skills"] & {"Excel", "PowerPoint"}:
+            status = "close"
         elif {FAMILY[n] for n in names} & {FAMILY[s] for s in facts["skills"]}:
             status = "close"
         else:
@@ -281,6 +319,23 @@ def _line_items(line, must, facts, company=""):
     return items
 
 
+def _language_groups(langs, low):
+    """[(position, code)] -> groups where one is enough. "Italian or French, and English" is [[it, fr], [en]]."""
+    if re.search(r"\bone of\b|at least one|\banother\b", low):
+        return [[c for _, c in langs]]
+    groups = []
+    for n, (pos, code) in enumerate(langs):
+        between = low[langs[n - 1][0]:pos] if n else ""
+        joined = re.search(r"\b(?:and|y|e|et|und|en|sowie|as well as|plus)\b|[&;.+]", between)
+        rest = re.split(r"\b(?:and|y|et|und|sowie)\b", low[pos:])[0]
+        comma_list = "," in between and re.search(r"\b(?:or|o|oder|ou|of)\b", rest)
+        if n and not joined and (re.search(r"\b(?:or|o|oder|ou|of)\b|/", between) or comma_list):
+            groups[-1].append(code)
+        else:
+            groups.append([code])
+    return groups
+
+
 def _clause_items(line, must, facts):
     low, items = line.lower(), []
     if not re.search(NOT_MY_YEARS, low):
@@ -294,9 +349,7 @@ def _clause_items(line, must, facts):
     langs = [(m.start(), c) for c, names in LANG_NAMES.items() for m in [re.search(r"\b(%s)\b" % names, low)] if m]
     sending_cv = re.search(r"\b(submit\w*|apply|application|cv|résumé|resume)\b", low) and not re.search(r"fluen|native|proficien", low)
     if langs and not sending_cv and (re.search(LANG_CUE, low) or len(line) < 45):
-        langs = [c for _, c in sorted(langs)]
-        either = len(langs) > 1 and re.search(r"\b(or|o|oder|ou)\b|/|one of|at least one|another", low)
-        for group in ([langs] if either else [[c] for c in langs]):
+        for group in _language_groups(sorted(langs), low):
             hit = any(c in facts["languages"] for c in group)
             items.append({"kind": "language", "label": " or ".join(LANG_LABEL[c] for c in group), "codes": group, "must": must,
                           "status": "met" if hit else "missing", "ask": line})
@@ -350,6 +403,26 @@ def compare(job, facts):
     must = [i for i in items if i["must"] and i["status"] != "unclear"]
     return {"status": "ok" if len(must) >= 3 else "few", "met": sum(i["status"] == "met" for i in must), "total": len(must),
             "items": items, "unchecked": unchecked}
+
+
+def rank_points(r, facts):
+    """Points for the "fits your CV" score, -20 to +12, from the share of skills and degrees asked that the CV shows ("close"
+    counts half). None when too little could be checked. Years and languages are scored on their own already.
+    Kept small on purpose: about 1 in 15 requirements is misread."""
+    must = [i for i in r["items"] if i["must"] and i["kind"] in ("skill", "degree") and i["status"] != "unclear"]
+    if not facts.get("readable") or len(must) < 3:
+        return None
+    share = sum({"met": 1, "close": 0.5}.get(i["status"], 0) for i in must) / len(must)
+    return max(-20, min(12, round((share - 0.6) * 40)))
+
+
+def digest(job, size=1800):
+    """What the picking step reads: the start of the ad and its requirements, which often come after the first 1,800 characters."""
+    desc = re.sub(r"\s+", " ", job.get("description") or "")
+    if len(desc) <= size:
+        return desc
+    asks = " | ".join(line for line, _ in requirement_lines(job.get("description")))[:size // 2]
+    return desc[:size - len(asks) - 20].rstrip() + (" ... REQUIREMENTS: " + asks if asks else "")
 
 
 def job_key(j):

@@ -1,4 +1,6 @@
 anthropic>=0.111.0
 pymupdf>=1.24
+# Free search of employers' hiring systems (radar/open_jobs.py). Without it, the search uses LinkedIn only.
+duckdb>=1.4
 # Only for rebuilding the map files (engine/build_geo.py):
 # shapely>=2.0

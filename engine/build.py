@@ -28,6 +28,7 @@ LOC = {l["label"]: l for l in P["locations"]}
 PREF = prefs(P)
 WEIGHTS = weights(PREF)
 STEMS = role_stems(PREF["roles"])
+FACTS = requirements.cv_facts(_load(DATA / "cv_base.json", {}), P)
 SHARED_FILES = {"companies.json", "growth.json", "salary.json"}
 
 
@@ -80,7 +81,8 @@ NEED = (r"(fluent|native|excellent|proficient|business[- ]level|full professiona
         r"nativo|nativa|fluido|fluida|dominio|imprescindible|obligatorio|required|mandatory|exigé|obrigatório)")
 AFTER = (r"(fluent|fluency|native|c1|c2|required|mandatory|essential|obligatorio|imprescindible|zwingend|exigé|obrigatório|"
          r"fluido|fluida|courant|fließend|nativo|nativa|verhandlungssicher)")
-LANG_GATE = [(r"%s[^.]{0,40}\b(%s)\b|\b(%s)\b[^.]{0,25}%s" % (NEED, names, names, AFTER), "needs " + names.split("|")[0].title())
+NAMED = re.compile(r"\b(?:%s)\b" % "|".join(n for c, n in LANG_NAMES.items() if c not in P.get("languages", [])))
+LANG_GATE = [(r"%s[^.]{0,40}\b(%s)\b|\b(%s)\b[^.]{0,25}%s" % (NEED, names, names, AFTER), "needs " + names.split("|")[0].title(), set(names.split("|")))
              for code, names in LANG_NAMES.items() if code not in P.get("languages", [])]
 GERMAN_WORDS = r"\b(und|wir|sie|für|mit|deine|unser|erfahrung|kenntnisse)\b"
 DUTCH_WORDS = r"\b(jij|wij|voor|ervaring|kennis|onze|bent|werkzaamheden)\b"
@@ -202,8 +204,9 @@ def score(job, companies, growth):
                 why.append(label)
     cv += min(fit, 20) * 2
     gated = False
-    for rx, label in LANG_GATE:
-        if re.search(rx, dl):
+    named = set(NAMED.findall(dl))  # only the languages an ad mentions need the slower check
+    for rx, label, names in LANG_GATE:
+        if names & named and re.search(rx, dl):
             cv -= 45; gated = True; why.insert(0, label); break
     else:
         sample = dl[:1500]
@@ -211,6 +214,14 @@ def score(job, companies, growth):
             cv -= 35; gated = True; why.insert(0, "posting in German")
         elif "nl" not in P.get("languages", []) and len(re.findall(DUTCH_WORDS, sample)) > 10:
             cv -= 35; gated = True; why.insert(0, "posting in Dutch")
+    # what the ad says it needs, against what the CV shows
+    cv = clamp(cv)
+    # (skipped where it can't matter: outside the person's roles, or in a language they don't speak)
+    needs = requirements.compare(job, FACTS) if cat != "Other" and not gated else None
+    pts = requirements.rank_points(needs, FACTS) if needs else None
+    if pts is not None:
+        cv += pts
+        why.append(f"CV shows {needs['met']} of {needs['total']} must-haves")
     # role
     role = role_score(title, desc, cat, STEMS)
     name = job.get("company") or ""
@@ -270,6 +281,15 @@ def score(job, companies, growth):
     return clamp(s), cat, ctype, why, remote, hybrid, yrs, sal, m
 
 
+def must_haves(j):
+    r = requirements.compare(j, FACTS)
+    must = [i for i in r["items"] if i["must"]]
+    if not must or not FACTS["readable"]:
+        return None
+    return {"on_cv": [i["label"] for i in must if i["status"] == "met"], "close": [i["label"] for i in must if i["status"] == "close"],
+            "not_on_cv": [i["label"] for i in must if i["status"] == "missing"]}
+
+
 def scored_jobs():
     raw = load("raw.json", None)
     companies, growth = load("companies.json", {}), load("growth.json", {})
@@ -311,7 +331,7 @@ def main():
                           "location": j.get("location"), "region": j.get("region"), "ctype": r["ctype"],
                           "domain": (companies.get(j.get("company") or "") or {}).get("domain"),
                           "salary_eur_k": r["sal"], "why": r["why"], "match": r["m"],
-                          "desc": re.sub(r"\s+", " ", j.get("description") or "")[:1800], "url": j.get("url")})
+                          "must_haves": must_haves(j), "desc": requirements.digest(j), "url": j.get("url")})
         (DATA / "shortlist.json").write_text(json.dumps(short, ensure_ascii=False, indent=1), encoding="utf-8")
         for k, v in short.items():
             print(f"[{k}]")
@@ -345,7 +365,7 @@ def main():
             "desc": re.sub(r"\s+", " ", j.get("description") or "")[:900],
             "first_seen": first, "is_new": first == today,
         })
-    requirements.attach(out, raw["jobs"], requirements.cv_facts(load("cv_base.json", {}), P))
+    requirements.attach(out, raw["jobs"], FACTS)
     (DATA / "seen.json").write_text(json.dumps(seen, indent=0), encoding="utf-8")
     payload = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),

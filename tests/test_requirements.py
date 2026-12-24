@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from requirements import attach, compare, cv_facts  # noqa: E402
+from requirements import attach, compare, cv_facts, digest, rank_points  # noqa: E402
 
 CV = {"sections": [
     {"id": "education", "title": "Education", "entries": [{"sub": "Bachelor in Economics and Data", "right": "Graduated 2026"}]},
@@ -130,6 +130,64 @@ class Requirements(unittest.TestCase):
             site = json.loads((d / "site" / "jobs.json").read_text(encoding="utf-8"))
             self.assertEqual((site["jobs"][0]["score"], site["top15"]), (80, [{"id": "1"}]))
             self.assertEqual((site["jobs"][0]["reqs"]["met"], site["jobs"][0]["reqs"]["total"]), (2, 3))
+
+
+class SecondHandCheck(unittest.TestCase):
+    """Mistakes found by reading 300 requirements from ads in twelve fields."""
+
+    def labels(self, line):
+        return {k: v[0] for k, v in read(line)[0].items()}
+
+    def test_teams_you_work_with_are_not_skills(self):
+        for line in ("You have driven change across teams you did not manage, such as Sales, Account Management or Product",
+                     "Tu es à l'aise pour travailler avec des personas, des équipes Sales et Customer Success."):
+            self.assertNotIn("Account management", self.labels(line), line)
+        self.assertIn("Account management", self.labels("Experience in account management"))
+
+    def test_leave_and_contract_length_are_not_experience(self):
+        for line in ("20 Days Annual Leave - Increasing to 25 days after 3 years of continuous service.",
+                     "wir bieten dir zunächst eine auf 2 Jahre befristete Position in Vollzeit an"):
+            self.assertFalse([k for k in self.labels(line) if "year" in k], line)
+
+    def test_degree_subjects_are_not_skills(self):
+        self.assertNotIn("Statistics", self.labels("A quantitative background such as Econometrics, Physics, Mathematics, Statistics"))
+        self.assertIn("Statistics", self.labels("Solid knowledge of statistics"))
+
+    def test_and_or_between_languages(self):
+        self.assertEqual(self.labels("Native or C2 Italian and strong English."), {"Italian": "missing", "English": "met"})
+        self.assertEqual(self.labels("Fluent in English, French or German"), {"English or French or German": "met"})
+        self.assertEqual(self.labels("Fluent in English and French or German"), {"English": "met", "French or German": "missing"})
+
+    def test_a_job_held_counts_as_experience(self):
+        f = cv_facts({"sections": [{"id": "experience", "title": "Experience", "text": "Account Executive, Acme"}]}, {})
+        self.assertIn("Sales experience", f["skills"])
+
+    def test_short_degree_names_on_a_cv(self):
+        for text, level in (("Master Marketing et Communication", 3), ("B.Tech, Engineering Physics", 2), ("Grado en ADE", 2)):
+            self.assertEqual(cv_facts({"sections": [{"id": "education", "title": "Education", "text": text}]}, {})["degree"], level, text)
+
+
+class Ranking(unittest.TestCase):
+    def points(self, *lines, facts=FACTS):
+        return rank_points(compare({"description": INTRO + "\n\nRequirements\n" + "\n".join("- " + x for x in lines)}, facts), facts)
+
+    def test_more_of_what_is_asked_means_more_points(self):
+        full = self.points("Python", "SQL", "Power BI", "Bachelor's degree")
+        half = self.points("Python", "SQL", "Salesforce", "Payroll experience")
+        none = self.points("Salesforce", "Payroll experience", "AutoCAD", "Java")
+        self.assertTrue(12 == full > half > none == -20, (full, half, none))
+
+    def test_too_little_to_go_on_changes_nothing(self):
+        self.assertIsNone(self.points("Python", "Fluent German", "10 years of experience"))
+
+    def test_a_cv_the_rules_cannot_read_is_not_marked_down(self):
+        arabic = cv_facts({"sections": [{"id": "all", "title": "", "text": "محاسبة بخبرة خمس سنوات في شركات التجزئة والمقاولات Excel"}]}, {})
+        self.assertIsNone(self.points("Salesforce", "Payroll experience", "AutoCAD", "Java", facts=arabic))
+
+    def test_requirements_late_in_a_long_ad_reach_the_picking_step(self):
+        text = digest({"description": INTRO * 12 + "\n\nRequirements\n- Fluent Klingon and Python"})
+        self.assertIn("Klingon", text)
+        self.assertLessEqual(len(text), 1800)
 
 
 if __name__ == "__main__":
