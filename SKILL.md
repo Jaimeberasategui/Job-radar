@@ -28,18 +28,19 @@ Run Python as `python -I engine/<script>.py --person <slug>` from ~/job-radar.
 3. **cv_base.json** (data/): a word-for-word structured copy of the CV with its style (font, page size, margins,
    sizes measured from the PDF) - see the docstring of engine/cv_render.py for the schema. Render
    `cv/base.html` once and compare it side by side with the original PDF until it matches.
-4. **Scan:** `fetch_jobs.py` (LinkedIn via treg) -> data/raw.json, data/unknown_companies.json.
+4. **Scan:** `python -m radar run <name>` does this from employers' own pages (radar/open_jobs.py) -> data/raw.json.
+   LinkedIn (`fetch_jobs.py`) only with RADAR_LINKEDIN=1 and only for the person's own use: LinkedIn forbids automated copying.
 5. **Classify:** `build.py --candidates` -> data/to_classify.json; add each to shared/companies.json
    as {type: startup|scaleup|corporate|agency|other, note, domain}. Shared, so later people reuse it.
 6. **Research growth:** `build.py --shortlist`, then `research_growth.py` for the shortlisted companies (shared cache).
 7. **Pick 15:** 5 per bucket, one per company, best fit to the CV with written reasons, a growth note and a salary note.
    Save data/top15.json as [{id, bucket, rank, company, title, reasons[], growth_note, salary_note, tailor, tailoring}].
 8. **CVs:** `cv_render.py` -> site/cv/*.html and output/cv/*.pdf. Every PDF must be one page. The earlier search is kept in past/ first.
-9. **People to contact** (Firecrawl, top companies): for each, the hiring manager for the role and their manager
+9. **People to contact** (only with RADAR_CONTACTS=1, off by default: it is personal data). For each top company, the hiring manager for the role and their manager
    (`people_company_search`), verified work email (`people_company_enrich`), one recent post or company news,
    and a short draft in the person's voice. Save data/outreach.json (schema in engine/outreach_render.py);
    `outreach_render.py` writes output/Outreach.md.
-10. **Site:** `build.py` (jobs at the best 50 companies + the 15 picks) -> `enrich_site.py` (office locations, logos;
+10. **Site:** `build.py` (jobs at the best 50 companies + the 15 picks) -> `enrich_site.py` (places, logos;
     look at any new logo before publishing) -> `site.py`. Preview people/<slug>/site/ locally.
 11. **Publish** only if the person wants a link: publish_files from people/<slug>/site (mode replace).
-12. **Report:** the 15 picks with one line each, CV folder, people to contact, what was spent.
+12. **Report:** the 15 picks with one line each, CV folder, what was spent.

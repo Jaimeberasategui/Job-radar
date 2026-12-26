@@ -1,11 +1,11 @@
-"""Free second job source: a public, daily copy of the jobs on employers' own hiring systems (Greenhouse, Lever, Ashby,
+"""The main job source, free: a public, daily copy of the jobs on employers' own hiring systems (Greenhouse, Lever, Ashby,
 Workday, SmartRecruiters, ...). Dataset by Stapply, CC0: https://github.com/kalil0321/ats-scrapers
 
 Finding: DuckDB reads only the title, place and date columns of the hosted files, so the person's searches are never sent
 anywhere. Reading: the ad text comes from each chosen job's own public page, because the text columns are over a gigabyte;
 a page that is gone means the job is closed, so it is left out.
-They join data/raw.json and are scored like every LinkedIn job.
-Any failure here is printed and skipped: the LinkedIn results are never lost. RADAR_OPEN_JOBS=0 turns it off.
+They join data/raw.json and are scored like every other job. Any failure here is printed and skipped.
+RADAR_OPEN_JOBS=0 turns it off.
 """
 import hashlib
 import html
@@ -14,6 +14,7 @@ import json
 import os
 import re
 import socket
+import sys
 import threading
 import time
 import urllib.error
@@ -21,33 +22,27 @@ import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from pathlib import Path
 from urllib.parse import urlparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
+from places import ALSO, COUNTRY, EU, clean_office, office_of  # noqa: E402
+
 BASE = "https://storage.stapply.ai/jobs/v1/{}/jobs.parquet"
-SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "personio", "teamtailor", "recruitee", "workable", "workday"]
-MAX_AGE_DAYS = 30   # LinkedIn covers the last week; employers' pages stay open longer
-MAX_JOBS = 400      # texts read per run, shared between the person's places
+SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "personio", "teamtailor", "recruitee", "workable",
+           "phenom", "eightfold", "softgarden", "join_com", "jazzhr", "talentbrew", "career_site",
+           "workday"]  # last: the biggest list, and the fewest of its ads can be read
+MAX_AGE_DAYS = 30   # employers' pages stay open for weeks
+MAX_JOBS = 800      # texts read per run, shared between the person's places
+MOST = {"workday": 40}  # it soon answers "too many requests"; what it allows is respected
 PER_COMPANY = 4
-SECONDS = 75        # stop reading after this long and keep what arrived
+LISTS = 60          # seconds for the lists of jobs (about 30 on a normal connection); a list that isn't in by then is left out
+SECONDS = 60        # then seconds for the ads themselves, never eaten up by slow lists; what arrived is kept
 
 LEVEL_WORDS = {"junior", "graduate", "entry", "level", "trainee", "associate", "intern", "internship", "early", "career",
                "startup", "startups", "remote", "senior", "becario", "praktikum", "stage", "stagiaire",
                "the", "and", "of", "to", "in", "for", "de", "del", "la", "el", "en", "y", "et", "und", "du", "des", "le", "e", "di", "da", "do"}
 SENIOR = r"\b(senior|snr|sr|lead|head|director|principal|staff|vp|vice president|manager|president)\b"
-EU = ("AT BE BG HR CY CZ DE DK EE ES FI FR GR HU IE IT LT LU LV MT NL PL PT RO SE SI SK").split()
-COUNTRY = {"spain": "ES", "france": "FR", "germany": "DE", "italy": "IT", "portugal": "PT", "netherlands": "NL", "belgium": "BE",
-           "ireland": "IE", "united kingdom": "GB", "switzerland": "CH", "austria": "AT", "sweden": "SE", "norway": "NO",
-           "denmark": "DK", "finland": "FI", "poland": "PL", "czechia": "CZ", "greece": "GR", "luxembourg": "LU", "hungary": "HU",
-           "romania": "RO", "united states": "US", "canada": "CA", "mexico": "MX", "brazil": "BR", "australia": "AU",
-           "new zealand": "NZ", "india": "IN", "singapore": "SG", "japan": "JP", "south africa": "ZA", "united arab emirates": "AE"}
-# the same city in the languages employers write it in (accents are ignored when matching)
-ALSO = [("vienna", "wien"), ("munich", "munchen", "muenchen"), ("cologne", "koln", "koeln"), ("zurich", "zuerich"), ("geneva", "geneve", "genf"),
-        ("seville", "sevilla"), ("lisbon", "lisboa"), ("milan", "milano"), ("rome", "roma"), ("turin", "torino"), ("florence", "firenze"),
-        ("brussels", "bruxelles", "brussel"), ("antwerp", "antwerpen"), ("the hague", "den haag"), ("copenhagen", "kobenhavn"),
-        ("gothenburg", "goteborg"), ("prague", "praha"), ("warsaw", "warszawa"), ("krakow", "cracow"), ("athens", "athina"),
-        ("bucharest", "bucuresti"), ("frankfurt", "frankfurt am main"), ("nuremberg", "nurnberg"), ("mexico city", "ciudad de mexico"),
-        ("a coruna", "la coruna"), ("porto", "oporto"), ("helsinki", "helsingfors"), ("san sebastian", "donostia")]
-
 
 def enabled():
     if os.environ.get("RADAR_OPEN_JOBS") == "0":
@@ -189,8 +184,8 @@ def get(url, accept="text/html"):
         return r.read(3_000_000).decode("utf-8", "replace"), r.geturl()
 
 
-def posting(page):
-    """The description in a page's schema.org JobPosting data, or None."""
+def posting_data(page):
+    """The page's schema.org JobPosting that has a description, or None."""
     for block in re.findall(r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>", page):
         try:
             d = json.loads(block, strict=False)
@@ -199,25 +194,37 @@ def posting(page):
         todo = d if isinstance(d, list) else [d, *(d.get("@graph") or [])] if isinstance(d, dict) else []
         for x in todo:
             if isinstance(x, dict) and "JobPosting" in str(x.get("@type")) and x.get("description"):
-                extra = [x[k] for k in ("responsibilities", "qualifications", "experienceRequirements") if isinstance(x.get(k), str)]
-                return "\n".join([str(x["description"]), *extra])
+                return x
     return None
 
 
+def posting(page):
+    """The description in a page's JobPosting data, or None."""
+    x = posting_data(page)
+    if not x:
+        return None
+    return "\n".join([str(x["description"]), *(x[k] for k in ("responsibilities", "qualifications", "experienceRequirements") if isinstance(x.get(k), str))])
+
+
 def read_ad(r):
-    """The ad's full text from its own page. Three systems keep it out of the page but answer with JSON."""
+    """The ad's full text from its own page, and in r["office"] the street address it gives, if any.
+    Three systems keep the text out of the page but answer with JSON."""
     url, ats = r["url"], r["ats"]
     if ats == "greenhouse" and (m := re.search(r"greenhouse\.io/(?:embed/job_app\?for=)?([\w-]+)/jobs/(\d+)", url)):
         host = "boards-api.eu.greenhouse.io" if ".eu.greenhouse" in url else "boards-api.greenhouse.io"
         return json.loads(get(f"https://{host}/v1/boards/{m[1]}/jobs/{m[2]}", "application/json")[0]).get("content")
     if ats == "smartrecruiters" and (m := re.search(r"smartrecruiters\.com/([^/?]+)/(\d+)", url)):
         d = json.loads(get(f"https://api.smartrecruiters.com/v1/companies/{m[1]}/postings/{m[2]}", "application/json")[0])
+        l = d.get("location") or {}
+        r["office"] = clean_office({"street": l.get("address"), "city": l.get("city"), "postcode": l.get("postalCode"),
+                                    "lat": l.get("latitude"), "lon": l.get("longitude")})
         parts = ((d.get("jobAd") or {}).get("sections") or {}).values()
         return "\n".join(f"<h3>{p.get('title') or ''}</h3>{p.get('text') or ''}" for p in parts if isinstance(p, dict))
     page, final = get(url)
     if ats == "workable" and (m := re.search(r"workable\.com/([^/]+)/j/(\w+)", final)):
         d = json.loads(get(f"https://apply.workable.com/api/v2/accounts/{m[1]}/jobs/{m[2]}", "application/json")[0])
         return "\n".join(d.get(k) or "" for k in ("description", "requirements", "benefits"))
+    r["office"] = office_of(posting_data(page) or {}, r.get("location") or "")
     return posting(page)
 
 
@@ -261,14 +268,15 @@ def read_all(rows, deadline):
 
 def choose(rows, n_places):
     """Newest first, a few per company, the same share for each place; space a place doesn't use goes to the others."""
-    per, seen, queues = defaultdict(int), set(), defaultdict(list)
+    per, seen, queues, ats = defaultdict(int), set(), defaultdict(list), defaultdict(int)
     for r in sorted(rows, key=lambda r: str(r["posted_at"]), reverse=True):
         co = plain(r["company"]).strip()
         key = (plain(r["title"]).strip(), co)
-        if not all(key) or key in seen or per[co] >= PER_COMPANY:
+        if not all(key) or key in seen or per[co] >= PER_COMPANY or ats[r["ats"]] >= MOST.get(r["ats"], MAX_JOBS):
             continue
         seen.add(key)
         per[co] += 1
+        ats[r["ats"]] += 1
         queues[r["place"]].append(r)
     out = []
     while len(out) < MAX_JOBS and any(queues.values()):
@@ -296,7 +304,7 @@ def each(sources, fn, errors):
         except Exception as e:  # noqa: BLE001  one broken file must not lose the others
             errors.append(f"{s}: {type(e).__name__}")
             return s, None
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:  # more at once is no faster and makes a weak connection fail
         return [(s, r) for s, r in pool.map(one, sources) if r]
 
 
@@ -308,17 +316,28 @@ def fetch(P):
         return {"jobs": [], "matched": 0, "unread": {}, "seconds": 0, "errors": [f"hiring systems: {type(e).__name__}"]}
 
 
+def titles_again(source, *rest):
+    """titles(), with a second try if the connection dropped and there is still time."""
+    try:
+        return titles(source, *rest)
+    except Exception as e:  # noqa: BLE001
+        if type(e).__name__ == "InterruptException" or rest[-1] - time.time() < 5:
+            raise
+        time.sleep(1)
+        return titles(source, *rest)
+
+
 def _fetch(P):
     start, errors = time.time(), []
-    deadline = start + SECONDS
+    lists_by = start + LISTS
     where = places(P)
     if not where:
         return {"jobs": [], "matched": 0, "unread": {}, "seconds": 0, "errors": ["none of the places could be looked up"]}
     since = (date.today() - timedelta(days=MAX_AGE_DAYS)).isoformat()
     senior_ok = (P.get("years_experience") or 0) > 3
-    rows = [r for _, rs in each(SOURCES, lambda s: titles(s, where, senior_ok, since, deadline), errors) for r in rs]
+    rows = [r for _, rs in each(SOURCES, lambda s: titles_again(s, where, senior_ok, since, lists_by), errors) for r in rs]
     chosen = choose(rows, len(where))
-    body, failed = read_all(chosen, deadline)
+    body, failed = read_all(chosen, time.time() + SECONDS)
     jobs = []
     for r in chosen:
         if len(text := text_of(body.get(r["url"]))) < 200:
@@ -327,12 +346,13 @@ def _fetch(P):
                      "title": html.unescape(r["title"]).strip(), "company": html.unescape(r["company"]).strip(),
                      "location": (r["location"] or "") + (" (remote)" if r["is_remote"] else ""), "region": where[r["place"]]["label"],
                      "posted_on": str(r["posted_at"])[:10], "salary": salary_text(r), "employment_type": r["employment_type"],
-                     "seniority": None, "industries": None, "description": text[:12000], "queries": []})
+                     "seniority": None, "industries": None, "description": text[:12000], "queries": [],
+                     "country": r["country_iso"], "office": r.get("office")})
     return {"jobs": jobs, "matched": len(rows), "unread": failed, "seconds": round(time.time() - start, 1), "errors": errors}
 
 
 def add_open_jobs(pdir, found):
-    """Add them to data/raw.json, leaving out jobs LinkedIn already gave."""
+    """Add them to data/raw.json, leaving out jobs another source already gave."""
     from .steps import load, save
     raw = load(pdir / "data" / "raw.json")
     raw["jobs"] = [j for j in raw["jobs"] if j.get("source") != "open"]

@@ -336,13 +336,12 @@ def picks_of(pdir, ids=None):
     data, shared = pdir / "data", ROOT / "shared"
     top = load(data / "top15.json", [])
     cos, growth = load(shared / "companies.json", {}), load(shared / "growth.json", {})
-    offices = {k.split("|")[0]: v.get("website") for k, v in load(shared / "offices.json", {}).items() if v.get("website")}
     listed = [r for rows in load(data / "shortlist.json", {}).values() for r in rows]
     site = load(pdir / "site" / "jobs.json", {}) or {}  # has every job's place, also when the shortlist is from a later search
     where = {r["id"]: r["location"] for r in [*site.get("jobs", []), *listed] if r.get("location")}
 
     def domain(co):
-        d = (growth.get(co) or {}).get("domain") or (cos.get(co) or {}).get("domain") or _root(offices.get(re.sub(r"[^a-z0-9 ]+", " ", co.lower()).strip()))
+        d = (growth.get(co) or {}).get("domain") or (cos.get(co) or {}).get("domain")
         return "" if re.search(r"(google|linkedin|facebook|instagram|wix|business\.site)\.", d or "") else d or ""
 
     kind = lambda co: (cos.get(co) or {}).get("type", "other")  # noqa: E731

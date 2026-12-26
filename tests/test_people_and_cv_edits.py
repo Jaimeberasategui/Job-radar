@@ -21,6 +21,8 @@ import cvdoc  # noqa: E402
 sys.argv = argv
 from radar import app, llm, people  # noqa: E402
 
+PERSONAL = {"RADAR_CONTACTS": "1", "RADAR_LINKEDIN": "1"}  # both are off unless someone turns them on for themselves
+
 TODAY = date(2026, 12, 1)
 PICK = {"id": "j1", "company": "Acme", "title": "Analyst", "domain": "acme.com", "titles": ["Analyst"], "country": "Spain", "peers": ["peer.com"]}
 
@@ -195,7 +197,7 @@ class Api(unittest.TestCase):
         dump(z / "data/cv_base.json", {"name": "old"})
         (z / "cv.pdf").write_bytes(b"%PDF old")
         self.start = mock.Mock()
-        for p in (mock.patch.object(app, "PEOPLE", self.d), mock.patch.object(app, "start", self.start), mock.patch.dict(app.JOBS, clear=True)):
+        for p in (mock.patch.object(app, "PEOPLE", self.d), mock.patch.object(app, "start", self.start), mock.patch.dict(app.JOBS, clear=True), mock.patch.dict("os.environ", PERSONAL)):
             p.start()
             self.addCleanup(p.stop)
         srv = app.http.server.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
@@ -232,6 +234,12 @@ class Api(unittest.TestCase):
             code, got = self.post("people/zed", {"id": "all"})
         self.assertEqual((code, list(got["people"])), (200, ["j1"]))
         self.assertIn("j1", json.loads((self.z / "site/jobs.json").read_text(encoding="utf-8"))["people"])
+
+    def test_people_cannot_be_looked_up_when_that_is_off(self):
+        with mock.patch.dict("os.environ", {"RADAR_CONTACTS": ""}), mock.patch.object(people, "find") as find:
+            self.assertEqual(self.post("people/zed", {"id": "all"})[0], 403)
+            self.assertEqual(self.post("email/zed", {"id": "j1", "person": "a", "paid": True})[0], 403)
+        find.assert_not_called()
 
     def test_a_missing_folder_is_not_answered_like_an_old_app(self):
         self.assertNotEqual(self.post("people/nobody", {"id": "j1"})[1]["error"], "not found")  # the page reads that as "restart the app"
@@ -294,7 +302,7 @@ class Api(unittest.TestCase):
 class SearchOrder(unittest.TestCase):
     """The whole search with stand-ins for every step: what may overlap does, and what needs an earlier result waits for it."""
 
-    def run_it(self, fail=None):
+    def run_it(self, fail=None, env=PERSONAL):
         from radar import __main__ as cli, open_jobs, web_jobs
         d = Path(tempfile.mkdtemp())
         for f, doc in (("data/profile.json", {}), ("data/shortlist.json", {}), ("data/top15.json", [{"id": "j1", "rank": 1}])):
@@ -314,12 +322,13 @@ class SearchOrder(unittest.TestCase):
                 return result
             return go
         fakes = {"radar.__main__.pdir_of": lambda n: d, "radar.__main__.engine": step("engine"), "radar.web_jobs.enabled": lambda: True,
-                 "radar.open_jobs.enabled": lambda: True, "radar.open_jobs.fetch": step("open", "found"), "radar.open_jobs.add_open_jobs": step("add open"),
+                 "radar.open_jobs.enabled": lambda: True, "radar.open_jobs.fetch": step("open", {"jobs": ["x"], "errors": []}), "radar.open_jobs.add_open_jobs": step("add open"),
                  "radar.web_jobs.fetch_pages": step("web", "pages"), "radar.web_jobs.add_web_jobs": step("add web"), "radar.steps.classify": step("classify"),
                  "radar.steps.pick": step("pick"), "radar.steps.contacts": step("contacts"), "radar.people.find": step("people"), "radar.people.picks_of": lambda p: []}
         with contextlib.ExitStack() as s:
             for k, v in fakes.items():
                 s.enter_context(mock.patch(k, v))
+            s.enter_context(mock.patch.dict("os.environ", {"RADAR_CONTACTS": "", "RADAR_LINKEDIN": "", **env}))
             s.enter_context(contextlib.redirect_stdout(io.StringIO()))
             cli.cmd_run(mock.Mock(name="x", skip_scan=False, no_web=False, no_people=False, contacts=True))
         return self.log.index
@@ -332,6 +341,14 @@ class SearchOrder(unittest.TestCase):
         for first, then in (("fetch_jobs.py", "add open"), ("open", "add open"), ("add open", "add web"), ("fetch_jobs.py", "add web"), ("web", "add web"), ("add web", "build.py --candidates"), ("pick", "cv_render.py"), ("pick", "people"),
                             ("contacts", "outreach_render.py"), ("people", "build.py"), ("cv_render.py", "build.py")):
             self.assertLess(at("end " + first), at("start " + then), f"{first} before {then}")
+
+    def test_by_default_linkedin_and_people_are_never_searched(self):
+        self.run_it(env={})
+        ran = " ".join(self.log)
+        for never in ("fetch_jobs.py", "people", "contacts", "outreach_render.py"):
+            self.assertNotIn(never, ran)
+        self.assertIn("end add open", self.log)
+        self.assertIn("end site.py", self.log)
 
     def test_a_failed_step_still_stops_the_search(self):
         with self.assertRaises(SystemExit):

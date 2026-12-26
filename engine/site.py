@@ -13,6 +13,7 @@ shutil.copy2(WEB / "index.html", SITE / "index.html")
 if (SITE / "geo").exists():
     shutil.rmtree(SITE / "geo")
 shutil.copytree(ASSETS / "geo", SITE / "geo")
+shutil.copytree(WEB / "vendor", SITE / "vendor", dirs_exist_ok=True)
 jobs = json.loads((SITE / "jobs.json").read_text(encoding="utf-8"))
 used = {j["logo"] for j in jobs["jobs"] if j.get("logo")}
 (SITE / "logos").mkdir(exist_ok=True)

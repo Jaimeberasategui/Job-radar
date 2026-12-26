@@ -16,6 +16,12 @@ people/example/data/outreach.json
 # Notes not meant for the public repo
 private/
 
+# Google Maps results saved by versions before December 2026. No longer read, and not ours to publish.
+shared/offices.json
+
+# Looked-up addresses: they show what someone searched for
+shared/addresses.json
+
 # Downloaded per run
 shared/assets/logos/
 

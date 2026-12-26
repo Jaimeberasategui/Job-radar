@@ -19,11 +19,15 @@ import subprocess
 import sys
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = ROOT / "engine"
+sys.path.insert(0, str(ENGINE))
+import switches  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
@@ -71,12 +75,12 @@ def cmd_check(_):
           ("ANTHROPIC_API_KEY set" if os.environ.get("ANTHROPIC_API_KEY") else
            "`ant` CLI found (run `ant auth login` once)" if shutil.which("ant") else
            "no key found. Run `ant auth login` or put ANTHROPIC_API_KEY in .env"))
-    treg = os.environ.get("TREG_BIN") or shutil.which("treg") or next(
-        (str(p) for p in (Path.home() / ".local/bin/treg.exe", Path.home() / ".local/bin/treg") if p.exists()), None)
-    print(("ok  " if treg else "!!  ") + "treg: " + (treg or "not found. Install it and run `treg login`"))
-    ok &= bool(treg)
+    treg = switches.treg()
+    print(("ok  " if treg else "--  ") + "treg (optional, company growth): " + (treg or "not found; growth is left out"))
+    print("--  LinkedIn search: " + ("ON. For your own use only: LinkedIn's terms forbid it" if switches.linkedin() else "off"))
+    print("--  people to write to: " + ("ON. You are responsible for that personal data" if switches.contacts() else "off"))
     fc = bool(os.environ.get("FIRECRAWL_API_KEY"))
-    print(("ok  " if fc else "--  ") + "Firecrawl (optional): " + ("key set" if fc else "no FIRECRAWL_API_KEY in .env; LinkedIn only"))
+    print(("ok  " if fc else "--  ") + "Firecrawl (optional): " + ("key set" if fc else "no FIRECRAWL_API_KEY in .env"))
     from . import open_jobs
     print(("ok  " if open_jobs.enabled() else "--  ") + "employers' hiring systems (free): " +
           ("on" if open_jobs.enabled() else "off. Run: pip install -r requirements.txt"))
@@ -139,6 +143,7 @@ def cmd_run(a):
         if not a.skip_scan:
             from . import open_jobs, web_jobs
             use_web = web_jobs.enabled() and not a.no_web
+            prof = json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8"))
 
             def linkedin():
                 engine("fetch_jobs.py", a.name)
@@ -152,12 +157,25 @@ def cmd_run(a):
 
             def hiring_systems():
                 print("\n> employers' hiring systems (free)")
-                found = open_jobs.fetch(json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8")))
+                found = open_jobs.fetch(prof)
                 print("[done] employers' hiring systems (free)")
                 return found
-            # all searches at once; the others' results are added after LinkedIn's
-            use_open = open_jobs.enabled()
-            _, *found = together(linkedin, *([hiring_systems] if use_open else []), *([web] if use_web else []))
+            use_open, use_linkedin = open_jobs.enabled(), switches.linkedin()
+            if not (use_open or use_web or use_linkedin):
+                sys.exit("No job source is on. Run: pip install -r requirements.txt")
+            # all searches at once; the results are joined afterwards
+            found = together(*([linkedin] if use_linkedin else []), *([hiring_systems] if use_open else []), *([web] if use_web else []))
+            found = found[1:] if use_linkedin else found
+            if not use_linkedin:
+                if use_open and not found[0]["jobs"] and not use_web:  # the last search is kept
+                    errors = found[0]["errors"]
+                    if errors:
+                        sys.exit("The job lists couldn't be reached. Check your connection and that the computer didn't go to sleep, then "
+                                 f"search again. Your last results are still here. ({'; '.join(errors)[:200]})")
+                    sys.exit("No open jobs match yet. Add more roles or cities.")
+                (pdir / "data" / "raw.json").write_text(json.dumps({
+                    "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "searches": len(prof.get("locations") or []),
+                    "cost_usd": 0, "errors": [], "jobs": []}), encoding="utf-8")
             if use_open:
                 open_jobs.add_open_jobs(pdir, found.pop(0))
             if use_web:
@@ -170,7 +188,7 @@ def cmd_run(a):
         cos = json.loads((ROOT / "shared" / "companies.json").read_text(encoding="utf-8"))
         pairs = sorted({f"{r['company']}={cos[r['company']]['domain']}" for rows in short.values() for r in rows
                         if (cos.get(r["company"]) or {}).get("domain")})
-        if pairs:
+        if pairs and switches.treg():
             engine("research_growth.py", a.name, *pairs)
             engine("build.py", a.name, "--shortlist")
         print("\n> pick the 15 and tailor (Claude)")
@@ -196,8 +214,9 @@ def cmd_run(a):
 
         from .people import picks_of
         top, picks = json.loads((pdir / "data" / "top15.json").read_text(encoding="utf-8")), picks_of(pdir)  # read before cv_render rewrites it
-        together(cvs, *([] if a.no_people else [people]), *([hiring] if a.contacts else []))
-        if a.contacts:
+        with_people = switches.contacts()
+        together(cvs, *([people] if with_people and not a.no_people else []), *([hiring] if with_people and a.contacts else []))
+        if with_people and a.contacts:
             engine("outreach_render.py", a.name)
     except LLMError as e:
         llm.costs.report(llm.DATA_DIR, before)
@@ -210,6 +229,8 @@ def cmd_run(a):
 
 
 def cmd_people(a):
+    if not switches.contacts():
+        sys.exit("Looking up people is off. RADAR_CONTACTS=1 in .env turns it on, for your own use.")
     from . import llm
     from .people import PeopleError, find
     pdir = pdir_of(a.name)
@@ -271,12 +292,12 @@ def main():
     p.set_defaults(f=cmd_render)
     p = sub.add_parser("run", help="scan, research, pick, tailor and build the site")
     p.add_argument("name")
-    p.add_argument("--contacts", action="store_true", help="also find people to write to and draft emails (off by default)")
+    p.add_argument("--contacts", action="store_true", help="also find people to write to and draft emails (needs RADAR_CONTACTS=1)")
     p.add_argument("--no-people", action="store_true", help="don't look up who joined each company recently")
     p.add_argument("--no-web", action="store_true", help="skip employers' own job pages even if FIRECRAWL_API_KEY is set")
     p.add_argument("--skip-scan", action="store_true", help="reuse the last job scan (data/raw.json)")
     p.set_defaults(f=cmd_run)
-    p = sub.add_parser("people", help="find people who joined your picks' companies recently, for results you already have")
+    p = sub.add_parser("people", help="find people at your picks' companies (needs RADAR_CONTACTS=1)")
     p.add_argument("name")
     p.set_defaults(f=cmd_people)
     p = sub.add_parser("serve", help="open the results page")

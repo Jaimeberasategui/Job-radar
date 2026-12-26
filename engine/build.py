@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, SHARED, SITE, load as _load, profile  # noqa: E402
 import requirements  # noqa: E402
+import switches  # noqa: E402
 from match import CRITERIA, FX, STAGE_TABLE, SYMBOL, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
 
 P = profile()
@@ -294,6 +295,8 @@ def scored_jobs():
     raw = load("raw.json", None)
     companies, growth = load("companies.json", {}), load("growth.json", {})
     rows, dupes = [], set()
+    if not switches.linkedin():  # an earlier search may still hold LinkedIn jobs: they are left out, not deleted
+        raw["jobs"] = [j for j in raw["jobs"] if j.get("source", "linkedin") != "linkedin"]
     for j in raw["jobs"]:
         key = ((j.get("title") or "").lower().strip(), (j.get("company") or "").lower().strip())
         if key in dupes:
@@ -377,8 +380,10 @@ def main():
         "preferences": P.get("preferences"),
         "matrix": {"criteria": [{"id": k, "label": l, "weight": WEIGHTS[k]} for k, l in CRITERIA],
                    "priorities": PREF["priorities"]},
+        "pool": {str(r["j"].get("job_id") or r["j"].get("url")): r["sc"] for r in rows if r["cat"] != "Other" and r["sc"] >= 40 and r["ctype"] != "agency"},
         "jobs": out,
     }
+    requirements.doors(payload, raw["jobs"], FACTS)
     (SITE / "jobs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote site/jobs.json: {len(out)} jobs at {len(per_co)} companies (of {len(raw['jobs'])} scanned), top picks={len(top15)}")
 

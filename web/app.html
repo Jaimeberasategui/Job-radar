@@ -190,8 +190,8 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
   <section class="q" data-t="Extras" hidden><h2 tabindex="-1">Anything else?</h2><p class="h">All optional. Start the search whenever you're ready.</p>
     <div class="body">
       <label class="f">Things to avoid<input type="text" id="avoid" placeholder="Industries or words, e.g. gambling, crypto, cold calling" maxlength="300"></label>
-      <label class="opt" id="webWrap" hidden><input type="checkbox" id="web" checked>Search beyond LinkedIn<small>Also reads employers' own job pages, including hospitals, universities and public bodies.</small></label>
-      <label class="opt"><input type="checkbox" id="contacts">Find who is hiring<small>Looks up the likely hiring manager at your top companies and drafts an email to each. Adds a few minutes. Nothing is ever sent.</small></label>
+      <label class="opt" id="webWrap" hidden><input type="checkbox" id="web" checked>Search more employers' pages<small>Also reads job pages outside the usual hiring systems, such as hospitals, universities and public bodies.</small></label>
+      <label class="opt" id="contactsWrap" hidden><input type="checkbox" id="contacts">Find who is hiring<small>Looks up the likely hiring manager at your top companies and drafts an email to each. Adds a few minutes. Nothing is ever sent.</small></label>
       <label class="opt" id="reuseWrap" hidden><input type="checkbox" id="reuse">Reuse my last job search<small>Faster: scores the jobs already found with your new answers.</small></label>
     </div></section>
 
@@ -265,7 +265,7 @@ drop2.onsubmit=async e=>{e.preventDefault();if(!file2)return;$("#up2").disabled=
     renewing=false;editing=false;S=d;history.replaceState(null,"","/start?p="+slug);render();poll()}
   catch(err){$("#upErr2").textContent=err.message;$("#up2").disabled=false}};
 
-fetch("/api/setup").then(r=>r.json()).then(s=>{$("#webWrap").hidden=!s.firecrawl}).catch(()=>{});
+fetch("/api/setup").then(r=>r.json()).then(s=>{$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
 
 /* ---------- questions ---------- */
 const QS=[...document.querySelectorAll("#vQ .q")];let step=0,far=0;

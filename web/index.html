@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job radar</title>
-<meta name="claude:search" content="A job-search assistant built from one person's CV: what they are looking for, their 15 best job opportunities (5 per area) with reasons and tailored CVs, the companies hiring and the people to write to. An interactive map of Spain and Europe shows each company's logo at its office; click a region to zoom into its municipalities and a company to open its report with roles, growth, tailored CV, contacts and drafts. Also a job tracker with saved and applied roles.">
+<meta name="claude:search" content="A job-search assistant built from one person's CV: what they are looking for, their 15 best job opportunities (5 per area) with reasons and tailored CVs, and the companies hiring. An interactive map of Spain and Europe shows each company's logo at its office; click a region to zoom into its municipalities and a company to open its report with roles, growth, tailored CV, contacts and drafts. Also a job tracker with saved and applied roles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -76,6 +76,25 @@ h3{font-weight:800;font-size:18px;line-height:1.25;margin:0}
 .zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
 .zoom button{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:var(--land);color:var(--ink);font:800 20px Dot,Overpass;cursor:pointer}
 .hint{position:absolute;left:12px;bottom:10px;font-size:13px;background:color-mix(in srgb,var(--land) 85%,transparent);padding:4px 10px;border-radius:12px;color:var(--ink)}
+#smap{position:absolute;inset:0;visibility:hidden;font:inherit}
+.mapbox.street #smap{visibility:visible}.mapbox.street #map,.mapbox.street .hint{visibility:hidden}
+.mapbox.street{touch-action:auto}.mapbox.street #map{min-height:min(68vh,560px)}
+.spin2{position:relative;width:38px;height:38px;border-radius:50%;border:2px solid #0b1115;background:#fff;padding:0;display:grid;place-items:center;font:800 12px Dot,Overpass,sans-serif;color:#13242e;cursor:pointer}
+.spin2::after{content:"";position:absolute;inset:-5px;border-radius:50%}
+.spin2 img{width:22px;height:22px;border-radius:50%}
+.spin2.city{border:2px dashed #5b6f7a}.spin2.top{border-color:var(--mag);box-shadow:0 0 0 2px var(--mag)}
+.spin2:hover,.spin2:focus-visible{border-color:var(--mag);outline:0;z-index:2}
+.spin2 i{position:absolute;right:-9px;top:-9px;min-width:20px;padding:0 5px;height:20px;line-height:20px;border-radius:10px;background:var(--mag);color:#000;font-style:normal;font-size:11px;text-align:center}
+.mapbox .maplibregl-canvas{filter:saturate(.45) brightness(.85)}.maplibregl-ctrl-attrib{color:#13242e}.maplibregl-ctrl-attrib a{color:#13242e}.maplibregl-cooperative-gesture-screen{font:600 17px Dot,Overpass,sans-serif!important}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:12px 0 0}.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #fff}.key i.city{border:2px dashed #5b6f7a}
+.fit3{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;border:1px solid var(--edge);color:var(--ink);white-space:nowrap}
+.fit3.strong{background:var(--sky);border-color:var(--sky);color:#000}.fit3.stretch{color:var(--mute);border-style:dashed}
+.doors{list-style:none;margin:28px 0 0;padding:0}
+.doors li{display:grid;grid-template-columns:minmax(130px,220px) minmax(0,1fr) 176px;gap:8px 24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--rule)}
+.doors .btn{justify-self:end}.doors b{font-size:18px;overflow-wrap:anywhere}.doors p{margin:0 0 8px;color:var(--mute);font-size:15px}.doors p strong{color:var(--ink)}
+.dbar{display:block;height:8px;border-radius:4px;background:var(--land);overflow:hidden}.dbar i{display:block;height:100%;width:var(--w);border-radius:4px;background:var(--sky)}
+@media(max-width:640px){.doors li{grid-template-columns:minmax(0,1fr)}.doors .btn{justify-self:start}}
 .legend{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:78vh;overflow:auto}
 .legend .big{font-size:34px;font-weight:800;line-height:1}
 .legend .nums{display:flex;gap:18px}
@@ -256,7 +275,7 @@ footer p{margin:4px 0;max-width:80ch}
 </style>
 </head>
 <body>
-<div class="site"><div class="wrap"><a class="home" href="/">Job radar</a><nav aria-label="Your results" id="nav"><a href="#topBand">Picks</a><a href="#peSec">People</a><a href="#outSec">Applications</a><a href="#mxSec">Match matrix</a><a href="#mapSec">Companies</a><a href="#listSec">All roles</a></nav></div></div>
+<div class="site"><div class="wrap"><a class="home" href="/">Job radar</a><nav aria-label="Your results" id="nav"><a href="#topBand">Picks</a><a href="#peSec">People</a><a href="#outSec">Applications</a><a href="#mxSec">Match matrix</a><a href="#doSec">Skills</a><a href="#mapSec">Companies</a><a href="#listSec">All roles</a></nav></div></div>
 <header class="hero"><div class="wrap">
   <p class="kicker" id="kicker"></p>
   <h1 id="headline">Finding roles that fit your CV…</h1>
@@ -291,17 +310,24 @@ footer p{margin:4px 0;max-width:80ch}
   <div class="mxbar"><button type="button" class="btn" id="mxMore"></button><span class="count" id="mxCount"></span></div>
 </div></section>
 
+<section class="band line" id="doSec" hidden><div class="wrap">
+  <h2>Skills that would open more doors</h2><p class="lede" id="doLede"></p>
+  <ol class="doors" id="doors"></ol>
+</div></section>
+
 <section class="band line" id="mapSec"><div class="wrap">
   <h2 id="bCoT">Companies hiring for you</h2><p class="lede">Click a logo for the company's report. A pink ring means it's one of your 15 picks.</p>
   <div class="logos" id="bCo"></div>
-  <div class="maphead" style="margin-top:44px"><div><h3 id="mapTitle" style="font-size:22px">Where the companies are</h3><p class="lede" style="margin-top:4px">Click an area to zoom in. Drag to move.</p></div>
+  <div class="maphead" style="margin-top:44px"><div><h3 id="mapTitle" style="font-size:22px">Where the companies are</h3><p class="lede" id="mapLede" style="margin-top:4px">Click an area to zoom in. Drag to move.</p></div>
   <nav class="crumbs" id="crumbs" aria-label="Map level"></nav></div>
   <div class="mapgrid">
     <div class="mapbox"><svg id="map" role="img" aria-label="Map of companies with open roles"><g id="gShapes"></g><g id="gLabels"></g><g id="gPins"></g><defs><clipPath id="cc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs></svg>
+      <div id="smap"></div>
       <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div>
       <span class="hint" id="hint">Loading map…</span></div>
-    <aside class="legend" id="legend"></aside>
+    <aside class="legend" id="legend" tabindex="-1" aria-label="Companies on the map"></aside>
   </div>
+  <p class="key" id="mapKey" hidden><span><i></i>At the street address in the job ad</span><span><i class="city"></i>Only the city is known</span></p>
 </div></section>
 
 <section class="band line" id="listSec"><div class="wrap">
@@ -370,7 +396,7 @@ function renderPeopleBoard(){
   const hire=(data.outreach||[]).flatMap(o=>(o.contacts||[]).map(p=>({name:p.name,title:p.title,company:o.company,at:o.company,tag:own(p.owns_hire),cls:String(p.owns_hire||"").split("-")[0]})));
   const met=(data.top15||[]).flatMap(t=>{const e=peopleOf(t.id);return e?e.people.map(p=>({name:p.name,title:p.title,company:t.company,at:p.company,tag:tagOf(e.kind,p),cls:"low"})):[]});
   const P=[...hire,...met];
-  $("#peSec").hidden=!(data.top15||[]).length;
+  $("#peSec").hidden=!data.contacts||!(data.top15||[]).length;
   $("#bPeT").textContent=P.length?`${P.length} ${P.length===1?"person":"people"} to reach out to`:"People to reach out to";
   $("#bPeS").textContent="Someone inside can tell you more than the job ad. Each person comes with a first note you can edit. You send it yourself.";
   const left=missing(),fa=$("#findAll");fa.hidden=!LIVE||!left.length;if(!finding)fa.textContent=met.length?`Find people for ${left.length} more role${left.length===1?"":"s"}`:`Find people for all ${left.length} picks`;
@@ -401,6 +427,7 @@ function renderHeader(){
 
 const svg=$("#map"),gS=$("#gShapes"),gL=$("#gLabels"),gP=$("#gPins");
 const geoCache={},regionNames={};
+let ST=null,SPINS=[],SMARK=[],SPICK=null;
 let scene=null,vb=null,full=null,PINS=[],crumbs=[],CL=[];
 const loadGeo=f=>geoCache[f]||(geoCache[f]=fetch("geo/"+f).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}));
 function proj(lat,lon){const s=scene.geo;
@@ -418,9 +445,11 @@ const scale=()=>(svg.clientWidth||900)/vb[2];
 const shortName=n=>n.replace(/^Comunidad de |^Comunidad Foral de |^Región de |^Principado de |^Illes |^Ciudad Autónoma de /,"");
 
 async function go(kind,arg){
+  if(ST)return;
   $("#hint").textContent="Loading map…";
   const file=kind==="eu"?"europe.json":kind==="es"?"spain.json":`r${arg}.json`;
   let geo;try{geo=await loadGeo(file)}catch(e){$("#hint").textContent="Couldn't load this map ("+e.message+").";return}
+  if(ST)return;
   scene={kind,arg,geo,name:kind==="eu"?"Europe":kind==="es"?"Spain":(regionNames[arg]||"Region")};
   full=[0,0,geo.w,geo.h];
   const P=pinsAll().filter(p=>kind==="eu"?true:kind==="es"?p.g.country==="es":p.g.region===arg);
@@ -478,22 +507,79 @@ const endDrag=()=>{drag=null;svg.classList.remove("drag")};
 svg.addEventListener("pointerup",endDrag);svg.addEventListener("pointercancel",endDrag);
 function zoomAt(f,cx,cy){const w=Math.min(full[2]*1.2,Math.max(full[2]/60,vb[2]*f)),h=w*vb[3]/vb[2];cx??=vb[0]+vb[2]/2;cy??=vb[1]+vb[3]/2;setVB([cx-(cx-vb[0])*w/vb[2],cy-(cy-vb[1])*h/vb[3],w,h])}
 svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect(),s=scale();zoomAt(e.deltaY>0?1.18:1/1.18,vb[0]+(e.clientX-r.left)/s,vb[1]+(e.clientY-r.top)/s)},{passive:false});
-$("#zin").addEventListener("click",()=>zoomAt(1/1.5));$("#zout").addEventListener("click",()=>zoomAt(1.5));
+$("#zin").addEventListener("click",()=>ST?ST.zoomIn():zoomAt(1/1.5));$("#zout").addEventListener("click",()=>ST?ST.zoomOut():zoomAt(1.5));
 svg.addEventListener("click",e=>{if(moved>=5)return;const p=e.target.closest(".pin");if(p)return clickCluster(CL[+p.dataset.k]);const s=e.target.closest("path[role=button]");if(s)clickShape(s)});
 svg.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const p=e.target.closest(".pin");if(p){e.preventDefault();return clickCluster(CL[+p.dataset.k])}const s=e.target.closest("path[role=button]");if(s){e.preventDefault();clickShape(s)}});
 const mapRO=new ResizeObserver(()=>drawPins());mapRO.observe(svg);
 
 function renderLegend(muni){
   const P=muni?PINS.filter(p=>p.g.muni===muni):PINS;
-  const cos=[...new Set(P.map(p=>p.c))].sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length);
-  const roles=P.reduce((n,p)=>n+p.jobs.length,0);
   let extra="";
   if(scene.kind==="es"&&!muni){const out=pinsAll().filter(p=>p.g.country==="eu");extra=`<button type="button" class="btn" data-crumb="eu">Outside Spain: ${out.reduce((n,p)=>n+p.jobs.length,0)} roles ›</button>`}
   const anyw=data.jobs.filter(j=>j.geo&&j.geo.anywhere).length;
-  $("#legend").innerHTML=`<div class="nums"><div><div class="big">${roles}</div><span>roles here</span></div><div><div class="big">${cos.length}</div><span>companies</span></div><div><div class="big">${cos.filter(c=>c.top).length}</div><span>top picks</span></div></div>${extra}
-  ${anyw&&scene.kind==="es"?`<p class="count">${anyw} more roles accept anywhere in Spain.</p>`:""}
-  <div class="cos">${cos.map(c=>`<button type="button" class="co" data-rep="${esc(c.name)}">${logo(c)}<span><b>${esc(c.name)}</b><small>${esc(c.geo?.address||"")}</small><small>${c.jobs.length} role${c.jobs.length>1?"s":""} ${gr(c.growth)}</small></span>${c.top?`<span class="tag">#${esc(c.top.rank)} ${esc(BUCK.find(b=>b[0]===c.top.bucket)?.[1]||"")}</span>`:""}</button>`).join("")||'<p class="count">No companies here.</p>'}</div>`;
+  $("#legend").innerHTML=legendHTML(P,extra,anyw&&scene.kind==="es"?`<p class="count">${anyw} more roles accept anywhere in Spain.</p>`:"");
 }
+
+/* Street map: MapLibre with OpenFreeMap's free tiles, loaded only when this section comes near. If either can't load, the outline map above stays. */
+function loadLib(){return new Promise((ok,no)=>{if(window.maplibregl)return ok();
+  const l=document.createElement("link");l.rel="stylesheet";l.href="vendor/maplibre-gl.css";document.head.append(l);
+  const s=document.createElement("script");s.src="vendor/maplibre-gl.js";s.onload=ok;s.onerror=()=>no(new Error("no map library"));document.head.append(s)})}
+const boundsOf=P=>{const la=P.map(p=>p.g.lat),lo=P.map(p=>p.g.lon);return[[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]]};
+const townOf=p=>p.g.town||p.g.muni||p.g.address;
+function flyTo(P,maxZoom=16){SPICK=null;ST.fitBounds(boundsOf(P),{padding:60,maxZoom,duration:reduce?0:900})}
+async function startStreet(){
+  const P=pinsAll();if(!P.length||ST)return;
+  try{await loadLib()}catch(e){return}
+  const towns=new Map();for(const p of P){const k=townOf(p);if(!towns.has(k))towns.set(k,[]);towns.get(k).push(p)}
+  const roles=L=>L.reduce((n,p)=>n+p.jobs.length,0),T=[...towns].sort((a,b)=>roles(b[1])-roles(a[1])).slice(0,6);
+  let map;try{map=new maplibregl.Map({container:"smap",style:"https://tiles.openfreemap.org/styles/fiord",bounds:boundsOf(T[0][1]),fitBoundsOptions:{padding:60,maxZoom:13},maxZoom:18,cooperativeGestures:true,dragRotate:false,attributionControl:{compact:false}})}catch(e){return}
+  const give=setTimeout(()=>map.remove(),20000); // too slow or blocked: keep the outline map
+  map.once("load",()=>{clearTimeout(give);ST=map;SPINS=P;map.touchZoomRotate.disableRotation();
+    for(const l of map.getStyle().layers)if(l.type==="symbol"&&l.layout?.["text-field"]){map.setPaintProperty(l.id,"text-color","#f4f7f8");map.setPaintProperty(l.id,"text-halo-color","#1a2430");map.setPaintProperty(l.id,"text-halo-width",1.4)}
+    $(".mapbox").classList.add("street");svg.setAttribute("aria-hidden","true");for(const x of svg.querySelectorAll("[tabindex]"))x.removeAttribute("tabindex");
+    $("#mapKey").hidden=false;$("#mapTitle").textContent="Where the companies are";$("#mapLede").textContent="Click a logo for the company, or a group to zoom in. The list shows the companies in view.";
+    $("#crumbs").setAttribute("aria-label","Jump to a place");
+    $("#crumbs").innerHTML=T.map(([k,L],i)=>`<button type="button" data-town="${i}">${esc(k)} ${roles(L)}</button>`).join("")+(towns.size>1?`<button type="button" data-town="all">All places</button>`:"");
+    $("#crumbs").onclick=e=>{const b=e.target.closest("[data-town]");if(b)flyTo(b.dataset.town==="all"?P:T[+b.dataset.town][1],13)};
+    map.on("moveend",drawStreet);map.on("resize",drawStreet);drawStreet()});
+}
+function drawStreet(){
+  for(const m of SMARK)m.remove();
+  const view=ST.getBounds(),cl=[];
+  for(const p of SPINS.slice().sort((a,b)=>(b.c.top?1:0)-(a.c.top?1:0)||(b.g.precise?1:0)-(a.g.precise?1:0))){
+    if(!view.contains([p.g.lon,p.g.lat]))continue;
+    const q=ST.project([p.g.lon,p.g.lat]),k=cl.find(c=>Math.hypot(c.q.x-q.x,c.q.y-q.y)<40);if(k)k.m.push(p);else cl.push({q,m:[p]})}
+  SMARK=cl.map(k=>{const p=k.m[0],c=p.c,names=[...new Set(k.m.map(q=>q.c.name))],nj=k.m.reduce((n,q)=>n+q.jobs.length,0),n=names.length>1?names.length:nj,exact=k.m.some(q=>q.g.precise);
+    const b=document.createElement("button");b.type="button";b.className=`spin2${k.m.some(q=>q.c.top)?" top":""}${exact?"":" city"}`;
+    const lab=(names.length>1?`${names.length} companies: ${names.slice(0,6).join(", ")}${names.length>6?" and more":""}`:`${c.name}, ${nj} role${nj>1?"s":""}`)+(exact?"":" (city only)");
+    b.title=lab;b.innerHTML=`${c.logo?`<img src="${esc(c.logo)}" alt="">`:esc(initials(c.name))}${n>1?`<i>${n}</i>`:""}`;
+    b.onclick=e=>{e.stopPropagation();if(names.length===1)return openReport(c.name);
+      const [[a,s],[z,t]]=boundsOf(k.m);if(ST.getZoom()>=16||Math.max(z-a,t-s)<2e-4){SPICK=k.m;streetLegend();$("#legend").scrollTop=0;$("#legend").focus({preventScroll:innerWidth>980})}else flyTo(k.m,17)};
+    const m=new maplibregl.Marker({element:b}).setLngLat([p.g.lon,p.g.lat]).addTo(ST);b.setAttribute("aria-label",lab);b.removeAttribute("role");return m});
+  streetLegend();
+}
+function streetLegend(){
+  const view=ST.getBounds(),P=SPICK||SPINS.filter(p=>view.contains([p.g.lon,p.g.lat])),none=data.jobs.filter(j=>!j.geo||j.geo.lat==null).length;
+  $("#legend").innerHTML=(SPICK?`<button type="button" class="btn" id="allView">‹ Everything in view</button>`:"")+legendHTML(P,"",none?`<p class="count">${none} more role${none===1?" names":"s name"} no city, mostly remote ones.</p>`:"");
+  const b=$("#allView");if(b)b.onclick=()=>{SPICK=null;streetLegend()};
+}
+function legendHTML(P,extra,note){
+  const cos=[...new Set(P.map(p=>p.c))].sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length),at=new Map(P.map(p=>[p.c,p.g]));
+  return `<div class="nums"><div><div class="big">${P.reduce((n,p)=>n+p.jobs.length,0)}</div><span>roles here</span></div><div><div class="big">${cos.length}</div><span>companies</span></div><div><div class="big">${cos.filter(c=>c.top).length}</div><span>top picks</span></div></div>${extra}
+  ${note}
+  <div class="cos">${cos.map(c=>`<button type="button" class="co" data-rep="${esc(c.name)}">${logo(c)}<span><b>${esc(c.name)}</b><small>${esc(at.get(c)?.address||"")}</small><small>${c.jobs.length} role${c.jobs.length>1?"s":""} ${gr(c.growth)}</small></span>${c.top?`<span class="tag">#${esc(c.top.rank)} ${esc(BUCK.find(b=>b[0]===c.top.bucket)?.[1]||"")}</span>`:""}</button>`).join("")||'<p class="count">No companies here.</p>'}</div>`;
+}
+
+const FIT={strong:["Strong match","Your CV shows most of what this ad asks for."],good:["Good match","Your CV shows at least half of what this ad asks for."],stretch:["Stretch","This ad asks for several things your CV doesn't show, or for a language, degree or experience you don't have on it."]};
+const fitChip=j=>{const f=FIT[j&&j.reqs&&j.reqs.fit];return f?`<span class="fit3 ${esc(j.reqs.fit)}" title="${f[1]}">${f[0]}</span>`:""};
+let DOOR=null;
+function renderDoors(){
+  const D=data.doors||[],N=data.doors_of||0;$("#doSec").hidden=!D.length;if(!D.length)return;
+  const max=Math.max(...D.map(d=>d.asked));
+  $("#doLede").textContent=`Must-haves your CV doesn't show, counted across all ${N} roles found for you whose ads could be checked, including those not listed here. If you already have one of these, add it to your CV: only what's written there counts.`;
+  $("#doors").innerHTML=D.map((d,i)=>`<li><b>${esc(d.label)}</b><div><p>Asked for in <strong>${d.asked} role${d.asked===1?"":"s"}</strong>${d.last?`. In <strong>${d.last}</strong> it's the only must-have you're missing.`:"."}</p><span class="dbar"><i style="--w:${Math.round(d.asked/max*100)}%"></i></span></div>${d.jobs.length?`<button type="button" class="btn" data-door="${i}">Show ${d.jobs.length===1?"the one listed":`the ${d.jobs.length} listed`}</button>`:"<span></span>"}</li>`).join("");
+}
+$("#doors").onclick=e=>{const b=e.target.closest("[data-door]");if(!b)return;DOOR=data.doors[+b.dataset.door];SHOWN=20;SAVED=false;F.cats=[];F.ctype="all";F.q="";$("#q").value="";$("#ctype").value="all";if(/^#(all|saved)$/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);renderList();$("#listSec").scrollIntoView()};
 
 const STAT=[["none","Not applied"],["interested","Interested"],["applied","Applied"],["replied","Got a reply"],["interview","Interviewing"],["offer","Offer"],["rejected","Rejected"],["dismissed","Not for me"]];
 const STAGES=[["applied","Applied"],["replied","Got a reply"],["interview","Interview"],["offer","Offer"]];
@@ -592,7 +678,7 @@ const KIND={colleague:["Work there now","These people are listed at this company
 const mon=s=>/^\d{4}-\d{2}/.test(s||"")?new Date(+s.slice(0,4),+s.slice(5,7)-1,1).toLocaleDateString("en-GB",{month:"short",year:"numeric"}):"";
 const tagOf=(k,p)=>p.since?"Since "+mon(p.since):({colleague:"Works there now",hiring:"Recruits there",similar:"At a similar company"})[k]||"Same role";
 const peopleOf=id=>(data.people||{})[id]||null;
-function reachBtn(t){const e=peopleOf(t.id),P=e?e.people:[];
+function reachBtn(t){if(!data.contacts)return "";const e=peopleOf(t.id),P=e?e.people:[];
   if(P.length){const one=P.length===1,l={colleague:`${one?"works":"work"} at ${esc(t.company)} in a similar role`,hiring:`${one?"recruits":"recruit"} for ${esc(t.company)}`,joined:`joined ${esc(t.company)} recently`,similar:`${one?"does":"do"} similar work at another company`,role:`${one?"is":"are"} in the same role elsewhere`}[e.kind];
     return `<button type="button" class="reach" data-rep="${esc(t.company)}" data-to="people"><span class="avs">${P.map(p=>`<span class="av">${esc(initials(p.name))}</span>`).join("")}</span><span><b>${P.length} ${one?"person":"people"} to reach out to</b><small>${one?esc(P[0].name.split(" ")[0]):P.map(p=>esc(p.name.split(" ")[0])).join(" and ")} ${l}</small></span></button>`}
   if(e&&!LIVE)return `<p class="cvnote">No people to reach out to turned up for this role.</p>`;
@@ -622,10 +708,10 @@ function openReport(name,to){
   const jobs=c.jobs.slice().sort((a,b)=>(a.top?0:1)-(b.top?0:1)||(b.score||0)-(a.score||0));
   $("#rep").innerHTML=`<div class="rhead">${logo(c)}<div><h2 id="repName">${esc(c.name)}</h2><p>${esc([c.note,c.geo?.address].filter(Boolean).join(" · "))}</p></div><button type="button" class="btn" id="repClose">Close</button></div>
   <div class="rbody"><div class="kv"><div><b>${c.jobs.length}</b><span>open role${c.jobs.length>1?"s":""} for you</span></div><div><b>${g.employees?Number(g.employees).toLocaleString("en-GB"):"–"}</b><span>employees${g.as_of?` (${esc(g.as_of.slice(0,7))})`:""}</span></div><div><b>${g.growth_12m_pct!=null?(g.growth_12m_pct>0?"+":"")+esc(g.growth_12m_pct)+"%":"–"}</b><span>headcount${g.months_compared?` over ${esc(g.months_compared)} months`:""}</span></div></div>
-  ${c.geo?`<p class="count" style="margin:0">${c.geo.precise?"Office from Google Maps: ":"Location from the posting: "}${esc(c.geo.address||"")}</p>`:""}
+  ${c.geo&&c.geo.address?`<p class="count" style="margin:0">${c.geo.precise?"Address in the job ad: ":"Location in the job ad: "}${esc(c.geo.address)}${c.geo.precise?` · <a href="https://www.openstreetmap.org/?mlat=${+c.geo.lat}&mlon=${+c.geo.lon}#map=17/${+c.geo.lat}/${+c.geo.lon}" target="_blank" rel="noopener">Open the map ↗</a>`:""}</p>`:""}
   <section class="rsec"><h3>Roles</h3>${jobs.map(roleHTML).join("")}</section>
-  <section class="rsec" id="repPeople"><h3>People to reach out to</h3>${reachSec(c)}${repPeople.length?`<h4 class="rk4">Likely hiring for this role</h4>${repPeople.map(personHTML).join("")}`:""}${!repPeople.length&&!c.top?`<p class="count">People are looked up for your 15 picks.</p>`:""}</section></div>`;
-  const d=$("#rep");if(!d.open)d.showModal();d.scrollTop=to==="people"?$("#repPeople").offsetTop-d.querySelector(".rhead").offsetHeight-12:0;
+  ${!data.contacts?"":`<section class="rsec" id="repPeople"><h3>People to reach out to</h3>${reachSec(c)}${repPeople.length?`<h4 class="rk4">Likely hiring for this role</h4>${repPeople.map(personHTML).join("")}`:""}${!repPeople.length&&!c.top?`<p class="count">People are looked up for your 15 picks.</p>`:""}</section>`}</div>`;
+  const d=$("#rep");if(!d.open)d.showModal();d.scrollTop=to==="people"&&$("#repPeople")?$("#repPeople").offsetTop-d.querySelector(".rhead").offsetHeight-12:0;
 }
 $("#rep").addEventListener("click",async e=>{if(e.target.id==="repClose"||e.target===$("#rep"))$("#rep").close();
   const nc=e.target.closest("[data-ncopy]");if(nc){navigator.clipboard.writeText(nc.closest(".person").querySelector("textarea").value).then(()=>{nc.textContent="Copied"},()=>{nc.textContent="Copy blocked; select the text"});return}
@@ -642,6 +728,7 @@ function renderTop15(){
   $("#tgrid").innerHTML=T.filter(t=>t.bucket===TB).sort((a,b)=>a.rank-b.rank).map(t=>{const j=byId.get(t.id)||{},c=CO.get(t.company)||{name:t.company};
     return `<article class="tcard"><span class="rk"><b>#${esc(t.rank)}</b>${track[t.id]?.status&&track[t.id].status!=="none"?`<em>${esc((STAT.find(x=>x[0]===track[t.id].status)||[,track[t.id].status])[1])}</em>`:j.score!=null?`<span>${esc(j.score)}/100 match</span>`:""}</span>
     <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
+    ${fitChip(j)?`<div>${fitChip(j)}</div>`:""}
     <div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div>
     <ul>${(t.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
     ${reqHTML(j)}
@@ -650,6 +737,7 @@ function renderTop15(){
 const early=j=>j.ctype==="startup"||j.ctype==="scaleup";
 function pass(j,ignoreCat){
   if(j.source==="firecrawl")return false;
+  if(DOOR&&!DOOR.jobs.includes(j.id))return false;
   if(F.cats.length&&!ignoreCat&&!F.cats.includes(j.category))return false;
   if(F.ctype==="early"&&!early(j))return false;
   if((F.ctype==="corporate"||F.ctype==="public")&&j.ctype!==F.ctype)return false;
@@ -665,14 +753,14 @@ function renderList(){
   $("#tabAll").setAttribute("aria-current",sv?"false":"page");$("#tabSaved").setAttribute("aria-current",sv?"page":"false");
   const n={};for(const j of data.jobs)if(j.source!=="firecrawl"&&j.category)n[j.category]=(n[j.category]||0)+1;
   const cats=Object.keys(n).sort((a,b)=>n[b]-n[a]);F.cats=F.cats.filter(c=>c in n); // a filter kept from another search must not hide everything
-  $("#cats").innerHTML=cats.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${F.cats.includes(c)}">${esc(CATN[c]||c)} <small>${data.jobs.filter(j=>j.category===c&&pass(j,true)).length}</small></button>`).join("");
+  $("#cats").innerHTML=(DOOR&&!sv?`<button type="button" class="chip" data-nodoor aria-pressed="true">Asks for ${esc(DOOR.label)} ×</button>`:"")+cats.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${F.cats.includes(c)}">${esc(CATN[c]||c)} <small>${data.jobs.filter(j=>j.category===c&&pass(j,true)).length}</small></button>`).join("");
   let L=sv?savedList():data.jobs.filter(j=>pass(j)&&track[j.id]?.status!=="dismissed");
   L.sort(F.sort==="new"?(a,b)=>(b.posted||"").localeCompare(a.posted||""):F.sort==="co"?(a,b)=>a.company.localeCompare(b.company):(a,b)=>(b.score||0)-(a.score||0));
   $("#count").textContent=sv?`${L.length} saved or tracked`:`${L.length} roles`;
   $("#listMore").hidden=L.length<=SHOWN;$("#listMore").textContent=`Show ${Math.min(20,L.length-SHOWN)} more`;
   $("#list").innerHTML=L.length?L.slice(0,SHOWN).map(j=>{const c=CO.get(j.company)||{name:j.company,logo:j.logo};const tr=track[j.id]||{};
     return `<article class="job" data-id="${esc(j.id)}">${logo({...c,top:null},"lg","button",`type="button" data-rep="${esc(j.company)}" aria-label="${esc(j.company)} report"`)}<div>
-    <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""}</h3>
+    <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""} ${fitChip(j)}</h3>
     <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
     <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
     ${reqHTML(j)}
@@ -681,7 +769,7 @@ function renderList(){
 }
 async function setTrack(id,patch){
   const j=data.jobs.find(x=>x.id===id)||{},prev=track[id]||{};
-  const rec={...prev,...patch,title:j.title||prev.title,company:j.company||prev.company,location:j.location||prev.location,url:j.url||prev.url,region:j.region||prev.region,category:j.category||prev.category,ctype:j.ctype||prev.ctype,score:j.score??prev.score,posted:j.posted||prev.posted,updated:new Date().toISOString()};
+  const rec={...prev,...patch,title:j.title||prev.title,company:j.company||prev.company,location:j.location||prev.location,url:j.url||prev.url,region:j.region||prev.region,category:j.category||prev.category,ctype:j.ctype||prev.ctype,score:j.score??prev.score,fit:j.reqs?.fit||prev.fit,posted:j.posted||prev.posted,updated:new Date().toISOString()};
   const s=patch.status;
   if(s&&(RANK[s]||s==="rejected")){ // the date each stage was first reached, and which CV went with the application
     rec.hist={...(prev.hist||{})};if(!rec.hist[s])rec.hist[s]=new Date().toISOString().slice(0,10);
@@ -702,7 +790,7 @@ function renderOutcomes(){
   $("#funnel").hidden=!A;
   $("#funnel").innerHTML=!A?"":STAGES.map(([s,l],i)=>{const k=applied.filter(t=>reached(t,s)).length;
     return `<div class="stage"><span>${l}</span><b>${k}</b><i style="--w:${A?Math.round(k/A*100):0}%"></i><span>${i?pct(k,A)+" of applications":A?"":"Set a status to start"}</span></div>`}).join("");
-  const groups=[["With a CV tailored to the role",t=>t.cv==="tailored"],["With your standard CV",t=>t.cv!=="tailored"],["One of your 15 picks",t=>t.pick],["Other roles",t=>!t.pick]];
+  const groups=[["With a CV tailored to the role",t=>t.cv==="tailored"],["With your standard CV",t=>t.cv!=="tailored"],["One of your 15 picks",t=>t.pick],["Other roles",t=>!t.pick],...Object.entries(FIT).map(([k,f])=>[`Marked “${f[0]}”`,t=>t.fit===k])];
   const rows=groups.map(([l,f])=>{const g=applied.filter(f),n=g.length;return n?`<tr><td>${l}</td><td>${n}</td><td>${pct(g.filter(t=>reached(t,"replied")).length,n)}</td><td>${pct(g.filter(t=>reached(t,"interview")).length,n)}</td></tr>`:""}).join("");
   $("#outCmp").innerHTML=A?`<table class="cmp"><thead><tr><th>Applications</th><th>Sent</th><th>Got a reply</th><th>Interview</th></tr></thead><tbody>${rows}</tbody></table>`:"";
 }
@@ -743,6 +831,7 @@ document.addEventListener("click",e=>{
   const tb=e.target.closest("[data-tb]");if(tb){TB=tb.dataset.tb;store.set("sjr:topbucket:v1",TB);return renderTop15()}
   const cv=e.target.closest("[data-cvid]");if(cv)return openCV(cv.dataset.cvid);
   const fp=e.target.closest("[data-find]");if(fp)return findPeople(fp);
+  if(e.target.closest("[data-nodoor]")){DOOR=null;return renderList()}
   const c=e.target.closest("[data-cat]");if(c){const v=c.dataset.cat;F.cats=F.cats.includes(v)?F.cats.filter(x=>x!==v):[...F.cats,v];store.set("sjr:filters:v2",F);return renderList()}
   const a=e.target.closest("[data-act=save]");if(a){const id=a.closest("[data-id]").dataset.id;setTrack(id,{saved:!(track[id]?.saved)})}
 });
@@ -759,7 +848,7 @@ let MXS="score",MXALL=false;
 function renderMatrix(){
   const M=data.matrix;if(!M)return;$("#mxSec").hidden=false;
   const C=M.criteria,tot=C.reduce((a,c)=>a+c.weight,0),top=new Set((data.top15||[]).map(t=>t.id));
-  $("#mxLede").textContent=`Every role scored 0–100 on six things, from your CV and your answers. The total weighs them by what you said matters most${M.priorities?.length?"":" (you picked nothing, so the CV and the role weigh most)"}. Click a column to sort, a row for the company.`;
+  $("#mxLede").textContent=`Every role scored 0–100 on six things, from your CV and your answers. Nothing here is a chance of being hired. The total weighs them by what you said matters most${M.priorities?.length?"":" (you picked nothing, so the CV and the role weigh most)"}. Click a column to sort, a row for the company.`;
   $("#wts").innerHTML=C.map(c=>`<span class="${M.priorities?.includes(c.id)?"p":""}">${esc(c.label)} · ${Math.round(c.weight/tot*100)}%</span>`).join("");
   $("#mxH").innerHTML=`<tr><th data-s="company">Role</th>${C.map(c=>`<th data-s="${c.id}"${MXS===c.id?' aria-sort="descending"':""}>${esc(c.label)}<small>${Math.round(c.weight/tot*100)}%</small></th>`).join("")}<th data-s="score"${MXS==="score"?' aria-sort="descending"':""}>Match<small>total</small></th></tr>`;
   let rows=data.jobs.filter(j=>j.match&&j.source!=="firecrawl");
@@ -774,14 +863,15 @@ $("#mxH").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)re
 $("#mxMore").onclick=()=>{MXALL=!MXALL;renderMatrix()};
 {const m=location.pathname.match(/^\/p\/([a-z0-9_-]+)\//);if(m){const a=$("#editAns");a.href=`/start?p=${m[1]}&edit=1`}}
 if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
-  fetch("/api/setup").then(r=>r.json()).then(s=>{if(!s.version){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
+  fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=3)){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
   fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
     if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}
 if(PAST){$("#pastNote").innerHTML=`<p><b>This is your search from ${whenOf(PAST)}.</b> The picks and CVs are kept as they were. Some of the jobs may have closed.</p><a class="btn" href="/p/${SLUG}/">Go to your latest search</a>`;$("#pastNote").hidden=false}
 fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
-  data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderList();renderOutcomes();pullTrack();loadPast();go("es");
+  data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderDoors();renderList();renderOutcomes();pullTrack();loadPast();go("es");
+  const near=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){near.disconnect();startStreet()}},{rootMargin:"900px"});near.observe($("#mapSec"));
   const cv=location.hash.match(/^#cv=(.+)/);if(cv)openCV(decodeURIComponent(cv[1]));
-  $("#foot").innerHTML=`<p>Jobs come from LinkedIn and employers' own pages, people from public professional profiles, and offices from Google Maps. A pin without an exact office sits on the city named in the job post. Map outlines: es-atlas and world-atlas (Natural Earth).</p><p>Your CV, saved jobs and statuses stay on this computer. Nothing is ever sent for you.</p>`;
+  $("#foot").innerHTML=`<p>Jobs come from employers' own pages, found with the open <a href="https://github.com/kalil0321/ats-scrapers" target="_blank" rel="noopener">Stapply dataset</a>${data.jobs.some(j=>j.source==="linkedin")?", and from LinkedIn":""}. Addresses are the ones employers put in their ads, placed with CartoCiudad (CC BY 4.0 <a href="https://www.ign.es" target="_blank" rel="noopener">ign.es</a>); cities from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Street map: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Map outlines: es-atlas and world-atlas (Natural Earth).</p><p>Your saved jobs and statuses stay on this computer. The street map loads its pictures from OpenFreeMap, which sees the area you look at but nothing about you or your CV. Nothing is ever sent for you.</p>`;
   const secs=[...document.querySelectorAll("#nav a")].map(a=>[a,$(a.getAttribute("href"))]);for(const [a,s] of secs)a.hidden=s.hidden;
   const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)for(const [a,s] of secs)a.setAttribute("aria-current",s===e.target)},{rootMargin:"-30% 0px -65%"});for(const [,s] of secs)io.observe(s);
 }).catch(err=>{$("#headline").textContent="Couldn't load your results ("+err.message+"). Reload the page to try again."});

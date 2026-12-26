@@ -429,14 +429,50 @@ def job_key(j):
     return str(j.get("job_id") or j.get("url"))
 
 
+def fit_of(r):
+    """How much of the ad your CV already shows: "strong", "good" or "stretch". None when too little of the ad could be checked.
+    It compares two texts. It is NOT a chance of being hired: nothing here has seen who gets hired."""
+    must = [i for i in r["items"] if i["must"] and i["status"] != "unclear"]
+    if len(must) < 3:
+        return None
+    share = sum({"met": 1, "close": 0.5}.get(i["status"], 0) for i in must) / len(must)
+    blocked = any(i["status"] == "missing" and i["kind"] in ("language", "years", "degree") for i in must)
+    if share >= 0.75 and not blocked:
+        return "strong"
+    return "good" if share >= 0.5 and not (blocked and share < 0.65) else "stretch"
+
+
 def attach(site_jobs, raw_jobs, facts):
     """Give each job on the results page its "reqs": what the page shows, nothing more."""
     raw = {job_key(j): j for j in raw_jobs}
     for j in site_jobs:
         r = compare(raw.get(str(j.get("id"))) or {}, facts)
-        j["reqs"] = {"status": r["status"], "met": r["met"], "total": r["total"], "items": [
-            {"label": i["label"], "must": i["must"], "status": i["status"], "ask": i["ask"] if len(i["ask"]) <= 260 else i["ask"][:257].rstrip() + "..."}
+        j["reqs"] = {"status": r["status"], "met": r["met"], "total": r["total"], "fit": fit_of(r) if facts.get("readable") else None, "items": [
+            {"kind": i["kind"], "label": i["label"], "must": i["must"], "status": i["status"], "ask": i["ask"] if len(i["ask"]) <= 260 else i["ask"][:257].rstrip() + "..."}
             for i in r["items"]]}
+
+
+def doors(site, raw_jobs, facts, most=6):
+    """The skills and languages that would open the most of these jobs: [{label, kind, asked, last, jobs}].
+    Counted over site["pool"] ({id: score}: every job found that suits the person, shown or not). Sets site["doors"].
+    asked: jobs that require it and your CV doesn't show it. last: jobs where it is the only must-have still missing."""
+    shown, found = {str(j["id"]) for j in site.get("jobs", [])}, {}
+    pool = [{"id": i, "score": s} for i, s in (site.get("pool") or {str(j["id"]): j.get("score") for j in site.get("jobs", [])}).items()]
+    attach(pool, raw_jobs, facts)
+    pool = [j for j in pool if j["reqs"]["total"] >= 3]
+    for j in pool:
+        gaps = [i for i in j["reqs"]["items"] if i["must"] and i["status"] == "missing"]
+        for i in gaps:
+            if i["kind"] not in ("skill", "language"):
+                continue  # years and degrees can't be learned for the next application
+            d = found.setdefault(i["label"], {"label": i["label"], "kind": i["kind"], "asked": 0, "last": 0, "jobs": []})
+            d["asked"] += 1
+            d["last"] += len(gaps) == 1
+            d["jobs"].append((len(gaps) != 1, -(j.get("score") or 0), j["id"]))
+    top = sorted((d for d in found.values() if d["asked"] >= 2), key=lambda d: (-d["last"], -d["asked"], d["label"]))[:most]
+    for d in top:
+        d["jobs"] = [i for *_, i in sorted(d["jobs"]) if i in shown]
+    site["doors"], site["doors_of"] = top, len(pool)
 
 
 def main():

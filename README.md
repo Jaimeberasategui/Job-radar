@@ -11,12 +11,11 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 
 - what you're looking for, and your 15 picks with reasons, growth, pay and the tailored CV;
 - your match matrix: every role scored on six criteria, weighted by what you said matters most, sortable;
-- the 50 companies hiring for you, on an interactive map (Spain down to the municipality; the rest of Europe by city);
+- the 50 companies hiring for you, on a street map: at the address in their own job ad, or marked as "city only";
+- the skills that would open more doors: the must-haves your CV lacks most often, and where one is the only gap;
 - what each ad asks for next to your CV (skills, languages, degree, years), with the ad's own words;
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
   with reply rates for tailored vs standard CVs;
-- people to reach out to for each pick: who joined that company in the last 6 months, who works there now in a similar
-  role, who recruits for it or, if nobody turns up, who does similar work elsewhere, with their LinkedIn, a first note you edit and, on request, their work email. Nothing is ever sent;
 - control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time;
 - your past searches: a new one replaces the page, but the earlier picks and their CVs stay, under "Your last searches".
 
@@ -25,26 +24,20 @@ on your computer.
 
 ## What it costs you
 
-You pay the services directly. A typical search costs up to about **$0.80**:
+You pay the services directly. A typical search costs about **$0.45**:
 
 | Service | Used for | Typical cost per run |
 |---|---|---|
-| [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.30 |
-| [treg](https://treg.to) | LinkedIn job search, company headcount growth, office locations | ~$0.10–0.15 |
-| treg | people who joined your picks' companies recently ($0.009 per person found) | up to $0.30 |
-| treg | people who work at or recruit for those companies, when nobody joined recently | free |
-| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | jobs on employers' own hiring systems, such as Greenhouse, Lever, Ashby and Workday | free |
-| [Firecrawl](https://www.firecrawl.dev) (optional) | employers' own job pages, beyond LinkedIn | up to ~100 credits, plus Claude reading the pages |
+| [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.40 |
+| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | jobs on employers' own hiring systems, such as Greenhouse, Lever, Ashby and SmartRecruiters | free |
+| [treg](https://treg.to) (optional) | company headcount growth | a few cents |
+| [Firecrawl](https://www.firecrawl.dev) (optional) | employers' job pages outside those systems | up to ~100 credits, plus Claude reading the pages |
 
-Reading your CV is paid once, when you upload it. The people search stops at `RADAR_PEOPLE_BUDGET`
-(default $0.30 a run), keeps what it finds for 30 days, and can be skipped with `--no-people`. Work emails are looked up one at
-a time when you ask: free sources first, and paid ones (about $0.02) only if you say so. Looking for the hiring manager is optional and extra: up to 20 web searches
-($0.20) plus Claude reading the pages. Each search ends with what every step cost, also kept in
+Reading your CV is paid once, when you upload it. Each search ends with what every step cost, also kept in
 `people/<you>/data/costs.jsonl`. These are estimates from list prices; your accounts show the exact amounts.
 
 Claude Opus picks the jobs and tailors the CVs; Claude Haiku, about 20 times cheaper, sorts the companies. Change them with
-`RADAR_MODEL` and `RADAR_SMALL_MODEL` in `.env`. To spend less, search once a week (each search covers the past week's
-posts) and leave contacts off until you know which companies you like.
+`RADAR_MODEL` and `RADAR_SMALL_MODEL` in `.env`.
 
 Shared caches (`shared/`) make later runs cheaper: companies already researched aren't looked up again.
 
@@ -58,14 +51,14 @@ cd job-radar
 pip install -r requirements.txt
 cp .env.example .env          # then edit it if you need to
 ant auth login                # Claude API sign-in (or put ANTHROPIC_API_KEY in .env)
-treg login                    # https://treg.to, for the job search and company data
+treg login                    # optional: https://treg.to, for company growth
 python -m radar check         # says what's missing
 ```
 
-That's two accounts: Claude and treg. A third, Firecrawl, is optional: put `FIRECRAWL_API_KEY` in `.env` and each search also
-covers employers' own job pages (Greenhouse, Lever, Workday, SmartRecruiters, NHS Jobs, USAJOBS and others). Claude keeps
-only single, open jobs in the places you chose. `FIRECRAWL_MAX_CREDITS` sets the limit per search (default 100). If
-Firecrawl fails or runs out of credits, the search carries on with LinkedIn.
+Only Claude needs an account. Firecrawl is optional: put `FIRECRAWL_API_KEY` in `.env` and each search also covers job pages
+outside the usual hiring systems (hospitals, universities, public bodies). Claude keeps only single, open jobs in the places
+you chose. `FIRECRAWL_MAX_CREDITS` sets the limit per search (default 100). If Firecrawl fails or runs out of credits, the
+search carries on without it.
 
 ## Run it
 
@@ -78,7 +71,6 @@ This opens **http://localhost:8770** in your browser. The intro shows what's ins
 1. **Drop in your CV** (PDF) and your first name. It starts reading the CV straight away.
 2. **Answer six questions** while it reads: which roles, where (your first pick is your priority; add any city),
    what kind of company, what level, your minimum pay, and what matters most (up to three).
-   You can also ask it to find people to contact.
 3. **Watch it run** (5–10 minutes). When it's done, your results page opens.
 
 From the results page, **Change my answers** takes you back to the questions; tick *Reuse my last job search* to re-rank
@@ -100,6 +92,13 @@ Every role gets six scores from 0 to 100:
 The match is a weighted average. Your CV and the role weigh most by default; each of your "what matters most" picks
 adds weight. The matrix picks the shortlist; Claude then reads the shortlisted postings with your CV and your answers
 and chooses the final 15. See `engine/match.py`.
+
+### Match levels and missing skills
+
+**Strong match**, **Good match** and **Stretch** say how many of an ad's must-haves your CV shows, by text rules with no AI. A
+missing language, degree or years of experience is never a strong match. It is **not a chance of being hired**: nobody can
+know that from two texts. As you mark what you applied to, "Your applications" shows the reply rate of each level, so you
+can see whether they mean anything for you.
 
 ### From the command line
 
@@ -166,38 +165,50 @@ Overleaf, with two columns, tables, icons or photos. Replace names, contact deta
 (keep the layout), run `python tests/check_tailoring.py your.pdf`, and open an issue with the before/after image if
 anything looks off.
 
-## Hiring managers (optional, off by default)
+## Where the data comes from, and what is off
 
-Tick *Find who is hiring?* in the app, or use `--contacts`. It asks Claude, with web search, to find the likely hiring manager and their manager at your top companies
-from public pages, note one recent post or news item, and draft a short email in your voice. It **never guesses email
-addresses and never sends anything**. The page shows the drafts; you decide whether and how to reach out.
+| What | Source | Terms |
+|---|---|---|
+| Jobs | employers' own public job pages, found through Stapply's dataset | dataset CC0; pages are read a few at a time and a site that says "slow down" is left alone |
+| Office addresses | the job ad itself | shown with a link to the ad |
+| Spanish addresses on the map | [CartoCiudad](https://www.cartociudad.es) (IGN/CNIG) | CC BY 4.0 |
+| Cities | [GeoNames](https://www.geonames.org) | CC BY 4.0 |
+| Street map | [OpenFreeMap](https://openfreemap.org), OpenMapTiles, OpenStreetMap | free, credit required, no guarantee that it stays up; without it an outline map is shown |
 
-## Be responsible
+Google Maps is not used: its terms don't allow keeping its places or showing them on another map.
 
-- **Job data** comes from LinkedIn through treg, from a public dataset of employers' hiring systems (your searches stay on your computer; the chosen jobs' own pages are then opened) and, if you turn it on, employers' job pages through Firecrawl. Use it for your own job search and respect the sites' terms.
-- **People and contacts** are real people, and their profile data comes from a third-party source that can be out of date. Keep what you store to what you need, don't share it, and delete
-  it when you're done (`people/<you>/data/people.json` and `outreach.json`). In the EU, GDPR applies to you as the person keeping it.
-- **Check everything before you send it.** The picks and drafts are suggestions; the model can be wrong.
+Two things are in the code but **off**, because they carry a risk. Turn them on in `.env` only for yourself, never in a version
+other people use:
+
+- `RADAR_LINKEDIN=1` searches LinkedIn through treg. LinkedIn's user agreement forbids automated copying.
+- `RADAR_CONTACTS=1` looks up people at your picks' companies and drafts notes to them (nothing is ever sent). That is personal
+  data about people who didn't ask for it: in the EU, GDPR makes you responsible for it. Keep little, don't share it, and delete
+  `people/<you>/data/people.json` and `outreach.json` when you're done. `RADAR_PEOPLE_BUDGET` caps the cost.
+
+**Check everything before you send it.** The picks and CV changes are suggestions; the model can be wrong.
 
 ## How it works
 
 ```
 radar/            the app (app.py), the CLI, and the Claude API steps (read CV, classify, pick + tailor, contacts)
-radar/open_jobs.py free job source: employers' hiring systems (public dataset, read with DuckDB)
+radar/open_jobs.py the job source: employers' hiring systems (public dataset, read with DuckDB)
 radar/web_jobs.py optional job source (Firecrawl)
-radar/people.py   people at each pick's company, or in similar work elsewhere (treg)
+radar/people.py   off by default: people at each pick's company (treg)
+engine/switches.py  what is off by default, and why
+engine/places.py  where each job is, from open data
 engine/match.py   the match matrix
 engine/requirements.py   what an ad asks for, compared with the CV (text rules, no AI)
 engine/           the mechanical steps:
-  fetch_jobs.py     LinkedIn searches from profile.json (treg)
+  fetch_jobs.py     off by default: LinkedIn searches (treg)
   build.py          scoring against the profile; candidates, shortlist, final list of 50 companies
   research_growth.py  headcount growth (treg, cached 60 days in shared/)
   cvdoc.py          edits the person's own CV PDF in place (reword / reorder, with checks)
   cv_render.py      makes the tailored PDFs (cvdoc), or re-renders a structured copy for scanned CVs
-  enrich_site.py    office locations and logos (treg places, cached in shared/)
+  enrich_site.py    places and logos
   outreach_render.py  Outreach.md from the contacts
   site.py           assembles people/<name>/site/
-  build_geo.py      one-off: rebuilds the map files from es-atlas and world-atlas
+  build_geo.py      one-off: rebuilds the outline map from es-atlas and world-atlas
+  build_cities.py   one-off: rebuilds shared/cities.tsv from GeoNames
 web/intro.html    the intro: what it does, what's installed, Start
 web/app.html      the app: CV upload, questions, progress
 web/index.html    the results page (plain HTML/JS, no build step)
@@ -205,8 +216,8 @@ shared/           company caches and map files every person reuses
 people/<name>/    one folder per person: cv.pdf, data/, output/, site/  (ignored by git, except people/example/)
 ```
 
-The map's detailed level (communities and municipalities) covers Spain. Other European countries appear on the Europe
-map; outside Europe the map has no outline yet, so use the list and the matrix there.
+The street map works for any country. Outside Spain, a company is placed at its street address only when the ad gives the
+coordinates; otherwise it sits on its city, marked as such.
 
 ## Credits and licenses
 
@@ -214,4 +225,7 @@ map; outside Europe the map has no outline yet, so use the list and the matrix t
 - Spanish boundaries: [es-atlas](https://github.com/martgnz/es-atlas) (MIT), built from data by the
   [Instituto Geográfico Nacional](https://www.ign.es), CC BY 4.0.
 - Countries: [world-atlas](https://github.com/topojson/world-atlas) (ISC), from [Natural Earth](https://www.naturalearthdata.com) (public domain).
-- Company logos are fetched at run time from each company's site icon and are not part of this repository.
+- Street map: [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause, in `web/vendor/`), tiles by [OpenFreeMap](https://openfreemap.org),
+  © [OpenMapTiles](https://www.openmaptiles.org/), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+- Cities: [GeoNames](https://www.geonames.org), CC BY 4.0. Spanish addresses: CartoCiudad, CC BY 4.0 [ign.es](https://www.ign.es).
+- Company logos are fetched at run time from each company's own site and are not part of this repository.

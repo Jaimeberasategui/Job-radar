@@ -111,6 +111,19 @@ class Joining(unittest.TestCase):
                             "matched": 2, "unread": {}, "seconds": 1, "errors": []})
         self.assertEqual([j["title"] for j in json.loads(raw.read_text(encoding="utf-8"))["jobs"]], ["Data Analyst", "Nurse"])
 
+    def test_a_dropped_connection_gets_one_more_try(self):
+        with mock.patch.object(O, "titles", side_effect=[OSError("dropped"), ["job"]]) as t, mock.patch.object(O.time, "sleep"):
+            self.assertEqual(O.titles_again("x", [], False, "", time.time() + 30), ["job"])
+        with mock.patch.object(O, "titles", side_effect=OSError("dropped")) as t, self.assertRaises(OSError):
+            O.titles_again("x", [], False, "", time.time() + 1)
+        self.assertEqual(t.call_count, 1)  # no time left for another
+
+    def test_slow_lists_leave_the_ads_their_own_time(self):
+        with mock.patch.object(O, "LISTS", 0), mock.patch.object(O, "titles", side_effect=lambda s, *a: [row("https://a.co/" + s, "Data Analyst", s)]), \
+                mock.patch.object(O, "read_all", return_value=({}, {})) as read:
+            O._fetch(P)
+        self.assertGreater(read.call_args[0][1] - time.time(), O.SECONDS - 5)
+
     def test_a_broken_source_never_stops_the_search(self):
         with mock.patch.object(O, "_fetch", side_effect=RuntimeError("down")):
             f = O.fetch(P)

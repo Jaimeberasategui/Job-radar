@@ -25,18 +25,22 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "engine"))
 from radar import open_jobs  # noqa: E402
 import past  # noqa: E402
+import places  # noqa: E402
+import requirements  # noqa: E402
+import switches  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
 MAX_CV = 10 * 1024 * 1024
+LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
-VERSION = 2  # raise when web/ needs something new from this file: the page then asks for a restart
+VERSION = 3  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
 TOGETHER = [{"fetch_jobs.py", "employers' hiring systems (free)", "own job pages (Firecrawl)"}, {"cv_render.py", "people who joined recently", "people to write to"}]  # run at the same time
 STEPS = [  # (marker printed by `radar run`, label shown in the app)
-    ("fetch_jobs.py", "Searching LinkedIn for roles"),
+    ("fetch_jobs.py", LINKEDIN),
     ("employers' hiring systems (free)", OPEN_JOBS),
     ("own job pages (Firecrawl)", WEB_JOBS),
     ("build.py --candidates", "Scoring every post on your match matrix"),
@@ -139,7 +143,7 @@ def run_flags(a):
 
 
 TRACK_FIELDS = {"saved", "status", "hist", "cv", "pick", "followed", "title", "company", "location", "url", "region", "category",
-                "ctype", "score", "posted", "updated"}
+                "ctype", "score", "posted", "updated", "fit"}
 TRACK_LOCK = threading.Lock()
 
 
@@ -171,18 +175,27 @@ def running(slug):
 SITE_LOCK = threading.Lock()
 
 
-REQS = 2  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
+REQS = 3  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
 
 
 def check_requirements(d, site):
     """Compare every job on the page with the CV as it is now. Results without the scan's ad texts keep what they had."""
     raw = read_json(d / "data" / "raw.json")
     if raw:
-        sys.path.insert(0, str(ROOT / "engine"))
-        import requirements
-        requirements.attach(site.get("jobs", []), raw.get("jobs", []), requirements.cv_facts(
-            read_json(d / "data" / "cv_base.json", {}) or {}, read_json(d / "data" / "profile.json", {}) or {}))
+        facts = requirements.cv_facts(read_json(d / "data" / "cv_base.json", {}) or {}, read_json(d / "data" / "profile.json", {}) or {})
+        requirements.attach(site.get("jobs", []), raw.get("jobs", []), facts)
+        requirements.doors(site, raw.get("jobs", []), facts)
         site["reqs"] = REQS
+
+
+def place_again(d, site):
+    """Results made before places came from open data: work every pin out again. Nothing goes online."""
+    raw = {requirements.job_key(j): j for j in (read_json(d / "data" / "raw.json") or {}).get("jobs", [])}
+    known = read_json(ROOT / "shared" / "addresses.json", {}) or {}
+    for j in site.get("jobs", []):
+        r = raw.get(str(j.get("id"))) or {}
+        j["geo"] = places.locate(j.get("location"), r.get("country"), r.get("office"), known)
+    site["geo_v"] = places.VERSION
 
 
 def update_old_results():
@@ -192,10 +205,15 @@ def update_old_results():
         try:
             with SITE_LOCK:
                 site = read_json(path)
-                if not site or site.get("reqs") == REQS:
-                    continue
-                check_requirements(d, site)
-                save_site(path, site)
+                if site and site.get("reqs") != REQS:
+                    check_requirements(d, site)
+                    save_site(path, site)
+            for path in (path, *(d / "past").glob("*/jobs.json")):
+                with SITE_LOCK:
+                    site = read_json(path)
+                    if site and site.get("geo_v") != places.VERSION:
+                        place_again(d, site)
+                        save_site(path, site)
         except Exception:  # one person's odd file must not stop the app from starting
             traceback.print_exc()
 
@@ -214,7 +232,8 @@ def sync_site(d):
         if not site:
             return
         site["top15"] = read_json(d / "data" / "top15.json", site.get("top15", []))
-        site["people"] = people_for(d, site["top15"])
+        site["contacts"] = switches.contacts()
+        site["people"] = people_for(d, site["top15"]) if switches.contacts() else {}
         check_requirements(d, site)
         save_site(path, site)
 
@@ -295,16 +314,16 @@ def restore_cv(d, name):
 
 def setup_status():
     """What is installed, as yes/no only: never the keys themselves. Found does not mean the key or login is valid."""
-    sys.path.insert(0, str(ROOT / "engine"))
     from browser import find_browser
-    home = Path.home() / ".local" / "bin"
     return {
         "version": VERSION,
-        "packages": all(importlib.util.find_spec(m) for m in ("anthropic", "fitz")),
+        "packages": all(importlib.util.find_spec(m) for m in ("anthropic", "fitz", "duckdb")),
         "claude": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or shutil.which("ant")),
-        "treg": bool(os.environ.get("TREG_BIN") or shutil.which("treg") or (home / "treg.exe").exists() or (home / "treg").exists()),
+        "treg": bool(switches.treg()),
         "browser": bool(find_browser()),
         "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
+        "contacts": switches.contacts(),
+        "linkedin": switches.linkedin(),
     }
 
 
@@ -320,7 +339,11 @@ def progress(slug):
     finished = not (j and j["proc"] and j["proc"].poll() is None) and j and j["proc"].returncode == 0
     done = [l for i, (_, l) in enumerate(STEPS) if i in over or (finished and i <= last)]
     a = read_json(pdir(slug) / "data" / "answers.json", {}) or {}
-    skip = set() if a.get("contacts") else {CONTACTS}
+    skip = set() if a.get("contacts") and switches.contacts() else {CONTACTS}
+    if not switches.contacts():
+        skip.add(PEOPLE_STEP)
+    if not switches.linkedin():
+        skip.add(LINKEDIN)
     if not os.environ.get("FIRECRAWL_API_KEY") or a.get("web") is False or a.get("reuse_scan"):
         skip.add(WEB_JOBS)
     if a.get("reuse_scan") or not open_jobs.enabled():
@@ -365,6 +388,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         m = re.match(r"^/p/([a-z0-9][a-z0-9_-]{0,40})(/.*)?$", p)
         if m:
             base, rest = PEOPLE / m.group(1) / "site", m.group(2) or "/"
+            if v := re.search(r"^(?:/past/[^/]+)?/vendor/([\w.-]+)$", rest):  # the map library, the same for everyone
+                return str(WEB / "vendor" / v.group(1))
             old = re.match(rf"^/past/({past.ID})(/.*)$", rest)
             if old and not old.group(2).startswith("/geo/"):  # an earlier search; map outlines are the same for all
                 base, rest = PEOPLE / m.group(1) / "past" / old.group(1), old.group(2)
@@ -493,6 +518,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 a = json.loads(body or b"{}")
                 if not isinstance(a, dict) or not isinstance(a.get("id"), str):
                     return self.send_json({"error": "expected a role id"}, 400)
+                if action != "cv" and not switches.contacts():
+                    return self.send_json({"error": "Looking up people is turned off in this app."}, 403)
                 if action == "cv":
                     return self.send_json({"pick": set_cv(slug, a["id"], a.get("off"))})
                 return self.find_people(action, slug, a)
