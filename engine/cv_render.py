@@ -28,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, OUT, PDIR, SITE, load, save  # noqa: E402
 import cvdoc  # noqa: E402
+import past  # noqa: E402
 
 CVDIR, PDFDIR = SITE / "cv", OUT / "cv"
 
@@ -216,7 +217,15 @@ def main():
         make(t, cvdoc.units(src) if in_place else None, src, who, base)
         save(DATA / "top15.json", top)
         return
-    for f in list(CVDIR.glob("*.html")) + list(CVDIR.glob("*.pdf")) + list(PDFDIR.glob("*.pdf")):
+    old = list(PDFDIR.glob("*.pdf"))
+    try:
+        kept = past.keep(PDIR)
+        if kept:
+            print(f"KEPT your earlier picks and CVs in {kept}")
+    except OSError as e:  # the search is paid for by now, so go on, but leave the earlier PDFs where they are
+        print(f"  couldn't keep a copy of your earlier results ({e}); their PDFs stay in {PDFDIR}")
+        old = []
+    for f in list(CVDIR.glob("*.html")) + list(CVDIR.glob("*.pdf")) + old:
         f.unlink()
     # "your own CV" is always the file the person uploaded; adapted ones are that same file with a few pieces changed
     shutil.copyfile(src, CVDIR / "base.pdf")

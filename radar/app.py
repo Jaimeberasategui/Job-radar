@@ -22,7 +22,9 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(1, str(ROOT / "engine"))
 from radar import open_jobs  # noqa: E402
+import past  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
@@ -363,6 +365,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         m = re.match(r"^/p/([a-z0-9][a-z0-9_-]{0,40})(/.*)?$", p)
         if m:
             base, rest = PEOPLE / m.group(1) / "site", m.group(2) or "/"
+            old = re.match(rf"^/past/({past.ID})(/.*)$", rest)
+            if old and not old.group(2).startswith("/geo/"):  # an earlier search; map outlines are the same for all
+                base, rest = PEOPLE / m.group(1) / "past" / old.group(1), old.group(2)
+                if rest in ("/", "/index.html"):
+                    return str(WEB / ("index.html" if (base / "jobs.json").is_file() else "__none__"))
+            elif old:
+                rest = old.group(2)
         else:
             # "/" is the intro; "/start" (and older "/?p=name" links) is the app itself
             home = "/app.html" if "p" in parse_qs(u.query) else "/intro.html"
@@ -399,7 +408,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
-        if u.path == "/p" or re.fullmatch(r"/p/[^/]+", u.path):
+        if u.path == "/p" or re.fullmatch(rf"/p/[^/]+(/past/{past.ID})?", u.path):
             self.send_response(301)
             self.send_header("Location", u.path.rstrip("/") + "/")
             self.end_headers()
@@ -423,6 +432,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             m = re.fullmatch(r"/api/tracker/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
                 return self.send_json({"tracker": read_json(pdir(m.group(1)) / "data" / "tracker.json", {}) or {}})
+            m = re.fullmatch(r"/api/past/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m and pdir(m.group(1)).exists():
+                return self.send_json({"past": past.searches(pdir(m.group(1)))})
             m = re.fullmatch(r"/api/state/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
                 return self.send_json(person_view(m.group(1)))

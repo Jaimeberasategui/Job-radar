@@ -17,7 +17,8 @@ reworded and your bullets reordered for that role. Then it builds a page with:
   with reply rates for tailored vs standard CVs;
 - people to reach out to for each pick: who joined that company in the last 6 months, who works there now in a similar
   role, who recruits for it or, if nobody turns up, who does similar work elsewhere, with their LinkedIn, a first note you edit and, on request, their work email. Nothing is ever sent;
-- control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time.
+- control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time;
+- your past searches: a new one replaces the page, but the earlier picks and their CVs stay, under "Past searches".
 
 There is no hosted service. You run it yourself with your own accounts and keys, and your data stays in `people/<you>/`
 on your computer.
@@ -118,7 +119,8 @@ python -m radar outcomes alex                          # replies, interviews and
 `people/alex/output/cv/*standard.pdf` with your original; if a word is off, fix it in `cv_base.json` and run
 `python -m radar render alex`.
 
-Your tailored CVs are in `people/alex/output/cv/`. To see the format without your own CV, look at `people/example/`.
+Your tailored CVs are in `people/alex/output/cv/`. Before a new search replaces them, the earlier picks and CVs are kept in
+`people/alex/past/<date>/`. They stay until you delete that folder. To see the format without your own CV, look at `people/example/`.
 
 ### Using Claude Code instead
 

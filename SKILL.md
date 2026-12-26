@@ -34,7 +34,7 @@ Run Python as `python -I engine/<script>.py --person <slug>` from ~/job-radar.
 6. **Research growth:** `build.py --shortlist`, then `research_growth.py` for the shortlisted companies (shared cache).
 7. **Pick 15:** 5 per bucket, one per company, best fit to the CV with written reasons, a growth note and a salary note.
    Save data/top15.json as [{id, bucket, rank, company, title, reasons[], growth_note, salary_note, tailor, tailoring}].
-8. **CVs:** `cv_render.py` -> site/cv/*.html and output/cv/*.pdf. Every PDF must be one page.
+8. **CVs:** `cv_render.py` -> site/cv/*.html and output/cv/*.pdf. Every PDF must be one page. The earlier search is kept in past/ first.
 9. **People to contact** (Firecrawl, top companies): for each, the hiring manager for the role and their manager
    (`people_company_search`), verified work email (`people_company_enrich`), one recent post or company news,
    and a short draft in the person's voice. Save data/outreach.json (schema in engine/outreach_render.py);

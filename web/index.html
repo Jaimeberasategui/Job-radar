@@ -204,6 +204,15 @@ ins.w{text-decoration:none;background:var(--mag);color:#000;border-radius:3px;pa
 .person .err,.phead .err{margin:0;font-size:15px;color:var(--mag)}
 .mycv{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:28px;font-size:15px;color:var(--mute)}
 .warn.top{margin-top:24px}
+.warn .btn{margin-top:12px}
+.past{margin-top:18px;font-size:15px}
+.past summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.past summary::before{content:"▸";margin-right:8px;transition:transform .15s}
+.past[open] summary::before{transform:rotate(90deg)}
+.past ul{list-style:none;margin:6px 0 0;padding:0;max-width:720px;border-top:1px solid var(--rule)}
+.past li a{display:block;padding:12px 0;border-bottom:1px solid var(--rule);color:var(--mute);text-decoration:none}
+.past li a b{display:block;color:var(--ink)}
+.past li a:hover b,.past li a[aria-current]:not(:hover) b{text-decoration:underline;text-underline-offset:3px}
 .funnel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
 .stage{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px 20px;display:grid;gap:10px}
 .stage b{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -249,6 +258,8 @@ footer p{margin:4px 0;max-width:80ch}
   <div class="want" id="want" aria-label="What you're looking for"></div>
   <div class="mycv" id="mycv" hidden><a class="btn" id="editAns">Change my answers</a><a class="btn" id="renew">Update my CV</a><span id="cvDate"></span></div>
   <div class="warn top" id="notice" role="status" hidden></div>
+  <div class="warn top" id="pastNote" hidden></div>
+  <details class="past" id="past" hidden><summary></summary><ul></ul></details>
 </div></header>
 
 <section class="band picks" id="topBand" hidden><div class="wrap">
@@ -318,9 +329,10 @@ const own=v=>OWN[String(v||"").split("-")[0]]||"";
 const CATN={Hybrid:"Tech × business"}; // the other kinds of role are shown under their own names
 // in the local app the page lives at /p/<name>/, and the tracker is also saved to people/<name>/data/tracker.json
 const SLUG=(location.pathname.match(/^\/p\/([a-z0-9][a-z0-9_-]{0,40})\//)||[])[1]||"";
+const PAST=(location.pathname.match(/^\/p\/[^/]+\/past\/([\d-]{17})\//)||[])[1]||""; // an earlier search, shown as it was
 const TKEY=SLUG?"sjr:tracker:"+SLUG:"sjr:tracker:v1";
 let data={jobs:[]},CO=new Map(),track=store.get(TKEY)||{},db=null;
-let SHOWN=20,SAVED=false;
+let SHOWN=20,SAVED=false,OLD=[];
 let F={q:"",cats:[],ctype:"all",sort:"score",...(store.get("sjr:filters:v2")||{})};
 const day=s=>{const [y,m,d]=(s||"").split("-").map(Number);return y?new Date(y,m-1,d):null};
 const ago=s=>{const d=day(s);if(!d)return"";const n=Math.round((new Date().setHours(0,0,0,0)-d)/864e5);return n<=0?"today":n===1?"yesterday":n+" days ago"};
@@ -486,7 +498,7 @@ const reached=(t,s)=>!!(t.hist&&t.hist[s])||(RANK[t.status]||0)>=RANK[s]||(s==="
 // changes switched on now; one the person undid has on:false. Results made before that switch existed have no "on".
 const nChg=ch=>ch?[...(ch.reworded||[]),...(ch.reordered||[])].filter(c=>c.on!==false).length:0;
 const isAdapted=t=>!!(t&&t.tailor&&nChg(t.changes))||!!(t&&t.tailor&&!t.changes);
-const LIVE=SLUG&&SLUG!=="example"; // served by the app, so changes can be saved and people looked up
+const LIVE=SLUG&&SLUG!=="example"&&!PAST; // served by the app, so changes can be saved and people looked up
 const cvBtn=t=>t.cv?`<button type="button" class="btn cv" data-cvid="${esc(t.id)}">${isAdapted(t)?"Adapted CV":"Your CV"}</button>`:"";
 const cvNote=t=>!t.cv||isAdapted(t)?"":`<p class="cvnote">${t.tailor?"You chose your own CV for this role. No changes.":"No changes made: your CV already fits this role."}</p>`;
 const cut=(s,n=90)=>{s=String(s||"");return s.length>n?s.slice(0,n-1)+"…":s};
@@ -640,7 +652,8 @@ function pass(j,ignoreCat){
   return true;
 }
 function savedList(){const byId=new Map(data.jobs.map(j=>[j.id,j]));
-  return Object.entries(track).filter(([,t])=>t.saved||(t.status&&t.status!=="none")).map(([id,t])=>byId.get(id)||{id,title:t.title,company:t.company,location:t.location,url:t.url,score:t.score,posted:t.posted,why:["from an earlier week"]})}
+  return Object.entries(track).filter(([,t])=>t.saved||(t.status&&t.status!=="none")).map(([id,t])=>byId.get(id)||{id,title:t.title,company:t.company,location:t.location,url:t.url,score:t.score,posted:t.posted,why:["from another search"]})}
+const oldOf=id=>data.jobs.some(j=>j.id===id)?null:OLD.find(s=>s.picks.some(p=>p.id===id)); // the newest earlier search that picked this role
 function renderList(){
   if(/^#(all|saved)$/.test(location.hash))SAVED=location.hash==="#saved"; // other # links jump to a section and leave this choice alone
   const sv=SAVED;
@@ -658,7 +671,7 @@ function renderList(){
     <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
     <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
     ${reqHTML(j)}
-    <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button></div></div>
+    <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button>${(o=>o?`<a class="btn cv" href="/p/${SLUG}/past/${esc(o.id)}/#cv=${encodeURIComponent(j.id)}">CV from ${whenOf(o.id)}</a>`:"")(oldOf(j.id))}</div></div>
     <div class="fit">${esc(j.score??"")}<small>fit</small></div></article>`}).join(""):`<p class="count">${sv?"Nothing saved yet. Star a role to keep it here.":"No roles match. Clear a filter."}</p>`;
 }
 async function setTrack(id,patch){
@@ -689,6 +702,18 @@ function renderOutcomes(){
   $("#outCmp").innerHTML=A?`<table class="cmp"><thead><tr><th>Applications</th><th>Sent</th><th>Got a reply</th><th>Interview</th></tr></thead><tbody>${rows}</tbody></table>`:"";
 }
 const fmtD=s=>new Date(s+(s.length===10?"T12:00:00":"")).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+const whenOf=id=>fmtD(id.slice(0,10));
+async function loadPast(){
+  if(!SLUG||SLUG==="example")return;
+  try{const r=await fetch("/api/past/"+SLUG);if(!r.ok)return;OLD=(await r.json()).past||[]}catch(e){return}
+  if(!OLD.length)return;
+  const days=OLD.map(s=>s.id.slice(0,10));
+  $("#past").hidden=false;$("#past summary").textContent=`Past searches (${OLD.length})`;
+  $("#past ul").innerHTML=OLD.map(s=>{const co=[...new Set(s.picks.map(p=>p.company).filter(Boolean))],d=s.id.slice(0,10),
+      t=days.filter(x=>x===d).length>1?`, ${s.id.slice(11,13)}:${s.id.slice(13,15)}`:"";
+    return `<li><a href="/p/${SLUG}/past/${esc(s.id)}/"${s.id===PAST?' aria-current="page"':""}><b>${whenOf(s.id)}${t} · ${s.picks.length} picks</b>${esc(co.slice(0,4).join(", "))}${co.length>4?` and ${co.length-4} more`:""}</a></li>`}).join("");
+  renderList();
+}
 async function pushTrack(recs){
   if(!SLUG||!Object.keys(recs).length)return;
   try{const r=await fetch("/api/tracker/"+SLUG,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(recs)});if(!r.ok)throw new Error(r.status)}
@@ -744,8 +769,10 @@ if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
   fetch("/api/setup").then(r=>r.json()).then(s=>{if(!s.version){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
   fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
     if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}
+if(PAST){$("#pastNote").innerHTML=`<b>This is your search from ${whenOf(PAST)}.</b> The picks and CVs are kept as they were, and some of the jobs may have closed.<br><a class="btn" href="/p/${SLUG}/">Go to your latest search</a>`;$("#pastNote").hidden=false}
 fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
-  data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderList();renderOutcomes();pullTrack();go("es");
+  data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderList();renderOutcomes();pullTrack();loadPast();go("es");
+  const cv=location.hash.match(/^#cv=(.+)/);if(cv)openCV(decodeURIComponent(cv[1]));
   $("#foot").innerHTML=`<p>Jobs come from LinkedIn and employers' own pages, people from public professional profiles, and offices from Google Maps. A pin without an exact office sits on the city named in the job post. Map outlines: es-atlas and world-atlas (Natural Earth).</p><p>Your CV, saved jobs and statuses stay on this computer. Nothing is ever sent for you.</p>`;
   const secs=[...document.querySelectorAll("#nav a")].map(a=>[a,$(a.getAttribute("href"))]);for(const [a,s] of secs)a.hidden=s.hidden;
   const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)for(const [a,s] of secs)a.setAttribute("aria-current",s===e.target)},{rootMargin:"-30% 0px -65%"});for(const [,s] of secs)io.observe(s);
