@@ -8,16 +8,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+/* Overpass draws "·" off centre, touching the next word: take that one character from the system font */
+@font-face{font-family:Dot;src:local("Arial"),local("Helvetica"),local("Liberation Sans"),local("Roboto");unicode-range:U+00B7}
 /* same look as the front page (intro.html): --land is the surface inside cards, --card the card itself */
 :root{color-scheme:dark;--black:#000;--land:#151d22;--sea:#000;--seadeep:#0b1115;--ink:#f4f7f8;--mute:#9fb0b8;--brown:#9fb0b8;--mag:#ff5cad;--sky:#bfe3ee;--rule:#26323a;--edge:#3a4852;--card:#0b1115;--muni:#1b262d;--hot:#33505d;--ok:#4fd1a5}
 html{-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:84px;scroll-behavior:smooth}
-body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpass,system-ui,sans-serif;overflow-x:clip}
 a{color:var(--mag)}
 .band{padding:clamp(48px,8vh,88px) 0}
 .wrap{width:min(1180px,100% - 40px);margin:0 auto}
-.site{position:sticky;top:0;z-index:5;background:rgb(0 0 0 / .92);border-bottom:1px solid var(--rule)}
+.site{position:sticky;top:0;z-index:5;background:var(--black);border-bottom:1px solid var(--rule)}
 .site .wrap{display:flex;align-items:center;gap:8px 28px;min-height:64px}
 .site a{color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;padding:12px 0;white-space:nowrap;transition:color .15s}
 .site a:hover,.site a[aria-current=true]{color:var(--ink)}
@@ -36,7 +38,7 @@ h3{font-weight:800;font-size:18px;line-height:1.25;margin:0}
 .want b{font-size:16px;font-weight:600;line-height:1.4}
 .picks{padding-top:clamp(20px,4vh,40px)}.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
 .logos{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
-.lg{width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:#fff;display:grid;place-items:center;overflow:hidden;cursor:pointer;padding:0;font:800 14px Overpass,sans-serif;color:#16212a}
+.lg{width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:#fff;display:grid;place-items:center;overflow:hidden;cursor:pointer;padding:0;font:800 14px Dot,Overpass,sans-serif;color:#16212a}
 .lg img{width:28px;height:28px}
 .lg.top{border:3px solid var(--mag)}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px;margin-top:28px}
@@ -63,16 +65,16 @@ h3{font-weight:800;font-size:18px;line-height:1.25;margin:0}
 .land.click:hover{fill:color-mix(in srgb,var(--hot) 70%,var(--mag))}
 .land.dim{fill:#131b20}
 .muni{fill:var(--muni);stroke:#33414a;stroke-width:.6}
-.lbl{font:600 13px Overpass,sans-serif;fill:var(--ink);paint-order:stroke;stroke:#0b1115;stroke-width:3px;pointer-events:none}
+.lbl{font:600 13px Dot,Overpass,sans-serif;fill:var(--ink);paint-order:stroke;stroke:#0b1115;stroke-width:3px;pointer-events:none}
 .pin{cursor:pointer}
 .pin .bg{fill:#fff;stroke:#0b1115;stroke-width:2}
 .pin.top .bg{stroke:var(--mag);stroke-width:4}
-.pin text{font:800 11px Overpass,sans-serif;text-anchor:middle;dominant-baseline:central;fill:#13242e;pointer-events:none}
+.pin text{font:800 11px Dot,Overpass,sans-serif;text-anchor:middle;dominant-baseline:central;fill:#13242e;pointer-events:none}
 .pin .n{fill:var(--mag);stroke:#0b1115;stroke-width:2}
 .pin .nt{fill:#000;font-size:11px}
 .pin:hover .bg,.pin:focus .bg{stroke:var(--mag)}
 .zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
-.zoom button{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:var(--land);color:var(--ink);font:800 20px Overpass;cursor:pointer}
+.zoom button{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:var(--land);color:var(--ink);font:800 20px Dot,Overpass;cursor:pointer}
 .hint{position:absolute;left:12px;bottom:10px;font-size:13px;background:color-mix(in srgb,var(--land) 85%,transparent);padding:4px 10px;border-radius:12px;color:var(--ink)}
 .legend{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:78vh;overflow:auto}
 .legend .big{font-size:34px;font-weight:800;line-height:1}
@@ -87,7 +89,7 @@ h3{font-weight:800;font-size:18px;line-height:1.25;margin:0}
 .tag{font-size:12px;font-weight:800;color:#000;background:var(--mag);border-radius:10px;padding:2px 9px;white-space:nowrap}
 .gtag{font-size:13px;font-weight:700;white-space:nowrap}
 .up{color:var(--ok)}.dn{color:var(--mute)}
-.btn{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .15s,border-color .15s,transform .15s}
+.btn{font:600 15px Dot,Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .15s,border-color .15s,transform .15s}
 .btn:hover{background:var(--land)}
 .btn:active{transform:scale(.96)}
 .btn:disabled{opacity:.6;cursor:progress}
@@ -123,7 +125,7 @@ select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 
 .draft{border:1px solid var(--rule);border-radius:10px;background:var(--land);padding:12px 14px;font-size:15px;white-space:pre-wrap}
 .warn{background:var(--land);border:1px solid var(--edge);border-radius:12px;padding:14px 18px;font-size:15px}
 .ttabs{display:flex;gap:8px;flex-wrap:wrap}
-.ttabs button,.chip{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;transition:background-color .15s,transform .15s}
+.ttabs button,.chip{font:600 15px Dot,Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;transition:background-color .15s,transform .15s}
 .ttabs button:active,.chip:active{transform:scale(.96)}
 .ttabs button[aria-selected=true],.chip[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(350px,100%),1fr));gap:16px;margin-top:28px}
@@ -204,17 +206,20 @@ ins.w{text-decoration:none;background:var(--mag);color:#000;border-radius:3px;pa
 .person .err,.phead .err{margin:0;font-size:15px;color:var(--mag)}
 .mycv{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:28px;font-size:15px;color:var(--mute)}
 .warn.top{margin-top:24px}
-.warn .btn{margin-top:12px}
-.past{margin-top:18px;font-size:15px}
-.past summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
-.past summary::before{content:"▸";margin-right:8px;transition:transform .15s}
-.past[open] summary::before{transform:rotate(90deg)}
-.past ul{list-style:none;margin:6px 0 0;padding:0;max-width:720px;border-top:1px solid var(--rule)}
-.past li a{display:block;padding:12px 0;border-bottom:1px solid var(--rule);color:var(--mute);text-decoration:none}
-.past li a b{display:block;color:var(--ink)}
-.past li a:hover b,.past li a[aria-current]:not(:hover) b{text-decoration:underline;text-underline-offset:3px}
+.past{margin-top:32px;padding-top:20px;border-top:1px solid var(--rule)}
+.past h2{font-size:16px;font-weight:600;color:var(--mute);margin:0 0 4px}
+.past ul{list-style:none;margin:0;padding:0}
+.past li+li{border-top:1px solid var(--rule)}
+.past .srow{display:grid;grid-template-columns:220px minmax(0,1fr) auto;gap:4px 24px;align-items:center;min-height:56px;padding:10px 0;color:var(--mute);font-size:15px;text-decoration:none}
+.past .srow b{color:var(--ink);font-size:16px;font-weight:600}
+.past .srow i{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+.past .srow[aria-current] i{color:var(--mag)}
+.past a.srow:hover b{text-decoration:underline;text-underline-offset:3px}
+.past .btn{margin-top:12px}
+#pastNote{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}#pastNote p{margin:0;flex:1 1 380px}#pastNote .btn{margin:0}
+@media(max-width:700px){.past .srow{grid-template-columns:minmax(0,1fr) auto}.past .srow span{grid-column:1/-1;grid-row:2}}
 .funnel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
-.stage{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px 20px;display:grid;gap:10px}
+.stage{align-content:start;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px 20px;display:grid;gap:10px}
 .stage b{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .stage span{font-size:14px;color:var(--mute)}
 .stage i{display:block;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}
@@ -259,7 +264,7 @@ footer p{margin:4px 0;max-width:80ch}
   <div class="mycv" id="mycv" hidden><a class="btn" id="editAns">Change my answers</a><a class="btn" id="renew">Update my CV</a><span id="cvDate"></span></div>
   <div class="warn top" id="notice" role="status" hidden></div>
   <div class="warn top" id="pastNote" hidden></div>
-  <details class="past" id="past" hidden><summary></summary><ul></ul></details>
+  <section class="past" id="past" aria-labelledby="pastT" hidden><h2 id="pastT">Your last searches</h2><ul></ul><button type="button" class="btn" id="pastMore" hidden></button></section>
 </div></header>
 
 <section class="band picks" id="topBand" hidden><div class="wrap">
@@ -370,13 +375,13 @@ function renderPeopleBoard(){
   $("#bPeS").textContent="Someone inside can tell you more than the job ad. Each person comes with a first note you can edit. You send it yourself.";
   const left=missing(),fa=$("#findAll");fa.hidden=!LIVE||!left.length;if(!finding)fa.textContent=met.length?`Find people for ${left.length} more role${left.length===1?"":"s"}`:`Find people for all ${left.length} picks`;
   $("#peMore").hidden=P.length<=9;$("#peMore").textContent=PEALL?"Show fewer":`Show all ${P.length}`;
-  $("#bPe").innerHTML=(PEALL?P:P.slice(0,9)).map(p=>`<button type="button" class="pp" data-rep="${esc(p.company)}" data-to="people"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc(p.title)} · ${esc(p.at)}</small></span><span class="conf ${esc(p.cls)}">${esc(p.tag)}</span></button>`).join("")||"";
+  $("#bPe").innerHTML=(PEALL?P:P.slice(0,9)).map(p=>`<button type="button" class="pp" data-rep="${esc(p.company)}" data-to="people"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc(p.title)} · ${esc(p.at)}</small></span><span class="conf ${esc(p.cls)}">${esc(p.tag)}</span></button>`).join("")||"";
 }
 function renderHeader(){
   const A=data.agent||{},P=data.profile||{};
   if(P.buckets)BUCK=P.buckets.map(b=>[b.id,b.label]);
   const cos=[...CO.values()];
-  $("#kicker").textContent=(P.first_name?`${P.first_name}, here are your results`:"Your results")+(data.updated?` · searched ${fmtD(data.updated.slice(0,10))}`:"");
+  $("#kicker").textContent=(P.first_name?`${P.first_name}, here are your results`:"Your results");
   $("#headline").textContent=P.looking_for||"Roles that fit your CV";
   const R=data.preferences||{},STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",established:"Established companies",public:"Public sector and non-profits",any:"Any employer"},
     PRI=Object.fromEntries((data.matrix?.criteria||[]).map(c=>[c.id,c.label]));
@@ -386,7 +391,7 @@ function renderHeader(){
   $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
   const n=(data.top15||[]).length,per=P.picks_per_bucket||5;
   $("#topTitle").textContent=`Your ${n} best opportunities`;
-  $("#topLede").textContent=`${per} each for ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}, out of ${Number(A.scanned||0).toLocaleString()} job posts read for you.`;
+  $("#topLede").textContent=`${per} each for ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}, out of ${Number(A.scanned||0).toLocaleString("en-GB")} job posts read for you.`;
   cos.sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length);
   const real=cos.filter(c=>c.jobs.some(j=>j.source!=="firecrawl"));
   $("#bCoT").textContent=`${real.length} companies hiring for you`;
@@ -424,7 +429,7 @@ async function go(kind,arg){
   gS.innerHTML=geo.shapes.map(s=>{
     const key=kind==="es"?s.id:s.name,has=kind!=="eu"&&hot.has(key),click=kind!=="r"||has;
     const cls=kind==="r"?"muni"+(has?" land has click":""):"land click"+(has?" has":"")+(kind==="eu"&&s.id!=="724"&&!euOut?" dim":"");
-    return `<path class="${cls}" d="${s.d}" data-id="${esc(s.id)}" data-name="${esc(s.name)}"${click?' tabindex="0" role="button"':""} aria-label="${esc(s.name)}"><title>${esc(s.name)}${has?` · ${hot.get(key)} roles`:""}</title></path>`}).join("");
+    return `<path class="${cls}" d="${s.d}" data-id="${esc(s.id)}" data-name="${esc(s.name)}"${click?' tabindex="0" role="button"':""} aria-label="${esc(s.name)}"><title>${esc(s.name)}${has?` · ${hot.get(key)} roles`:""}</title></path>`}).join("");
   gL.innerHTML=kind==="eu"?"":geo.shapes.filter(s=>hot.has(kind==="es"?s.id:s.name)).map(s=>`<text class="lbl" text-anchor="middle" data-x="${s.cx}" data-y="${s.cy}">${esc(kind==="es"?shortName(s.name):s.name)}</text>`).join("");
   PINS=P.map(p=>({...p,xy:proj(p.g.lat,p.g.lon)}));
   if(kind==="es")for(const s of geo.shapes)regionNames[s.id]=s.name;
@@ -445,7 +450,7 @@ function drawPins(){
   gP.innerHTML=cl.map((k,i)=>{const p=k.m[0],c=p.c,cos=new Set(k.m.map(q=>q.c.name)),isTop=k.m.some(q=>q.c.top),nj=k.m.reduce((n,q)=>n+q.jobs.length,0);
     const lab=cos.size>1?`${cos.size} companies: ${[...cos].join(", ")}`:`${c.name}, ${nj} role${nj>1?"s":""}`;
     const badge=cos.size>1?cos.size:nj;
-    return `<g class="pin${isTop?" top":""}" data-k="${i}" tabindex="0" role="button" aria-label="${esc(lab)}" transform="translate(${k.x} ${k.y}) scale(${1/s})"><title>${esc(lab)}</title><circle class="bg" r="17"/>${c.logo?`<image href="${esc(c.logo)}" x="-11" y="-11" width="22" height="22" clip-path="url(#cc)"/>`:`<text>${esc(initials(c.name))}</text>`}${badge>1?`<circle class="n" cx="14" cy="-14" r="9"/><text class="nt" x="14" y="-14">${cos.size>1?"+"+badge:badge}</text>`:""}</g>`}).join("");
+    return `<g class="pin${isTop?" top":""}" data-k="${i}" tabindex="0" role="button" aria-label="${esc(lab)}" transform="translate(${k.x} ${k.y}) scale(${1/s})"><title>${esc(lab)}</title><circle class="bg" r="17"/>${c.logo?`<image href="${esc(c.logo)}" x="-11" y="-11" width="22" height="22" clip-path="url(#cc)"/>`:`<text>${esc(initials(c.name))}</text>`}${badge>1?`<rect class="n" x="${14-4-4.5*String(badge).length-(cos.size>1?2:0)}" y="-23" width="${8+9*String(badge).length+(cos.size>1?4:0)}" height="18" rx="9"/><text class="nt" x="14" y="-14">${cos.size>1?"+"+badge:badge}</text>`:""}</g>`}).join("");
   CL=cl;
 }
 function clickCluster(k){
@@ -536,7 +541,7 @@ const post=async(path,body)=>{let q;try{q=await fetch(path+SLUG,{method:"POST",h
   const d=await q.json().catch(()=>({}));if(q.status===404&&d.error==="not found")throw new Error(RESTART); // the page is newer than the app that is running
   if(!q.ok)throw new Error(d.error||"Something went wrong ("+q.status+").");return d};
 function drawCV(){const t=cvT,ad=isAdapted(t),isPdf=/\.pdf$/.test(t.cv),v="?v="+Date.now();
-  $("#cvTitle").textContent=`${ad?"Adapted CV":"Your CV"} · ${t.company} – ${t.title}`;
+  $("#cvTitle").textContent=`${ad?"Adapted CV":"Your CV"} · ${t.company} – ${t.title}`;
   $("#cvFrame").title=ad?"Adapted CV, changes highlighted":"Your CV";
   $("#cvFrame").src=(ad&&t.marked||t.cv)+(isPdf?v+"#view=FitH&navpanes=0&toolbar=0":"");
   const o=$("#cvOpen");o.href=t.cv+(isPdf?v:"");o.textContent=isPdf?"Download CV":"Open to print or save ↗";
@@ -564,7 +569,7 @@ function reqHTML(j){const r=j&&j.reqs;if(!r)return "";
   return `<details class="req"><summary>${r.status==="ok"?`Your CV covers ${r.met} of ${r.total} must-haves`:"See the few requirements we could check"}</summary>${list("Must-haves",true)}${list("Nice to have",false)}<p>Checks skills, languages, degree and years of experience. Soft skills and unusual requirements aren't checked, so read the ad too. This isn't your chance of being hired.</p></details>`}
 function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}
-  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
+  <h3>${esc(j.title)}</h3><div class="meta">${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.years!=null?`asks ${j.years}+ yrs`:"",j.score!=null?`fit ${j.score}/100`:"found by Firecrawl"].filter(Boolean).map(esc).join(" · ")}</div>
   ${t?`<div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div><ul>${(t.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:j.why?`<ul class="why">${j.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
   ${reqHTML(j)}
   <div class="acts">${t?cvBtn(t):""}
@@ -574,9 +579,9 @@ function personHTML(p,i){
   const r=p.recent||{},lvl=String(p.owns_hire||"").split("-")[0];
   return `<article class="person"><div class="top"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><br><span class="count">${esc(p.title)}</span></span><span class="conf ${esc(lvl)}">${esc(own(p.owns_hire))}</span></div>
   <span class="count">Why them: ${esc(p.owns_hire_why)}</span>
-  <span style="font-size:14px">${esc(p.email||"No email found")}${p.email_verified?" · verified":""}${p.linkedin?` · <a href="${esc(safeUrl(p.linkedin))}" target="_blank" rel="noopener">LinkedIn ↗</a>`:""}</span>
+  <span style="font-size:14px">${esc(p.email||"No email found")}${p.email_verified?" · verified":""}${p.linkedin?` · <a href="${esc(safeUrl(p.linkedin))}" target="_blank" rel="noopener">LinkedIn ↗</a>`:""}</span>
   <div class="said"><b>${esc(r.kind==="none found"?"Nothing recent":r.kind||"")}${r.date?`, ${esc(r.date)}`:""}:</b> ${esc(r.text)}${r.url?` <a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">Source ↗</a>`:""}</div>
-  ${p.do_not_contact?`<div class="warn">Asks not to be contacted directly. No draft.</div>`:p.draft_body?`<div><b style="font-size:14px">Draft · ${esc(p.draft_subject)}</b><div class="draft">${esc(p.draft_body)}</div></div>
+  ${p.do_not_contact?`<div class="warn">Asks not to be contacted directly. No draft.</div>`:p.draft_body?`<div><b style="font-size:14px">Draft · ${esc(p.draft_subject)}</b><div class="draft">${esc(p.draft_body)}</div></div>
   <div class="acts"><button type="button" class="btn" data-copy="${i}">Copy email</button><a class="btn" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(p.draft_subject||"")}&amp;body=${encodeURIComponent(p.draft_body||"")}">Open in email app</a></div>`:""}</article>`}
 const NOBODY="Nobody who joined this company recently turned up, so ";
 const KIND={colleague:["Work there now","These people are listed at this company in the same kind of role. They can tell you what the work and the team are like."],
@@ -601,9 +606,9 @@ async function findPeople(b){const id=b.dataset.find,inRep=!!b.closest("#rep"),c
   b.innerHTML="<span><b>Looking…</b><small>Usually under a minute.</small></span>";
   try{const d=await post("/api/people/",{id});if(!d.entry?.people?.length)throw new Error("Nobody turned up for this role.");data.people={...(data.people||{}),[id]:d.entry};renderTop15();renderPeopleBoard();if(inRep&&$("#rep").open)openReport(co,"people")}
   catch(e){b.disabled=false;b.innerHTML=`<span><b>Try again</b><small>${esc(e.message)}</small></span>`}}
-function reachHTML(p,jid){const tel=p.email_checked?(p.email?`<span style="font-size:14px"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.email_valid?" · verified":" · not verified"}</span>`:`<span class="count">${p.email_paid?"No work email in the first sources.":"No work email found. Use LinkedIn."}</span>`):"";
-  return `<article class="person" data-jid="${esc(jid)}" data-pid="${esc(p.id)}"><div class="top"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><br><span class="count">${esc(p.title)} · ${esc(p.company)}</span></span><span class="since">${esc(tagOf((peopleOf(jid)||{}).kind,p))}</span></div>
-  ${p.before||p.country?`<span class="count">${[p.before?`Before: ${esc(p.before)}`:"",esc(p.country||"")].filter(Boolean).join(" · ")}</span>`:""}${tel}
+function reachHTML(p,jid){const tel=p.email_checked?(p.email?`<span style="font-size:14px"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.email_valid?" · verified":" · not verified"}</span>`:`<span class="count">${p.email_paid?"No work email in the first sources.":"No work email found. Use LinkedIn."}</span>`):"";
+  return `<article class="person" data-jid="${esc(jid)}" data-pid="${esc(p.id)}"><div class="top"><span class="av">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><br><span class="count">${esc(p.title)} · ${esc(p.company)}</span></span><span class="since">${esc(tagOf((peopleOf(jid)||{}).kind,p))}</span></div>
+  ${p.before||p.country?`<span class="count">${[p.before?`Before: ${esc(p.before)}`:"",esc(p.country||"")].filter(Boolean).join(" · ")}</span>`:""}${tel}
   <label>First note, yours to edit<textarea maxlength="300">${esc(p.note||"")}</textarea></label>
   <p class="err" role="alert" hidden></p>
   <div class="acts"><button type="button" class="btn" data-ncopy>Copy note</button><a class="btn go" href="${esc(safeUrl(p.linkedin))}" target="_blank" rel="noopener">LinkedIn ↗</a>${LIVE&&!p.email_checked?`<button type="button" class="btn" data-mail>Find work email</button>`:LIVE&&p.email_paid?`<button type="button" class="btn" data-mail="paid">Search more sources</button>`:""}</div></article>`}
@@ -615,8 +620,8 @@ let repPeople=[];
 function openReport(name,to){
   const c=CO.get(name);if(!c)return;const g=c.growth||{},o=c.out;repPeople=o?o.contacts||[]:[];
   const jobs=c.jobs.slice().sort((a,b)=>(a.top?0:1)-(b.top?0:1)||(b.score||0)-(a.score||0));
-  $("#rep").innerHTML=`<div class="rhead">${logo(c)}<div><h2 id="repName">${esc(c.name)}</h2><p>${esc([c.note,c.geo?.address].filter(Boolean).join(" · "))}</p></div><button type="button" class="btn" id="repClose">Close</button></div>
-  <div class="rbody"><div class="kv"><div><b>${c.jobs.length}</b><span>open role${c.jobs.length>1?"s":""} for you</span></div><div><b>${g.employees?Number(g.employees).toLocaleString():"–"}</b><span>employees${g.as_of?` (${esc(g.as_of.slice(0,7))})`:""}</span></div><div><b>${g.growth_12m_pct!=null?(g.growth_12m_pct>0?"+":"")+esc(g.growth_12m_pct)+"%":"–"}</b><span>headcount${g.months_compared?` over ${esc(g.months_compared)} months`:""}</span></div></div>
+  $("#rep").innerHTML=`<div class="rhead">${logo(c)}<div><h2 id="repName">${esc(c.name)}</h2><p>${esc([c.note,c.geo?.address].filter(Boolean).join(" · "))}</p></div><button type="button" class="btn" id="repClose">Close</button></div>
+  <div class="rbody"><div class="kv"><div><b>${c.jobs.length}</b><span>open role${c.jobs.length>1?"s":""} for you</span></div><div><b>${g.employees?Number(g.employees).toLocaleString("en-GB"):"–"}</b><span>employees${g.as_of?` (${esc(g.as_of.slice(0,7))})`:""}</span></div><div><b>${g.growth_12m_pct!=null?(g.growth_12m_pct>0?"+":"")+esc(g.growth_12m_pct)+"%":"–"}</b><span>headcount${g.months_compared?` over ${esc(g.months_compared)} months`:""}</span></div></div>
   ${c.geo?`<p class="count" style="margin:0">${c.geo.precise?"Office from Google Maps: ":"Location from the posting: "}${esc(c.geo.address||"")}</p>`:""}
   <section class="rsec"><h3>Roles</h3>${jobs.map(roleHTML).join("")}</section>
   <section class="rsec" id="repPeople"><h3>People to reach out to</h3>${reachSec(c)}${repPeople.length?`<h4 class="rk4">Likely hiring for this role</h4>${repPeople.map(personHTML).join("")}`:""}${!repPeople.length&&!c.top?`<p class="count">People are looked up for your 15 picks.</p>`:""}</section></div>`;
@@ -636,7 +641,7 @@ function renderTop15(){
   $("#ttabs").innerHTML=BUCK.map(([k,l])=>`<button type="button" role="tab" data-tb="${k}" aria-selected="${TB===k}">${l}</button>`).join("");
   $("#tgrid").innerHTML=T.filter(t=>t.bucket===TB).sort((a,b)=>a.rank-b.rank).map(t=>{const j=byId.get(t.id)||{},c=CO.get(t.company)||{name:t.company};
     return `<article class="tcard"><span class="rk"><b>#${esc(t.rank)}</b>${track[t.id]?.status&&track[t.id].status!=="none"?`<em>${esc((STAT.find(x=>x[0]===track[t.id].status)||[,track[t.id].status])[1])}</em>`:j.score!=null?`<span>${esc(j.score)}/100 match</span>`:""}</span>
-    <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
+    <div class="who">${logo({...c,top:null})}<div><h3>${esc(t.title)}</h3><span class="count">${esc(t.company)} · ${esc(j.location||"")}</span></div></div>
     <div class="facts"><span><b>Growth:</b> ${esc(t.growth_note)}</span><span><b>Pay:</b> ${esc(t.salary_note)}</span></div>
     <ul>${(t.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
     ${reqHTML(j)}
@@ -668,7 +673,7 @@ function renderList(){
   $("#list").innerHTML=L.length?L.slice(0,SHOWN).map(j=>{const c=CO.get(j.company)||{name:j.company,logo:j.logo};const tr=track[j.id]||{};
     return `<article class="job" data-id="${esc(j.id)}">${logo({...c,top:null},"lg","button",`type="button" data-rep="${esc(j.company)}" aria-label="${esc(j.company)} report"`)}<div>
     <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""}</h3>
-    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
+    <div class="meta"><b style="color:var(--ink)">${esc(j.company)}</b> · ${[j.location,["web","open"].includes(j.source)?"from the employer's own page":"",j.posted?ago(j.posted):"",j.salary].filter(Boolean).map(esc).join(" · ")}</div>
     <ul class="why">${(j.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
     ${reqHTML(j)}
     <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button>${(o=>o?`<a class="btn cv" href="/p/${SLUG}/past/${esc(o.id)}/#cv=${encodeURIComponent(j.id)}">CV from ${whenOf(o.id)}</a>`:"")(oldOf(j.id))}</div></div>
@@ -705,13 +710,16 @@ const fmtD=s=>new Date(s+(s.length===10?"T12:00:00":"")).toLocaleDateString("en-
 const whenOf=id=>fmtD(id.slice(0,10));
 async function loadPast(){
   if(!SLUG||SLUG==="example")return;
-  try{const r=await fetch("/api/past/"+SLUG);if(!r.ok)return;OLD=(await r.json()).past||[]}catch(e){return}
-  if(!OLD.length)return;
-  const days=OLD.map(s=>s.id.slice(0,10));
-  $("#past").hidden=false;$("#past summary").textContent=`Past searches (${OLD.length})`;
-  $("#past ul").innerHTML=OLD.map(s=>{const co=[...new Set(s.picks.map(p=>p.company).filter(Boolean))],d=s.id.slice(0,10),
-      t=days.filter(x=>x===d).length>1?`, ${s.id.slice(11,13)}:${s.id.slice(13,15)}`:"";
-    return `<li><a href="/p/${SLUG}/past/${esc(s.id)}/"${s.id===PAST?' aria-current="page"':""}><b>${whenOf(s.id)}${t} · ${s.picks.length} picks</b>${esc(co.slice(0,4).join(", "))}${co.length>4?` and ${co.length-4} more`:""}</a></li>`}).join("");
+  let now=null;try{const r=await fetch("/api/past/"+SLUG);if(!r.ok)return;const d=await r.json();OLD=d.past||[];now=d.latest}catch(e){return}
+  const all=[...(now?[{...now,now:true}]:[]),...OLD];if(!all.length)return;
+  const draw=n=>{$("#past ul").innerHTML=all.slice(0,n).map(s=>{
+    const co=[...new Set(s.picks.map(p=>p.company).filter(Boolean))],here=s.now?!PAST:s.id===PAST,
+      twice=all.filter(x=>x.id.slice(0,10)===s.id.slice(0,10)).length>1,oldCv=!s.now&&now&&s.id===now.id,
+      day=new Date(s.id.slice(0,10)+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}),
+      row=`<b>${day}${twice&&!oldCv?`, ${s.id.slice(11,13)}:${s.id.slice(13,15)}`:""}</b><span>${esc(co.slice(0,4).join(", "))}${co.length>4?` and ${co.length-4} more`:""}${oldCv?" (with your earlier CV)":""}</span><i>${here?"Showing now":s.picks.length+" picks"}</i>`;
+    return `<li>${here?`<div class="srow" aria-current="page">${row}</div>`:`<a class="srow" href="/p/${SLUG}/${s.now?"":`past/${esc(s.id)}/`}">${row}</a>`}</li>`}).join("");
+    $("#pastMore").hidden=all.length<=n;$("#pastMore").textContent=`Show all ${all.length} searches`};
+  draw(Math.max(3,all.findIndex(s=>!s.now&&s.id===PAST)+1));$("#pastMore").onclick=()=>draw(all.length);$("#past").hidden=false;
   renderList();
 }
 async function pushTrack(recs){
@@ -752,13 +760,13 @@ function renderMatrix(){
   const M=data.matrix;if(!M)return;$("#mxSec").hidden=false;
   const C=M.criteria,tot=C.reduce((a,c)=>a+c.weight,0),top=new Set((data.top15||[]).map(t=>t.id));
   $("#mxLede").textContent=`Every role scored 0–100 on six things, from your CV and your answers. The total weighs them by what you said matters most${M.priorities?.length?"":" (you picked nothing, so the CV and the role weigh most)"}. Click a column to sort, a row for the company.`;
-  $("#wts").innerHTML=C.map(c=>`<span class="${M.priorities?.includes(c.id)?"p":""}">${esc(c.label)} · ${Math.round(c.weight/tot*100)}%</span>`).join("");
+  $("#wts").innerHTML=C.map(c=>`<span class="${M.priorities?.includes(c.id)?"p":""}">${esc(c.label)} · ${Math.round(c.weight/tot*100)}%</span>`).join("");
   $("#mxH").innerHTML=`<tr><th data-s="company">Role</th>${C.map(c=>`<th data-s="${c.id}"${MXS===c.id?' aria-sort="descending"':""}>${esc(c.label)}<small>${Math.round(c.weight/tot*100)}%</small></th>`).join("")}<th data-s="score"${MXS==="score"?' aria-sort="descending"':""}>Match<small>total</small></th></tr>`;
   let rows=data.jobs.filter(j=>j.match&&j.source!=="firecrawl");
   rows.sort((a,b)=>MXS==="company"?a.company.localeCompare(b.company):MXS==="score"?(top.has(b.id)-top.has(a.id))||b.score-a.score:b.match[MXS]-a.match[MXS]);
   const n=rows.length;if(!MXALL)rows=rows.slice(0,20);
   const heat=v=>`background:color-mix(in srgb,var(--mag) ${Math.round(Math.max(0,v-30)*1.4)}%,var(--card))${v>=84?";color:#000":""}`;
-  $("#mxB").innerHTML=rows.map(j=>`<tr data-rep="${esc(j.company)}"><td class="j"><b>${top.has(j.id)?'<span class="star" title="One of your 15 picks">★</span>':""}${esc(j.title)}</b><span>${esc(j.company)} · ${esc(j.location||"")}</span></td>${C.map(c=>`<td class="c" style="${heat(j.match[c.id])}">${j.match[c.id]}</td>`).join("")}<td class="t" style="${heat(j.score)}">${j.score}</td></tr>`).join("");
+  $("#mxB").innerHTML=rows.map(j=>`<tr data-rep="${esc(j.company)}"><td class="j"><b>${top.has(j.id)?'<span class="star" title="One of your 15 picks">★</span>':""}${esc(j.title)}</b><span>${esc(j.company)} · ${esc(j.location||"")}</span></td>${C.map(c=>`<td class="c" style="${heat(j.match[c.id])}">${j.match[c.id]}</td>`).join("")}<td class="t" style="${heat(j.score)}">${j.score}</td></tr>`).join("");
   $("#mxMore").textContent=MXALL?"Show top 20":`Show all ${n} roles`;$("#mxMore").hidden=n<=20;
   $("#mxCount").textContent=`★ = one of your 15 picks.`;
 }
@@ -769,7 +777,7 @@ if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
   fetch("/api/setup").then(r=>r.json()).then(s=>{if(!s.version){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
   fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
     if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}
-if(PAST){$("#pastNote").innerHTML=`<b>This is your search from ${whenOf(PAST)}.</b> The picks and CVs are kept as they were, and some of the jobs may have closed.<br><a class="btn" href="/p/${SLUG}/">Go to your latest search</a>`;$("#pastNote").hidden=false}
+if(PAST){$("#pastNote").innerHTML=`<p><b>This is your search from ${whenOf(PAST)}.</b> The picks and CVs are kept as they were. Some of the jobs may have closed.</p><a class="btn" href="/p/${SLUG}/">Go to your latest search</a>`;$("#pastNote").hidden=false}
 fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderList();renderOutcomes();pullTrack();loadPast();go("es");
   const cv=location.hash.match(/^#cv=(.+)/);if(cv)openCV(decodeURIComponent(cv[1]));

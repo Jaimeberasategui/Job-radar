@@ -30,6 +30,17 @@ def id_of(site, path):
     return when.strftime("%Y-%m-%d-%H%M%S")
 
 
+def _info(name, site):
+    return {"id": name, "picks": [{"id": str(t["id"]), "company": t.get("company"), "title": t.get("title")} for t in site["top15"]]}
+
+
+def latest(pdir):
+    """The search on the results page now, in the same form as the kept ones."""
+    path = pdir / "site" / "jobs.json"
+    site = _read(path)
+    return _info(id_of(site, path), site) if site and site.get("top15") else None
+
+
 def keep(pdir):
     """Copy the results on the page, with their CVs. Returns the folder, or None when there is nothing new to keep.
     A search is kept once: after that its CVs may already have been printed again from another CV."""
@@ -62,8 +73,7 @@ def keep(pdir):
             shutil.copy2(pdfs / name, tmp / "cvs" / name)
     if (pdir / "output" / "Outreach.md").is_file():
         shutil.copy2(pdir / "output" / "Outreach.md", tmp / "Outreach.md")
-    info = {"id": dst.name, "picks": [{"id": str(t["id"]), "company": t.get("company"), "title": t.get("title")} for t in site["top15"]]}
-    (tmp / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    (tmp / "info.json").write_text(json.dumps(_info(dst.name, site), ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, dst)
     return dst
 

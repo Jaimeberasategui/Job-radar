@@ -434,7 +434,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"tracker": read_json(pdir(m.group(1)) / "data" / "tracker.json", {}) or {}})
             m = re.fullmatch(r"/api/past/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
-                return self.send_json({"past": past.searches(pdir(m.group(1)))})
+                return self.send_json({"past": past.searches(pdir(m.group(1))), "latest": past.latest(pdir(m.group(1)))})
             m = re.fullmatch(r"/api/state/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
                 return self.send_json(person_view(m.group(1)))

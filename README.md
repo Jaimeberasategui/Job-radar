@@ -18,7 +18,7 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - people to reach out to for each pick: who joined that company in the last 6 months, who works there now in a similar
   role, who recruits for it or, if nobody turns up, who does similar work elsewhere, with their LinkedIn, a first note you edit and, on request, their work email. Nothing is ever sent;
 - control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time;
-- your past searches: a new one replaces the page, but the earlier picks and their CVs stay, under "Past searches".
+- your past searches: a new one replaces the page, but the earlier picks and their CVs stay, under "Your last searches".
 
 There is no hosted service. You run it yourself with your own accounts and keys, and your data stays in `people/<you>/`
 on your computer.

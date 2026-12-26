@@ -120,12 +120,13 @@ class Showing(unittest.TestCase):
 
     def test_an_earlier_search_shows_its_own_jobs_and_cvs(self):
         at = f"/p/zed/past/{self.id}/"
-        self.assertIn(b"Past searches", self.get(at)[1])
+        self.assertIn(b"Your last searches", self.get(at)[1])
         self.assertIn(b"Acme", self.get(at + "jobs.json")[1])
         self.assertEqual(self.get(at + "cv/spain-1.pdf")[1], b"%PDF sent to Acme")
         self.assertEqual(self.get("/p/zed/cv/spain-1.pdf")[1], b"%PDF later")
         self.assertEqual((self.get(at + "geo/europe.json")[0], self.get(at[:-1])[2]), (200, at))
-        self.assertEqual([s["id"] for s in json.loads(self.get("/api/past/zed")[1])["past"]], [self.id])
+        listed = json.loads(self.get("/api/past/zed")[1])
+        self.assertEqual(([s["id"] for s in listed["past"]], listed["latest"]["picks"][0]["company"]), ([self.id], "Later"))
 
     def test_nothing_else_can_be_read_through_it(self):
         for p in (f"/p/zed/past/{self.id}/../../data/x", f"/p/zed/past/{self.id}/%2e%2e/%2e%2e/output/cv/{NAMED.replace(' ', '%20')}",
