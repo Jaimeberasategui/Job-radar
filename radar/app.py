@@ -38,7 +38,7 @@ MAX_CV = 10 * 1024 * 1024
 LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
-VERSION = 4  # raise when web/ needs something new from this file: the page then asks for a restart
+VERSION = 5  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
 TOGETHER = [
@@ -160,6 +160,8 @@ TRACK_FIELDS = {
     "cv",
     "pick",
     "followed",
+    "note",
+    "next",
     "title",
     "company",
     "location",
@@ -206,7 +208,7 @@ def running(slug):
 SITE_LOCK = threading.Lock()
 
 
-REQS = 3  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
+REQS = 4  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
 
 
 def check_requirements(d, site):

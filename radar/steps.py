@@ -311,6 +311,12 @@ GOAL_LABEL = {
     "first_job": "their first full-time job",
     "switch": "a change of career",
 }
+WORK_LABEL = {
+    "working": "they have a job now, so a role should be a clear step up from it",
+    "between": "they are between jobs, so weigh how soon a role could start and how realistic it is",
+    "studying": "they are still studying, so internships, part-time and graduate roles suit them",
+}
+START_LABEL = {"now": "right away", "1": "within a month", "1-3": "in one to three months", "3+": "in more than three months"}
 MONTHS_LABEL = {"0-1": "less than a month", "1-3": "one to three months", "3-6": "three to six months", "6+": "more than six months"}
 PICKS, MAX_ROLES, MAX_PLACES = 15, 8, 8
 PRIORITY_LABEL = {
@@ -458,6 +464,8 @@ def apply_answers(pdir, a):
         "roles": chosen or P.get("role_labels", []),
         "goal": _one_of(a.get("goal"), GOAL_LABEL),
         "months": _one_of(a.get("months"), MONTHS_LABEL),
+        "work": _one_of(a.get("work"), WORK_LABEL),
+        "start": _one_of(a.get("start"), START_LABEL),
         "stage": _one_of(a.get("stage"), STAGE_LABEL, "any"),
         "salary_min_k": pay,
         "currency": P.get("currency", "EUR"),
@@ -540,6 +548,10 @@ def preferences_text(P):
             f"They have been looking for {MONTHS_LABEL[p['months']]}"
             + ("; favour roles they can realistically get now." if p["months"] in ("3-6", "6+") else ".")
         )
+    if p.get("work"):
+        bits.append(f"Right now {WORK_LABEL[p['work']]}.")
+    if p.get("start"):
+        bits.append(f"They can start {START_LABEL[p['start']]}.")
     if p.get("salary_min_k"):
         bits.append(
             f"Minimum pay: {p.get('currency', 'EUR')} {p['salary_min_k']}k a year (about EUR "
@@ -670,6 +682,8 @@ a level that suits the person, the kind of employer and the priorities they aske
 Work in any field and country: judge fit from the CV and the posting, not from a fixed list of job types.
 must_haves was read from the ad by simple rules that misread about 1 in 15: use it to spot gaps, check it against the posting
 and the CV, and between similar jobs prefer the one where the CV shows more of what is asked. A few gaps are normal.
+Never pick a posting that asks for clearly more years of experience than the CV shows (someone with none is not close to
+"2-3 years" or "several years"), nor one only open to students unless they study. Pick fewer rather than fill the list with those.
 Never pick a posting by a recruiter, staffing firm or job board hiring for an unnamed client; a few may slip into the shortlist.
 Rank 1 = best in that area. For each pick:
 - reasons: exactly 3 short sentences, each tying something specific in the posting to something specific in the CV.
@@ -737,7 +751,7 @@ def pick(pdir):
         cvtxt = "CV (structured):\n" + json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
     msg = (
-        f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
+        f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\nYears of experience on the CV: {prof.get('years_experience') or 0}.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
         f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines)
     )
     out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")

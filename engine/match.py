@@ -225,6 +225,8 @@ def prefs(P):
         "stage": p.get("stage") if p.get("stage") in STAGE_TABLE else "any",
         "goal": p.get("goal") if p.get("goal") in GOAL_BONUS else "",
         "looking_for_months": p.get("months") or "",
+        "work": p.get("work") or "",
+        "start": p.get("start") or "",
         "min_k": int(p.get("salary_min_eur_k", p.get("salary_min_k")) or 0),
         "level": p.get("level") or ("entry" if yrs <= 2 else "experienced" if yrs <= 6 else "senior"),
         "priorities": [x for x in p.get("priorities", []) if x in BASE_WEIGHT][:3],

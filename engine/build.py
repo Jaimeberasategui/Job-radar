@@ -61,6 +61,7 @@ SENIOR_TITLE = (
     r"direttore|vp|vice president|chief(?! of staff)|manager ii|manager iii|expert|experto|experta|jefe|jefa|"
     r"leiter|leiterin|gerente|consultant senior|responsable de departamento|abteilungsleiter)\b"
 )
+TOP_TITLE = r"\b(senior|sénior|sr\.?|principal|staff engineer|director|directora|directeur|directrice|head of|vp|vice president)\b"
 JUNIOR_TITLE = (
     r"\b(junior|júnior|jr\.?|associate|analyst|analista|graduate|graduado|graduada|entry|trainee|early career|"
     r"new grad|apm|assistant|asistente|assistente|auxiliar|ayudante|débutant|débutante|einsteiger|berufseinsteiger|"
@@ -140,10 +141,16 @@ DUTCH_WORDS = r"\b(jij|wij|voor|ervaring|kennis|onze|bent|werkzaamheden)\b"
 CUR_RX = r"(€|£|us\$|c\$|a\$|r\$|mx\$|s\$|\$|₹|¥|zł|kr|chf|fr\.|" + "|".join(c.lower() for c in FX) + r")"
 
 
-def years_required(text):
-    hits = re.findall(r"(\d{1,2})\s*(?:\+|-|–|to|a)?\s*\d{0,2}\s*\+?\s*(?:years|year|yrs|años|año|ans|jahre)", text.lower())
-    nums = [int(h) for h in hits if 0 < int(h) < 15]
-    return min(nums) if nums else None
+# ads only open to people who are enrolled somewhere, and ads that want someone at once
+ENROLLED = (
+    r"currently enrolled|(?:be|are|still) enrolled|enrolled (?:in|at) (?:a|an|your)|convenio (?:de prácticas|de cooperación|de colaboración|con (?:tu |la |una )?(?:universidad|escuela))|"
+    r"(?:firmar|realizar|posibilidad de) (?:un )?convenio|convention de stage|immatrikuliert|eingeschrieben"
+)
+AT_ONCE = (
+    r"immediate (?:start|joiner|availability|hire)|(?:start|available|join) immediately|(?:start|starting)[^.]{0,12}\basap\b|incorporación inmediata|"
+    r"disponibilidad inmediata|ab sofort|disponibilité immédiate|dès que possible|disponibilità immediata"
+)
+FAR_SCORE = 64  # the most a role can score when it asks for clearly more experience than the CV shows
 
 
 def salary_eur(job):
@@ -250,18 +257,20 @@ def score(job, companies, growth):
         why.append("junior-friendly title")
     sen = (job.get("seniority") or "").lower()
     cv += {"entry level": 6, "associate": 6, "director": -30, "executive": -30, "mid-senior level": -6}.get(sen, 0) if not senior else 0
-    yrs = years_required(desc)
-    have = P.get("years_experience", 1)
+    needs = requirements.compare(job, FACTS) if cat != "Other" else None  # skipped where it can't matter
+    yrs, have = requirements.years_asked(job, needs), FACTS["years"]
+    far = requirements.out_of_reach(yrs, have)
     if yrs is not None:
-        if yrs <= have + 1:
-            cv += 8
-            why.append(f"asks {yrs}+ yr")
-        elif yrs == have + 2:
-            cv -= 8
-            why.append(f"asks {yrs}+ yrs")
-        else:
-            cv -= 25
-            why.append(f"asks {yrs}+ yrs")
+        cv += -25 if far else 8
+        why.append(f"asks {yrs}+ yrs, your CV shows {have or 'none'}" if far else f"asks {yrs}+ yr{'s' if yrs > 1 else ''}")
+    if PREF["work"] == "studying" and re.search(INTERN, tl) and PREF["level"] != "internship":
+        cv += 25  # still open to someone who studies
+    elif PREF["work"] in ("working", "between") and re.search(ENROLLED, dl):
+        cv -= 30
+        why.insert(0, "for enrolled students")
+    if PREF["start"] in ("now", "3+") and re.search(AT_ONCE, dl):
+        cv += 5 if PREF["start"] == "now" else -15
+        why.append("wants someone now")
     if not FAMILIES and cat == "Developer" and P.get("developer_light_only") and re.search(HEAVY_DEV, dl):
         cv -= 12
     fit = 0
@@ -291,9 +300,7 @@ def score(job, companies, growth):
             why.insert(0, "posting in Dutch")
     # what the ad says it needs, against what the CV shows
     cv = clamp(cv)
-    # (skipped where it can't matter: outside the person's roles, or in a language they don't speak)
-    needs = requirements.compare(job, FACTS) if cat != "Other" and not gated else None
-    pts = requirements.rank_points(needs, FACTS) if needs else None
+    pts = requirements.rank_points(needs, FACTS) if needs and not gated else None
     if needs and pts is not None:
         cv += pts
         why.append(f"CV shows {needs['met']} of {needs['total']} must-haves")
@@ -364,12 +371,21 @@ def score(job, companies, growth):
             why.append("fresh")
     except ValueError:
         pass
+    if far:
+        s = min(s, FAR_SCORE)
     return clamp(s), cat, ctype, why, remote, hybrid, yrs, sal, m
 
 
 def good(r):
     """Worth showing: one of the person's roles, a fair score, and not a recruiter."""
     return r["cat"] != "Other" and r["sc"] >= 40 and r["ctype"] != "agency"
+
+
+def in_reach(r):
+    """Can be one of the best picks: the ad doesn't ask for clearly more experience than the CV shows. The rest stay in the list."""
+    return not requirements.out_of_reach(r["yrs"], FACTS["years"]) and not (
+        PREF["level"] in ("internship", "entry") and re.search(TOP_TITLE, (r["j"].get("title") or "").lower())
+    )
 
 
 def shown_of(rows, must, limit, more=False):
@@ -445,7 +461,7 @@ def main():
             co = (r["j"].get("company") or "").lower()
             if sum(map(len, short.values())) >= SHORTLIST:
                 break
-            if good(r) and r["sc"] >= 45 and len(b) < full and co not in used:
+            if good(r) and in_reach(r) and r["sc"] >= 45 and len(b) < full and co not in used:
                 used.add(co)
                 j = r["j"]
                 b.append(

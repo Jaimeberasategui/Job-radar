@@ -70,8 +70,8 @@ python -m radar app
 This opens **http://localhost:8770** in your browser. The intro shows what's installed and what's missing; press **Start**, then:
 
 1. **Drop in your CV** (PDF) and your first name. It starts reading the CV straight away.
-2. **Answer the questions** while it reads: what you are looking for and for how long, which roles, where, what level, what kind
-   of employer, what matters most and your minimum pay. Search for any job title, city or country; nothing is ticked for you, and
+2. **Answer the questions** while it reads: what you are looking for, whether you are working now and when you could start,
+   which roles, where, what level, what kind of employer, what matters most and your minimum pay. Search for any job title, city or country; nothing is ticked for you, and
    ideas from your CV are shown apart.
 3. **Watch it run** (5–10 minutes). When it's done, your results page opens.
 
@@ -168,7 +168,8 @@ allowed, that change is dropped and the rest is kept. On the results page, each 
 from your CV": every reworded line with the words removed and added, the section it sits in and why it was changed,
 each reordered list, and the suggestions that were not made, with the reason.
 
-Set a role's status on the page (Applied, Got a reply, Interviewing, Offer) and "Your applications" keeps count. In
+Press **Apply** and the page asks whether you sent it. "Your applications" is a board by stage (To apply, Applied, Got a reply,
+Interviewing, Offer) with dates, a next step for each role and a reminder after 10 days without a reply. In
 the app it is saved to `people/alex/data/tracker.json`, so it adds up across runs.
 
 If your PDF has no text layer (a scanned image), the older route is used: your CV is rebuilt from a structured copy in

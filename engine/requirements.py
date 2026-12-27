@@ -659,6 +659,31 @@ def _compare(job, facts):
     }
 
 
+NEAR_YEARS = re.compile(r"experien|expérience|erfahrung|esperienz|ervaring|minimum|mínimo|minimo|at least|al menos|mindestens|seniorit|requir", re.I)
+
+
+def years_asked(job, r):
+    """The years of experience an ad asks for, or None. The requirement lines first; where they show none, the lowest number of
+    years written close to a word for experience anywhere in the ad ("3 à 6 ans d'expérience")."""
+    for i in (r or {}).get("items", []):
+        if i["kind"] == "years" and i["must"]:
+            # "1 year in data and 2-3 years in consulting" asks for the longer one; "1 year or 3 years without a degree" doesn't
+            both = [] if re.search(r"\b(?:or|o|oder|ou)\b", i["ask"].lower()) else YEARS.finditer(i["ask"].lower())
+            return max([i["years"], *(n for m in both if 0 < (n := NUM.get(m.group(1)) or int(m.group(1))) <= 15)])
+    text, found = (job.get("description") or "").lower(), []
+    for m in YEARS.finditer(text):
+        n = NUM.get(m.group(1)) or int(m.group(1))
+        around = text[max(0, m.start() - 45) : m.end() + 45]
+        if 0 < n <= 15 and NEAR_YEARS.search(around) and not re.search(NOT_MY_YEARS, around):
+            found.append(n)
+    return min(found, default=None)
+
+
+def out_of_reach(asked, have):
+    """True when an ad asks for clearly more years than the CV shows. One year short is still close; from eight years on, two."""
+    return asked is not None and asked > have + max(1, have // 4)
+
+
 def rank_points(r, facts):
     """Points for the "fits your CV" score, -20 to +12, from the share of skills and degrees asked that the CV shows ("close"
     counts half). None when too little could be checked. Years and languages are scored on their own already.
@@ -691,6 +716,8 @@ def fit_of(r):
         return None
     share = sum({"met": 1, "close": 0.5}.get(i["status"], 0) for i in must) / len(must)
     blocked = any(i["status"] == "missing" and i["kind"] in ("language", "years", "degree") for i in must)
+    if any(i["status"] == "missing" and i["kind"] == "years" for i in must):
+        return "stretch"
     if share >= 0.75 and not blocked:
         return "strong"
     return "good" if share >= 0.5 and not (blocked and share < 0.65) else "stretch"
@@ -700,12 +727,16 @@ def attach(site_jobs, raw_jobs, facts):
     """Give each job on the results page its "reqs": what the page shows, nothing more."""
     raw = {job_key(j): j for j in raw_jobs}
     for j in site_jobs:
-        r = compare(raw.get(str(j.get("id"))) or {}, facts)
+        ad = raw.get(str(j.get("id"))) or {}
+        r = compare(ad, facts)
+        if ad:
+            j["years"] = years_asked(ad, r)
+        j["far"] = far = out_of_reach(j.get("years"), facts.get("years") or 0)
         j["reqs"] = {
             "status": r["status"],
             "met": r["met"],
             "total": r["total"],
-            "fit": fit_of(r) if facts.get("readable") else None,
+            "fit": None if not facts.get("readable") else "stretch" if far else fit_of(r),
             "items": [
                 {
                     "kind": i["kind"],

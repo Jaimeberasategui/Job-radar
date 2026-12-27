@@ -71,6 +71,13 @@ class Answers(unittest.TestCase):
         self.assertIn("nurse", P["queries_core"])
         self.assertIn("more than six months", steps.preferences_text(P))
 
+    def test_work_status_and_start(self):
+        P, _ = answered(roles=["Nurse"], places=["Lyon, France"], work="studying", start="3+")
+        self.assertIn("still studying", steps.preferences_text(P))
+        self.assertIn("more than three months", steps.preferences_text(P))
+        odd, _ = answered(roles=["Nurse"], places=["Lyon, France"], work=["x"], start=3)
+        self.assertEqual((odd["preferences"]["work"], odd["preferences"]["start"]), ("", ""))
+
     def test_ways_of_working(self):
         office, _ = answered(roles=["Sales"], places=["Spain"], mode="office")
         remote, _ = answered(roles=["Sales"], places=["Mexico"], mode="remote")
