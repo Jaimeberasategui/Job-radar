@@ -1,0 +1,253 @@
+# Countries: code, name, continent, currency. Data: GeoNames (https://www.geonames.org), CC BY 4.0. Built by engine/build_cities.py
+IN	India	AS	INR
+CN	China	AS	CNY
+US	United States	NA	USD
+ID	Indonesia	AS	IDR
+PK	Pakistan	AS	PKR
+NG	Nigeria	AF	NGN
+BR	Brazil	SA	BRL
+BD	Bangladesh	AS	BDT
+RU	Russia	EU	RUB
+ET	Ethiopia	AF	ETB
+MX	Mexico	NA	MXN
+JP	Japan	AS	JPY
+EG	Egypt	AF	EGP
+PH	Philippines	AS	PHP
+CD	Democratic Republic of the Congo	AF	CDF
+VN	Vietnam	AS	VND
+IR	Iran	AS	IRR
+TR	Turkey	AS	TRY
+DE	Germany	EU	EUR
+TH	Thailand	AS	THB
+TZ	Tanzania	AF	TZS
+GB	United Kingdom	EU	GBP
+FR	France	EU	EUR
+ZA	South Africa	AF	ZAR
+IT	Italy	EU	EUR
+KE	Kenya	AF	KES
+MM	Myanmar	AS	MMK
+CO	Colombia	SA	COP
+KR	South Korea	AS	KRW
+SD	Sudan	AF	SDG
+UG	Uganda	AF	UGX
+ES	Spain	EU	EUR
+DZ	Algeria	AF	DZD
+IQ	Iraq	AS	IQD
+AR	Argentina	SA	ARS
+AF	Afghanistan	AS	AFN
+YE	Yemen	AS	YER
+CA	Canada	NA	CAD
+AO	Angola	AF	AOA
+UA	Ukraine	EU	UAH
+MA	Morocco	AF	MAD
+UZ	Uzbekistan	AS	UZS
+SA	Saudi Arabia	AS	SAR
+PL	Poland	EU	PLN
+MY	Malaysia	AS	MYR
+MZ	Mozambique	AF	MZN
+GH	Ghana	AF	GHS
+PE	Peru	SA	PEN
+MG	Madagascar	AF	MGA
+CI	Ivory Coast	AF	XOF
+CM	Cameroon	AF	XAF
+NP	Nepal	AS	NPR
+VE	Venezuela	SA	VES
+NE	Niger	AF	XOF
+AU	Australia	OC	AUD
+KP	North Korea	AS	KPW
+SY	Syria	AS	SYP
+ML	Mali	AF	XOF
+BF	Burkina Faso	AF	XOF
+TW	Taiwan	AS	TWD
+MW	Malawi	AF	MWK
+ZM	Zambia	AF	ZMW
+LK	Sri Lanka	AS	LKR
+TD	Chad	AF	XAF
+KZ	Kazakhstan	AS	KZT
+CL	Chile	SA	CLP
+SO	Somalia	AF	SOS
+RO	Romania	EU	RON
+SN	Senegal	AF	XOF
+GT	Guatemala	NA	GTQ
+EC	Ecuador	SA	USD
+NL	The Netherlands	EU	EUR
+KH	Cambodia	AS	KHR
+ZW	Zimbabwe	AF	ZWG
+GN	Guinea	AF	GNF
+BJ	Benin	AF	XOF
+RW	Rwanda	AF	RWF
+BI	Burundi	AF	BIF
+BO	Bolivia	SA	BOB
+TN	Tunisia	AF	TND
+SS	South Sudan	AF	SSP
+BE	Belgium	EU	EUR
+HT	Haiti	NA	HTG
+JO	Jordan	AS	JOD
+DO	Dominican Republic	NA	DOP
+AE	United Arab Emirates	AS	AED
+HN	Honduras	NA	HNL
+CU	Cuba	NA	CUP
+CZ	Czechia	EU	CZK
+CS	Serbia and Montenegro	EU	RSD
+PT	Portugal	EU	EUR
+TJ	Tajikistan	AS	TJS
+PG	Papua New Guinea	OC	PGK
+SE	Sweden	EU	SEK
+GR	Greece	EU	EUR
+AZ	Azerbaijan	AS	AZN
+IL	Israel	AS	ILS
+HU	Hungary	EU	HUF
+AT	Austria	EU	EUR
+CH	Switzerland	EU	CHF
+BY	Belarus	EU	BYN
+SL	Sierra Leone	AF	SLE
+TG	Togo	AF	XOF
+LA	Laos	AS	LAK
+TM	Turkmenistan	AS	TMT
+HK	Hong Kong	AS	HKD
+LY	Libya	AF	LYD
+KG	Kyrgyzstan	AS	KGS
+PY	Paraguay	SA	PYG
+NI	Nicaragua	NA	NIO
+RS	Serbia	EU	RSD
+CG	Republic of the Congo	AF	XAF
+BG	Bulgaria	EU	BGN
+SV	El Salvador	NA	USD
+SG	Singapore	AS	SGD
+DK	Denmark	EU	DKK
+LB	Lebanon	AS	LBP
+LR	Liberia	AF	LRD
+FI	Finland	EU	EUR
+NO	Norway	EU	NOK
+CF	Central African Republic	AF	XAF
+OM	Oman	AS	OMR
+IE	Ireland	EU	EUR
+SK	Slovakia	EU	EUR
+PS	Palestinian Territory	AS	ILS
+NZ	New Zealand	OC	NZD
+MR	Mauritania	AF	MRU
+CR	Costa Rica	NA	CRC
+KW	Kuwait	AS	KWD
+PA	Panama	NA	PAB
+GE	Georgia	AS	GEL
+HR	Croatia	EU	EUR
+ER	Eritrea	AF	ERN
+MN	Mongolia	AS	MNT
+UY	Uruguay	SA	UYU
+PR	Puerto Rico	NA	USD
+BA	Bosnia and Herzegovina	EU	BAM
+NA	Namibia	AF	NAD
+AM	Armenia	AS	AMD
+QA	Qatar	AS	QAR
+LT	Lithuania	EU	EUR
+JM	Jamaica	NA	JMD
+GM	Gambia	AF	GMD
+GA	Gabon	AF	XAF
+BW	Botswana	AF	BWP
+LS	Lesotho	AF	LSL
+MD	Moldova	EU	MDL
+AL	Albania	EU	ALL
+GW	Guinea-Bissau	AF	XOF
+SI	Slovenia	EU	EUR
+GQ	Equatorial Guinea	AF	XAF
+LV	Latvia	EU	EUR
+MK	North Macedonia	EU	MKD
+BH	Bahrain	AS	BHD
+XK	Kosovo	EU	EUR
+TL	Timor Leste	OC	USD
+CY	Cyprus	EU	EUR
+TT	Trinidad and Tobago	NA	TTD
+EE	Estonia	EU	EUR
+SZ	Eswatini	AF	SZL
+MU	Mauritius	AF	MUR
+DJ	Djibouti	AF	DJF
+FJ	Fiji	OC	FJD
+KM	Comoros	AF	KMF
+SB	Solomon Islands	OC	SBD
+GY	Guyana	SA	GYD
+BT	Bhutan	AS	BTN
+RE	Reunion	AF	EUR
+LU	Luxembourg	EU	EUR
+MO	Macao	AS	MOP
+SR	Suriname	SA	SRD
+ME	Montenegro	EU	EUR
+MT	Malta	EU	EUR
+MV	Maldives	AS	MVR
+CV	Cabo Verde	AF	CVE
+BN	Brunei	AS	BND
+GP	Guadeloupe	NA	EUR
+MQ	Martinique	NA	EUR
+BZ	Belize	NA	BZD
+BS	Bahamas	NA	BSD
+IS	Iceland	EU	ISK
+VU	Vanuatu	OC	VUV
+AN	Netherlands Antilles	NA	ANG
+NC	New Caledonia	OC	XPF
+BB	Barbados	NA	BBD
+PF	French Polynesia	OC	XPF
+YT	Mayotte	AF	EUR
+EH	Western Sahara	AF	MAD
+ST	Sao Tome and Principe	AF	STN
+WS	Samoa	OC	WST
+GF	French Guiana	SA	EUR
+LC	Saint Lucia	NA	XCD
+GU	Guam	OC	USD
+CW	Curacao	NA	XCG
+KI	Kiribati	OC	AUD
+SC	Seychelles	AF	SCR
+GD	Grenada	NA	XCD
+FM	Micronesia	OC	USD
+AW	Aruba	NA	AWG
+VI	U.S. Virgin Islands	NA	USD
+TO	Tonga	OC	TOP
+VC	Saint Vincent and the Grenadines	NA	XCD
+AG	Antigua and Barbuda	NA	XCD
+JE	Jersey	EU	GBP
+IM	Isle of Man	EU	GBP
+AD	Andorra	EU	EUR
+KY	Cayman Islands	NA	KYD
+DM	Dominica	NA	XCD
+GG	Guernsey	EU	GBP
+BM	Bermuda	NA	BMD
+GL	Greenland	NA	DKK
+FO	Faroe Islands	EU	DKK
+KN	Saint Kitts and Nevis	NA	XCD
+TC	Turks and Caicos Islands	NA	USD
+AS	American Samoa	OC	USD
+SX	Sint Maarten	NA	XCG
+MP	Northern Mariana Islands	OC	USD
+LI	Liechtenstein	EU	CHF
+GI	Gibraltar	EU	GIP
+VG	British Virgin Islands	NA	USD
+MC	Monaco	EU	EUR
+MH	Marshall Islands	OC	USD
+SM	San Marino	EU	EUR
+AX	Aland Islands	EU	EUR
+MF	Saint Martin	NA	EUR
+CK	Cook Islands	OC	NZD
+BQ	Bonaire, Saint Eustatius and Saba 	NA	USD
+PW	Palau	OC	USD
+WF	Wallis and Futuna	OC	XPF
+AI	Anguilla	NA	XCD
+NR	Nauru	OC	AUD
+TV	Tuvalu	OC	AUD
+MS	Montserrat	NA	XCD
+BL	Saint Barthelemy	NA	EUR
+SH	Saint Helena	AF	SHP
+PM	Saint Pierre and Miquelon	NA	EUR
+IO	British Indian Ocean Territory	AS	USD
+FK	Falkland Islands	SA	FKP
+SJ	Svalbard and Jan Mayen	EU	NOK
+NU	Niue	OC	NZD
+NF	Norfolk Island	OC	AUD
+CX	Christmas Island	OC	AUD
+TK	Tokelau	OC	NZD
+VA	Vatican	EU	EUR
+CC	Cocos Islands	AS	AUD
+TF	French Southern Territories	AN	EUR
+PN	Pitcairn	OC	NZD
+GS	South Georgia and the South Sandwich Islands	AN	GBP
+AQ	Antarctica	AN	
+BV	Bouvet Island	AN	NOK
+HM	Heard Island and McDonald Islands	AN	AUD
+UM	United States Minor Outlying Islands	OC	USD

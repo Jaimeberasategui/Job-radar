@@ -11,31 +11,44 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from functools import lru_cache
+from itertools import zip_longest
 from pathlib import Path
 
 SHARED = Path(__file__).resolve().parent.parent / "shared"
 VERSION = 2  # raise when places are worked out differently: saved results are then placed again when the app starts
 CARTO = "https://www.cartociudad.es/geocoder/api/geocoder/candidates?"
 EU = ("AT BE BG HR CY CZ DE DK EE ES FI FR GR HU IE IT LT LU LV MT NL PL PT RO SE SI SK").split()
-COUNTRY = {"spain": "ES", "france": "FR", "germany": "DE", "italy": "IT", "portugal": "PT", "netherlands": "NL", "belgium": "BE",
-           "ireland": "IE", "united kingdom": "GB", "switzerland": "CH", "austria": "AT", "sweden": "SE", "norway": "NO",
-           "denmark": "DK", "finland": "FI", "poland": "PL", "czechia": "CZ", "greece": "GR", "luxembourg": "LU", "hungary": "HU",
-           "romania": "RO", "united states": "US", "canada": "CA", "mexico": "MX", "brazil": "BR", "australia": "AU",
-           "new zealand": "NZ", "india": "IN", "singapore": "SG", "japan": "JP", "south africa": "ZA", "united arab emirates": "AE"}
+
+
+def norm(s):
+    s = unicodedata.normalize("NFKD", (s or "").replace("ø", "o").replace("Ø", "O").replace("ł", "l").replace("Ł", "L"))
+    return re.sub(r"[^a-z0-9]+", " ", s.encode("ascii", "ignore").decode().lower()).strip()
+
+
+def _countries():
+    """[(code, name, continent, currency)], the most people first."""
+    path = SHARED / "countries.tsv"
+    return [tuple(l.split("\t")) for l in path.read_text(encoding="utf-8").splitlines() if l and l[0] != "#"] if path.exists() else []
+
+
+COUNTRIES = _countries()
+COUNTRY = {norm(n): c for c, n, *_ in COUNTRIES}
+COUNTRY_NAME = {c: n for c, n, *_ in COUNTRIES} | {"NL": "Netherlands"}
+CURRENCY = {c: cur for c, _, _, cur in COUNTRIES}
 # the same city in the languages employers write it in (accents are ignored when matching)
 ALSO = [("vienna", "wien"), ("munich", "munchen", "muenchen"), ("cologne", "koln", "koeln"), ("zurich", "zuerich"), ("geneva", "geneve", "genf"),
         ("seville", "sevilla"), ("lisbon", "lisboa"), ("milan", "milano"), ("rome", "roma"), ("turin", "torino"), ("florence", "firenze"),
         ("brussels", "bruxelles", "brussel"), ("antwerp", "antwerpen"), ("the hague", "den haag"), ("copenhagen", "kobenhavn"),
         ("gothenburg", "goteborg"), ("prague", "praha"), ("warsaw", "warszawa"), ("krakow", "cracow"), ("athens", "athina"),
         ("bucharest", "bucuresti"), ("frankfurt", "frankfurt am main"), ("nuremberg", "nurnberg"), ("mexico city", "ciudad de mexico"),
-        ("a coruna", "la coruna"), ("porto", "oporto"), ("helsinki", "helsingfors"), ("san sebastian", "donostia")]
-NAMES = {**{k: v for k, v in COUNTRY.items()}, "espana": "ES", "uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "usa": "US",
+        ("a coruna", "la coruna"), ("porto", "oporto"), ("helsinki", "helsingfors"), ("san sebastian", "donostia"),
+        ("new york city", "new york", "nyc"), ("bengaluru", "bangalore"), ("gurugram", "gurgaon"), ("kyiv", "kiev"),
+        ("ho chi minh city", "saigon"), ("palma", "palma de mallorca"), ("vitoria gasteiz", "vitoria"), ("quebec", "quebec city"),
+        ("washington", "washington dc"), ("ghent", "gent", "gand"), ("bruges", "brugge"), ("basel", "basle", "bale"),
+        ("naples", "napoli"), ("genoa", "genova"), ("venice", "venezia"), ("hanover", "hannover"), ("saragossa", "zaragoza")]
+COUNTRY |= {"netherlands": "NL", "czech republic": "CZ"}
+NAMES = {**COUNTRY, "espana": "ES", "uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "usa": "US",
          "deutschland": "DE", "italia": "IT", "osterreich": "AT", "schweiz": "CH", "nederland": "NL", "polska": "PL"}
-
-
-def norm(s):
-    s = unicodedata.normalize("NFKD", (s or "").replace("ø", "o").replace("Ø", "O").replace("ł", "l").replace("Ł", "L"))
-    return re.sub(r"[^a-z0-9]+", " ", s.encode("ascii", "ignore").decode().lower()).strip()
 
 
 @lru_cache(maxsize=1)
@@ -57,7 +70,7 @@ def cities():
     out = {}
     for line in (SHARED / "cities.tsv").read_text(encoding="utf-8").splitlines():
         if line and line[0] != "#":
-            name, cc, lat, lon = line.split("\t")
+            name, cc, lat, lon = line.split("\t")[:4]
             out.setdefault(name, []).append((cc, float(lat), float(lon)))
     return out
 
@@ -181,3 +194,31 @@ def locate(loc, code=None, office=None, known=None):
         m = munis().get(norm(geo["town"])) or min(munis().values(), key=lambda m: (m["lat"] - geo["lat"]) ** 2 + ((m["lon"] - geo["lon"]) * 0.78) ** 2)
         geo["region"], geo["muni"] = m["region"], m["name"]
     return geo
+
+
+@lru_cache(maxsize=1)
+def _choices():
+    """Every place someone can pick: (search text, what is shown, code, is a country). Countries first, then the biggest cities."""
+    out = [(norm(n), COUNTRY_NAME[c], c, True) for c, n, *_ in COUNTRIES]
+    for line in (SHARED / "cities.tsv").read_text(encoding="utf-8").splitlines():
+        if line and line[0] != "#":
+            name, cc, _, _, shown = line.split("\t")
+            if cc in COUNTRY_NAME:
+                out.append((name, f"{shown}, {COUNTRY_NAME[cc]}", cc, False))
+    return out
+
+
+def search(q, most=8):
+    """[{label, country, whole}] for what someone typed: "barc" -> Barcelona, Spain. Names that start with it come first, a country
+    and a city by turns, so that neither Madrid nor Madagascar hides the other."""
+    q = norm(q)
+    if not q:
+        return []
+    countries, cities_, later = {}, {}, {}
+    for name, shown, cc, whole in _choices():
+        if (hit := name.startswith(q)) or f" {q}" in name:
+            (later if not hit else countries if whole else cities_).setdefault(shown, {"label": shown, "country": cc, "whole": whole})
+        if len(cities_) >= most:
+            break
+    first = {p["label"]: p for pair in zip_longest(countries.values(), cities_.values()) for p in pair if p}
+    return list((first | {k: v for k, v in later.items() if k not in first}).values())[:most]

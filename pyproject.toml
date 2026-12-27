@@ -1,0 +1,28 @@
+# Settings of the checks that run on every commit: `python tests/check.py`, and .github/workflows/checks.yml on GitHub.
+[tool.ruff]
+line-length = 160
+target-version = "py310"
+extend-exclude = ["people", "web", "shared"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+    "E501",  # line length is the formatter's job; long texts and patterns stay whole
+    "E741",  # l for a location is used all over
+    "B007", "B905", "UP031",  # style only
+    "S603", "S607",  # programs are started from fixed lists, never through a shell
+    "S310",  # addresses are checked by open_jobs.public() before they are opened
+    "S608",  # DuckDB over files on disk; every value goes through open_jobs.lit()
+    "S110", "S112",  # an optional source that fails is skipped on purpose
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "E402"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["radar", "engine"]
+mypy_path = "engine"
+ignore_missing_imports = true
+check_untyped_defs = true
+disable_error_code = ["var-annotated"]  # an empty list or dict says enough

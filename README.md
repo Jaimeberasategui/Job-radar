@@ -2,16 +2,17 @@
 
 A job-search assistant you run on your own computer, from your own CV.
 
-Open the app, drop in your CV and answer six quick questions about what you want. It works for any field and any
+Open the app, drop in your CV and answer a few quick questions about what you want. It works for any field and any
 country: nursing in Texas, engineering in Stuttgart, teaching in Seville or data roles in Madrid. It finds roles that fit,
 scores every one on a **match matrix** built from your CV and your answers, checks which employers are growing, and picks
-your **15 best opportunities** (5 in your home country, 5 elsewhere in your region, 5 remote or hybrid), each with the reasons.
+your **15 best opportunities**, spread over the places you chose, each with the reasons. The rest are ranked below them.
 For each pick it makes **a tailored copy of your own CV PDF**: same file, same layout and fonts, with a few lines lightly
 reworded and your bullets reordered for that role. Then it builds a page with:
 
 - what you're looking for, and your 15 picks with reasons, growth, pay and the tailored CV;
 - your match matrix: every role scored on six criteria, weighted by what you said matters most, sortable;
-- the 50 companies hiring for you, on a street map: at the address in their own job ad, or marked as "city only";
+- every other role that fits, ranked: up to 100 at first, and **Find more roles** adds the next 50 for as long as there are any;
+- the companies hiring for you, on a street map: at the address in their own job ad, or marked as "city only";
 - the skills that would open more doors: the must-haves your CV lacks most often, and where one is the only gap;
 - what each ad asks for next to your CV (skills, languages, degree, years), with the ad's own words;
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
@@ -29,7 +30,7 @@ You pay the services directly. A typical search costs about **$0.45**:
 | Service | Used for | Typical cost per run |
 |---|---|---|
 | [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.40 |
-| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | jobs on employers' own hiring systems, such as Greenhouse, Lever, Ashby and SmartRecruiters | free |
+| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | about 2.5 million open jobs from 32 hiring systems employers use, such as Greenhouse, Workday, SmartRecruiters and SuccessFactors | free |
 | [treg](https://treg.to) (optional) | company headcount growth | a few cents |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' job pages outside those systems | up to ~100 credits, plus Claude reading the pages |
 
@@ -69,8 +70,9 @@ python -m radar app
 This opens **http://localhost:8770** in your browser. The intro shows what's installed and what's missing; press **Start**, then:
 
 1. **Drop in your CV** (PDF) and your first name. It starts reading the CV straight away.
-2. **Answer six questions** while it reads: which roles, where (your first pick is your priority; add any city),
-   what kind of company, what level, your minimum pay, and what matters most (up to three).
+2. **Answer the questions** while it reads: what you are looking for and for how long, which roles, where, what level, what kind
+   of employer, what matters most and your minimum pay. Search for any job title, city or country; nothing is ticked for you, and
+   ideas from your CV are shown apart.
 3. **Watch it run** (5–10 minutes). When it's done, your results page opens.
 
 From the results page, **Change my answers** takes you back to the questions; tick *Reuse my last job search* to re-rank
@@ -89,9 +91,19 @@ Every role gets six scores from 0 to 100:
 | Pay | posted pay (yearly, monthly or hourly, in ~40 currencies) against your minimum, given in your currency; unknown is neutral |
 | Company growth | headcount change over 12 months (unknown is neutral) |
 
-The match is a weighted average. Your CV and the role weigh most by default; each of your "what matters most" picks
-adds weight. The matrix picks the shortlist; Claude then reads the shortlisted postings with your CV and your answers
+The match is a weighted average. Your CV and the role weigh most by default; each of your "what matters most" picks,
+what you are looking for and how long you have been looking add weight. The matrix picks the shortlist; Claude then reads the shortlisted postings with your CV and your answers
 and chooses the final 15. See `engine/match.py`.
+
+### Where the jobs come from
+
+Once a day the app copies the public list of open jobs (about 75 MB, `radar/job_list.py`) and searches that copy, so what you look
+for is never sent anywhere. The ads that match are then read on each employer's own page, up to 800 per search; one that is gone
+or has ended is left out. When a city has few matches, the same roles in the rest of its country are added, marked "outside the
+places you chose". Narrow searches can still find fewer than 50 roles: the page says so and never fills up with roles that don't fit.
+
+`RADAR_PLAN=free` in `.env` shows the page as a free account would see it: the first 15 roles, and the number of the others. The
+others are left out by the server, not hidden by the page. There is no payment in the project.
 
 ### Match levels and missing skills
 
@@ -109,6 +121,7 @@ python -m radar init alex --cv ~/Documents/my_cv.pdf   # read the CV, set up the
 python -m radar run alex                               # scan, score, pick 15, tailor CVs, build the page
 python -m radar run alex --skip-scan                   # same, reusing the last scan
 python -m radar run alex --no-web                      # skip Firecrawl for this run
+python -m radar more alex                              # show more roles from the last search (free)
 python -m radar serve alex                             # open just the results page
 python -m radar outcomes alex                          # replies, interviews and offers so far
 ```
@@ -126,6 +139,19 @@ Your tailored CVs are in `people/alex/output/cv/`. Before a new search replaces 
 If you use [Claude Code](https://claude.com/claude-code), copy `SKILL.md` to `~/.claude/skills/job-radar/SKILL.md` and
 say *"run the radar for ~/Documents/my_cv.pdf"*. Claude does the judgement steps in the session, and the same
 `engine/` scripts do the rest.
+
+## Changing the code
+
+Every push and pull request runs the checks in `.github/workflows/checks.yml`: style, format, types, tests, known problems in the
+packages used, and a search for keys or personal files. The same checks run before each commit once you turn them on:
+
+```sh
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt    # .venv/bin/python on Mac and Linux
+git config core.hooksPath .githooks
+```
+
+`python tests/check.py` runs them by hand, and `ruff format .` fixes the format.
 
 ## How tailoring stays honest
 

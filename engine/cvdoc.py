@@ -97,7 +97,7 @@ class Fonts:
             f = self.cache[ck]
             if f and all(f.has_glyph(c) for c in need):
                 alias = "R" + re.sub(r"[^A-Za-z0-9]", "", f"{kind}{key}")[:20]
-                return alias, f, buf if buf else Path(path).read_bytes()
+                return alias, f, buf or Path(str(path)).read_bytes()
         return None
 
     def marker(self, page, mk, body):
@@ -585,19 +585,19 @@ def _styled_tokens(it, text):
                 for i in range(k, k + len(r)):
                     style[i] = font
                 pos = k + len(r)
-    words, cur = [], []
+    words, word = [], []
     for ch, f in zip(text, style):
         if ch == " ":
-            if cur:
-                words.append(cur)
-            cur = []
+            if word:
+                words.append(word)
+            word = []
             continue
-        if cur and cur[-1][1] == f:
-            cur[-1] = (cur[-1][0] + ch, f)
+        if word and word[-1][1] == f:
+            word[-1] = (word[-1][0] + ch, f)
         else:
-            cur.append((ch, f))
-    if cur:
-        words.append(cur)
+            word.append((ch, f))
+    if word:
+        words.append(word)
     return words
 
 
@@ -778,7 +778,7 @@ def apply(pdf, U, edits, orders, out, justify=None):
                     run, rx, rs = "", None, None
                     for c, s in l["chars"] + [({"c": " ", "origin": (0, 0)}, None)]:
                         if c["c"].isspace() or s is None or (rs and (s["font"], s["size"], s["color"]) != (rs["font"], rs["size"], rs["color"])):
-                            if run:
+                            if run and rs:
                                 if c["c"].isspace() and s is not None:
                                     run += " "  # keep the real space so the PDF still reads as separate words
                                 alias, F, buf = res[rs["font"]]
@@ -944,7 +944,7 @@ def tailor(pdf, U, edits, orders, out):
 
 
 if __name__ == "__main__":  # quick look: python cvdoc.py file.pdf
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     U = units(sys.argv[1])
     for r in summary(U):
         print(r["id"], r["list"] or "-", f"[{r['under'][:18]}]", r["lines"], "|", r["text"][:90])

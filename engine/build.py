@@ -2,7 +2,8 @@
 
   python build.py --person <slug> --candidates   -> data/to_classify.json   companies behind the best jobs not yet in companies.json
   python build.py --person <slug> --shortlist    -> data/shortlist.json     top 10 per bucket (one list per bucket in profile.json) for research
-  python build.py --person <slug>                -> site/jobs.json          jobs at the best 50 companies, with top15 (5 per bucket)
+  python build.py --person <slug>                -> site/jobs.json          the best jobs, at least 50 when there are that many, with top15
+  python build.py --person <slug> --more         -> the same page with data/shown.json's number of jobs, keeping the search's date
 
 Agent-maintained inputs (all optional):
   data/companies.json  {name: {type, note, domain?}}
@@ -20,15 +21,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, SHARED, SITE, load as _load, profile  # noqa: E402
 import requirements  # noqa: E402
+import roles  # noqa: E402
 import switches  # noqa: E402
 from match import CRITERIA, FX, STAGE_TABLE, SYMBOL, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
 
 P = profile()
-KEEP_COMPANIES, PER_COMPANY, CLASSIFY_POOL, SHORT_PER_BUCKET = P.get("keep_companies", 50), 3, 300, 9
+SHOW = 100  # jobs on the page at first; "find more" adds to it
+PER_COMPANY, CLASSIFY_POOL = 3, 300
+SHORTLIST = 27  # read closely to choose the 15
 LOC = {l["label"]: l for l in P["locations"]}
 PREF = prefs(P)
 WEIGHTS = weights(PREF)
 STEMS = role_stems(PREF["roles"])
+ROLE_STEMS = [(r, x[0]) for r in PREF["roles"] if (x := role_stems([r]))]
 FACTS = requirements.cv_facts(_load(DATA / "cv_base.json", {}), P)
 SHARED_FILES = {"companies.json", "growth.json", "salary.json"}
 
@@ -55,6 +60,7 @@ JUNIOR_TITLE = (r"\b(junior|júnior|jr\.?|associate|analyst|analista|graduate|gr
 INTERN = (r"\b(intern|internship|prácticas|practicas|becario|becaria|beca|pasantía|pasantia|pasante|stage|stagiaire|"
           r"alternance|alternant|apprenti|werkstudent|working student|praktikum|praktikant|praktikantin|estágio|estagio|"
           r"estagiário|estagiaria|tirocinio|tirocinante|stagista|stagiair|apprentice|apprenticeship)\b")
+SHORT_CONTRACT = r"\b(temporary|temp|fixed[- ]term|interim|seasonal|contractor|freelance|temporal|sustitucion|cdd|befristet\w*|saison\w*|tijdelijk)\b"
 STARTUP_TEXT = (r"start-?up|scale-?up|series [a-d]\b|seed (round|stage|funded)|pre-seed|venture[- ]backed|vc[- ]backed|"
                 r"y ?combinator|backed by|fast[- ]growing|hyper-?growth|founded in 20[12]\d|early[- ]stage|founding team|"
                 r"raised \$|raised €|million in funding")
@@ -128,19 +134,24 @@ def salary_eur(job):
     return None
 
 
-FAMILIES = [(f[0], f[1]) for f in P.get("role_families", []) if f and len(f) == 2]
+FAMILIES = [(f[0], f[1], f[2] if len(f) > 2 else 0) for f in P.get("role_families", []) if f and len(f) >= 2]
+
+
+def family_of(title):
+    """(name, strength) of the person's role a title belongs to; "Other" = none of them. The rule that fits best wins.
+    Profiles from before role families existed fall back to the original tech/business families."""
+    t, bare = title.lower(), roles.plain(title)
+    hits = [(name, strength) for name, rx, strength in FAMILIES if re.search(rx, bare) or re.search(rx, t)]
+    if hits:
+        return max(hits, key=lambda h: h[1])
+    if not FAMILIES:
+        return next(((name, 0) for name, rx in CATEGORY_RULES if re.search(rx, t)), ("Other", 0))
+    words = {w[:5] for w in re.findall(r"[^\W\d_]+", t)}
+    return next(((name, 0) for name, stems in ROLE_STEMS if stems <= words), ("Other", 0))
 
 
 def categorize(title):
-    """Which of the person's role families a title belongs to ("Other" = none of them).
-    Profiles from before role families existed fall back to the original tech/business families."""
-    t = title.lower()
-    for name, rx in (FAMILIES or CATEGORY_RULES):
-        if re.search(rx, t):
-            return name
-    if FAMILIES and any(len(s & {w[:5] for w in re.findall(r"[^\W\d_]+", t)}) == len(s) for s in STEMS):
-        return FAMILIES[0][0]
-    return "Other"
+    return family_of(title)[0]
 
 
 def company_guess(job):
@@ -159,10 +170,11 @@ def company_guess(job):
 
 
 def bucket_of(job, remote, hybrid):
-    b = LOC.get(job["region"], {}).get("bucket", "europe")
-    if b != "remote" and b != P["buckets"][0]["id"] and (remote or hybrid):
+    ids = [b["id"] for b in P["buckets"]]
+    b = job.get("bucket") or LOC.get(job["region"], {}).get("bucket", "europe")
+    if b != "remote" and b != ids[0] and (remote or hybrid) and "remote" in ids:
         return "remote"
-    return b
+    return b if b in ids else ids[-1] if ids[-1] != "remote" else ids[0]
 
 
 def score(job, companies, growth):
@@ -170,7 +182,7 @@ def score(job, companies, growth):
     title, desc = job.get("title") or "", job.get("description") or ""
     tl, dl = title.lower(), desc.lower()
     why = []
-    cat = categorize(title)
+    cat, strength = family_of(title)
     if cat == "Hybrid" and not FAMILIES:
         why.append("tech × business")
     # cv: skills, seniority, years, languages
@@ -180,12 +192,13 @@ def score(job, companies, growth):
             cv += 10; why.append("internship")
         else:
             cv -= 35; why.append("internship")
-    if re.search(SENIOR_TITLE, tl):
-        cv -= 20 if PREF["level"] == "experienced" else 35; why.append("senior title")
+    senior = PREF["level"] in ("senior", "lead")
+    if re.search(SENIOR_TITLE, tl) or (PREF["level"] == "lead" and re.search(r"\bmanager\b", tl)):
+        cv += 10 if senior else -20 if PREF["level"] == "experienced" else -35; why.append("senior title")
     elif re.search(JUNIOR_TITLE, tl):
-        cv += 4 if PREF["level"] == "experienced" else 10; why.append("junior-friendly title")
+        cv += -15 if senior else 4 if PREF["level"] == "experienced" else 10; why.append("junior-friendly title")
     sen = (job.get("seniority") or "").lower()
-    cv += {"entry level": 6, "associate": 6, "director": -30, "executive": -30, "mid-senior level": -6}.get(sen, 0)
+    cv += {"entry level": 6, "associate": 6, "director": -30, "executive": -30, "mid-senior level": -6}.get(sen, 0) if not senior else 0
     yrs = years_required(desc)
     have = P.get("years_experience", 1)
     if yrs is not None:
@@ -220,11 +233,11 @@ def score(job, companies, growth):
     # (skipped where it can't matter: outside the person's roles, or in a language they don't speak)
     needs = requirements.compare(job, FACTS) if cat != "Other" and not gated else None
     pts = requirements.rank_points(needs, FACTS) if needs else None
-    if pts is not None:
+    if needs and pts is not None:
         cv += pts
         why.append(f"CV shows {needs['met']} of {needs['total']} must-haves")
     # role
-    role = role_score(title, desc, cat, STEMS)
+    role = role_score(title, desc, cat, STEMS, strength)
     name = job.get("company") or ""
     avoid_hit = next((w for w in PREF["avoid"] if w in (tl + " " + name.lower() + " " + (job.get("industries") or "").lower())), None)
     if avoid_hit:
@@ -236,12 +249,18 @@ def score(job, companies, growth):
     loc = LOC.get(job["region"], {})
     if remote and PREF["remote"]:
         place = 90
+    elif job.get("wider"):
+        place = 35; why.append("outside the places you chose")
     elif loc.get("bucket") == P["buckets"][0]["id"]:
         place = min(100, 70 + 3 * loc.get("boost", 0))
     elif loc.get("bucket") == "remote":
         place = 55
     else:
         place = 65 + (10 if hybrid else 0)
+    if PREF["goal"] == "balance" and (remote or hybrid):
+        place = min(100, place + 10)
+    if PREF["goal"] == "long_term" and re.search(SHORT_CONTRACT, tl + " " + str(job.get("employment_type") or "").lower()):
+        cv = clamp(cv - 20); why.insert(0, "short contract")
     # stage
     known = companies.get(name) or {}
     ctype = known.get("type") or company_guess(job)
@@ -282,6 +301,26 @@ def score(job, companies, growth):
     return clamp(s), cat, ctype, why, remote, hybrid, yrs, sal, m
 
 
+def good(r):
+    """Worth showing: one of the person's roles, a fair score, and not a recruiter."""
+    return r["cat"] != "Other" and r["sc"] >= 40 and r["ctype"] != "agency"
+
+
+def shown_of(rows, must, limit, more=False):
+    """The jobs for the page, best first: a few per company, and more from the same companies only if there is room.
+    When the person asked for more, a company's number of roles no longer keeps any out."""
+    keep, per_co, inside = [], {}, set()
+    for most in (PER_COMPANY, PER_COMPANY * 3, *([len(rows)] if more else [])):
+        for i, r in enumerate(rows):
+            co, picked = (r["j"].get("company") or "").strip().lower(), str(r["j"].get("job_id") or r["j"].get("url")) in must
+            if i in inside or not picked and (not good(r) or len(keep) >= limit or per_co.get(co, 0) >= most):
+                continue
+            per_co[co] = per_co.get(co, 0) + 1
+            inside.add(i)
+            keep.append(r)
+    return sorted(keep, key=lambda r: -r["sc"]), per_co
+
+
 def must_haves(j):
     r = requirements.compare(j, FACTS)
     must = [i for i in r["items"] if i["must"]]
@@ -309,6 +348,10 @@ def scored_jobs():
     return raw, companies, rows
 
 
+def load_site():
+    return _load(SITE / "jobs.json", {})
+
+
 def main():
     raw, companies, rows = scored_jobs()
     if "--candidates" in sys.argv:
@@ -323,11 +366,14 @@ def main():
         return
     if "--shortlist" in sys.argv:
         short = {b["id"]: [] for b in P["buckets"]}
-        used = set()
-        for r in rows:
+        used, each = set(), -(-SHORTLIST // len(short))
+        # an even share for each area first, then the best of the rest wherever they are, so a quiet area doesn't mean fewer picks
+        for r, full in [(r, each) for r in rows] + [(r, SHORTLIST) for r in rows]:
             b = short[r["bucket"]]
             co = (r["j"].get("company") or "").lower()
-            if r["cat"] != "Other" and r["sc"] >= 45 and len(b) < SHORT_PER_BUCKET and r["ctype"] != "agency" and co not in used:
+            if sum(map(len, short.values())) >= SHORTLIST:
+                break
+            if good(r) and r["sc"] >= 45 and len(b) < full and co not in used:
                 used.add(co)
                 j = r["j"]
                 b.append({"id": str(j.get("job_id")), "score": r["sc"], "title": j.get("title"), "company": j.get("company"),
@@ -344,18 +390,13 @@ def main():
 
     seen, today = load("seen.json", {}), date.today().isoformat()
     top15 = load("top15.json", [])
-    must = {t["id"] for t in top15}
-    out, per_co = [], {}
-    for r in rows:
+    more = "--more" in sys.argv
+    limit = max(SHOW, int(load("shown.json", {}).get("limit") or 0)) if more else SHOW
+    keep, per_co = shown_of(rows, {t["id"] for t in top15}, limit, more)
+    out = []
+    for r in keep:
         j = r["j"]
         jid = str(j.get("job_id") or j.get("url"))
-        co = (j.get("company") or "").strip().lower()
-        if jid not in must:
-            if r["cat"] == "Other" or r["sc"] < 40 or r["ctype"] == "agency":
-                continue
-            if co not in per_co and len(per_co) >= KEEP_COMPANIES or per_co.get(co, 0) >= PER_COMPANY:
-                continue
-        per_co[co] = per_co.get(co, 0) + 1
         first = seen.setdefault(jid, today)
         sal = j.get("salary")
         out.append({
@@ -371,16 +412,17 @@ def main():
     requirements.attach(out, raw["jobs"], FACTS)
     (DATA / "seen.json").write_text(json.dumps(seen, indent=0), encoding="utf-8")
     payload = {
-        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "updated": (load_site().get("updated") if more else None) or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fetched_at": raw["fetched_at"], "searches": raw["searches"], "cost_usd": raw["cost_usd"],
-        "scanned": len(raw["jobs"]), "web": raw.get("web"), "picks": load("picks.json", []), "top15": top15,
+        "scanned": len(raw["jobs"]), "matched": (raw.get("open") or {}).get("matched"), "listed": (raw.get("open") or {}).get("listed"),
+        "more": {"ready": sum(map(good, rows)) - len(keep), "unread": len(load("waiting.json", []))}, "web": raw.get("web"), "picks": load("picks.json", []), "top15": top15,
         "growth": {k: v for k, v in load("growth.json", {}).items() if k.lower() in per_co},
         "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "languages_label", "places_label",
                                          "role_labels", "buckets", "picks_per_bucket")},
         "preferences": P.get("preferences"),
         "matrix": {"criteria": [{"id": k, "label": l, "weight": WEIGHTS[k]} for k, l in CRITERIA],
                    "priorities": PREF["priorities"]},
-        "pool": {str(r["j"].get("job_id") or r["j"].get("url")): r["sc"] for r in rows if r["cat"] != "Other" and r["sc"] >= 40 and r["ctype"] != "agency"},
+        "pool": {str(r["j"].get("job_id") or r["j"].get("url")): r["sc"] for r in rows if good(r)},
         "jobs": out,
     }
     requirements.doors(payload, raw["jobs"], FACTS)

@@ -1,0 +1,41 @@
+# Runs on every push and every pull request. Nothing here uses a key, a CV or anybody's data.
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    name: Style, types, private data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: requirements*.txt }
+      - run: pip install -r requirements-dev.txt
+      - run: python tests/check.py style format types private
+  tests:
+    name: Tests
+    runs-on: windows-latest  # the CV tests compare pages drawn with the fonts Windows has
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: requirements*.txt }
+      - run: pip install -r requirements-dev.txt
+      - run: python tests/check.py tests
+  dependencies:
+    name: Known problems in dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: requirements*.txt }
+      - run: pip install -r requirements-dev.txt
+      - run: python tests/check.py dependencies

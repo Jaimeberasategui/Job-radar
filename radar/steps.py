@@ -225,7 +225,7 @@ def _clean_profile(p):
             loc.pop("boost", None)
     p["buckets"] = [{"id": hid, "label": home_label}, {"id": "europe", "label": region},
                     {"id": "remote", "label": "Remote or hybrid"}]
-    p["keep_companies"], p["picks_per_bucket"] = 50, 5
+    p["picks_per_bucket"] = 5
     return p
 
 
@@ -241,7 +241,12 @@ def _ok_regex(rx):
 STAGE_LABEL = {"early": "early-stage startups", "scaleup": "scale-ups", "startups": "startups or scale-ups",
                "established": "established companies", "public": "the public sector, health, education or non-profits",
                "any": "any kind of employer"}
-LEVEL_LABEL = {"internship": "internships welcome", "entry": "entry-level", "experienced": "a few years' experience"}
+LEVEL_LABEL = {"internship": "internships welcome", "entry": "entry-level", "experienced": "a few years' experience",
+               "senior": "senior roles", "lead": "leading a team"}
+GOAL_LABEL = {"growth": "career growth", "long_term": "a stable, long-term job", "income": "an income soon",
+              "balance": "a better work-life balance", "first_job": "their first full-time job", "switch": "a change of career"}
+MONTHS_LABEL = {"0-1": "less than a month", "1-3": "one to three months", "3-6": "three to six months", "6+": "more than six months"}
+PICKS, MAX_ROLES, MAX_PLACES = 15, 8, 8
 PRIORITY_LABEL = {"cv": "fit with my experience", "role": "the right role", "place": "location",
                   "stage": "company type", "pay": "pay", "growth": "a fast-growing company"}
 
@@ -252,55 +257,148 @@ def _fx(cur):
     return FX.get(cur, 1.0)
 
 
+def _texts(v, most, size):
+    """A clean list of short texts from what the page sent."""
+    out = [" ".join(x.split())[:size] for x in v if isinstance(x, str) and x.strip()] if isinstance(v, list) else []
+    return list(dict.fromkeys(out))[:most]
+
+
+def _one_of(v, choices, otherwise=""):
+    return v if isinstance(v, str) and v in choices else otherwise
+
+
+def place_of(text, suggested):
+    """A search location for what they chose: "Barcelona, Spain", "Spain", or the name of a place suggested from the CV."""
+    import places
+    if hit := next((l for l in suggested if l["label"] == text and l["bucket"] != "remote"), None):
+        code = hit.get("country") or places.country_of(hit["linkedin"])
+        return {**hit, "country": code.upper()} if code else None
+    first, _, last = text.rpartition(",")
+    code = places.NAMES.get(places.norm(last))
+    if not code:
+        return None
+    name = first.split(",")[0].strip()
+    country = places.COUNTRY_NAME[code]
+    return {"label": name or country, "linkedin": f"{name}, {country}" if name else country, "country": code, "whole": not name}
+
+
+def search_places(P, a):
+    """Sets P["locations"] and P["buckets"], the areas results are grouped by: the country of their first place, everywhere
+    else they chose, and remote. The first place counts most."""
+    import places
+    suggested = P["locations_suggested"]
+    chosen = [p for x in _texts([*_texts(a.get("places"), MAX_PLACES, 90), *_texts(a.get("extra_cities"), MAX_PLACES, 90)], MAX_PLACES, 90) if (p := place_of(x, suggested))]
+    chosen = chosen or [p for l in suggested if l["bucket"] != "remote" and (p := place_of(l["label"], suggested))]
+    if not chosen:
+        return
+    mode = _one_of(a.get("mode"), ("any", "office", "remote")) or ("any" if a.get("remote", True) else "office")
+    first = chosen[0]["country"]
+    home = re.sub(r"[^a-z]", "", places.COUNTRY_NAME.get(first, "").lower()) or "home"
+    home = "home" if home in ("europe", "remote") else home
+    out, labels = [], set()
+    for i, l in enumerate(chosen):
+        label = l["label"] if l["label"] not in labels else f"{l['label']}, {places.COUNTRY_NAME.get(l['country'], l['country'])}"
+        if label in labels:
+            continue
+        labels.add(label)
+        out.append({k: v for k, v in {**l, "label": label, "queries": "core", "bucket": home if l["country"] == first else "europe",
+                                      "boost": 0 if i else 8}.items() if v or k == "whole"})
+    elsewhere = list(dict.fromkeys(l["country"] for l in out if l["bucket"] == "europe"))
+    continent = {c: where for c, _, where, _ in places.COUNTRIES}
+    buckets = [{"id": home, "label": places.COUNTRY_NAME.get(first, "Home")}]
+    if elsewhere:
+        buckets.append({"id": "europe", "label": places.COUNTRY_NAME.get(elsewhere[0], "Elsewhere") if len(elsewhere) == 1 else
+                        "Europe" if all(continent.get(c) == "EU" for c in elsewhere) else "Other countries"})
+    if mode != "office":
+        areas = dict.fromkeys("EU" if l["country"] in places.EU else l["country"] for l in out)
+        remote = [{"label": "Remote EU" if c == "EU" else f"Remote {places.COUNTRY_NAME.get(c, c)}", "whole": True,
+                   "linkedin": "European Union" if c == "EU" else places.COUNTRY_NAME.get(c, c), "queries": "core", "suffix": " remote",
+                   "bucket": "remote", "country": c} for c in areas]
+        out, buckets = (remote, []) if mode == "remote" else (out + remote, buckets)
+        buckets.append({"id": "remote", "label": "Remote" if mode == "remote" else "Remote or hybrid"})
+    P["locations"], P["buckets"] = out, buckets
+    P["picks_per_bucket"] = -(-PICKS // len(buckets))
+    named = [l["label"] for l in chosen]
+    P["places_label"] = ("Remote, from " + ", ".join(named[:4]) if mode == "remote" else
+                         ", ".join([f"{named[0]} first" if len(named) > 1 else named[0], *named[1:5]]) + (", remote" if mode == "any" else ""))
+
+
+def search_roles(P, chosen):
+    """Sets the rules that recognise the roles they chose, and the searches: their own words, then the CV's searches for them."""
+    import roles
+    fam = [f for r in chosen if (f := roles.family(r, P["role_families_suggested"]))]
+    from_cv = [q for q in P["queries_core_suggested"] if any(re.search(f[1], roles.plain(q)) for f in fam if f[2] == roles.FROM_CV)]
+    P["role_labels"], P["role_families"] = chosen, fam
+    P["queries_core"] = list(dict.fromkeys([r.lower() for r in chosen] + from_cv))[:18]
+    P["queries_hubs"] = P["queries_core"][:9]
+
+
 def apply_answers(pdir, a):
     """Write the person's answers into profile.json: what to search, where, and how to weigh the match matrix."""
+    sys.path.insert(0, str(ROOT / "engine"))
     path = pdir / "data" / "profile.json"
     P = load(path)
     P.setdefault("locations_suggested", P["locations"])
     P.setdefault("role_suggestions", P.get("role_labels", []))
+    P.setdefault("role_families_suggested", P.get("role_families", []))
     P.setdefault("queries_core_suggested", P["queries_core"])
     P.setdefault("queries_hubs_suggested", P["queries_hubs"])
-    allowed = {l["label"]: l for l in P["locations_suggested"]}
-    keep = [allowed[x] for x in a.get("places", []) if x in allowed and allowed[x]["bucket"] != "remote"]
-    home = P["buckets"][0]
-    for city in [c.strip() for c in a.get("extra_cities", []) if c.strip()][:3]:
-        label = city.split(",")[0].strip()[:40]
-        if label and label not in {l["label"] for l in keep}:
-            at_home = home["label"].lower() in city.lower()
-            keep.append({"label": label, "linkedin": city[:80], "queries": "core" if at_home else "hubs",
-                         "bucket": home["id"] if at_home else "europe"})
-    if a.get("remote", True):
-        keep += [l for l in P["locations_suggested"] if l["bucket"] == "remote"]
-    if keep:
-        if keep[0]["bucket"] == home["id"]:
-            keep[0] = {**keep[0], "boost": max(keep[0].get("boost", 0), 8), "queries": "core"}
-        P["locations"] = keep
-    roles = [r.strip()[:60] for r in a.get("roles", []) if r.strip()][:8]
-    if roles:
-        P["role_labels"] = roles
-        new = [r.lower() for r in roles if r not in P["role_suggestions"]]
-        P["queries_core"] = list(dict.fromkeys(new + P["queries_core_suggested"]))[:18]
-        P["queries_hubs"] = list(dict.fromkeys(new[:3] + P["queries_hubs_suggested"]))[:9]
+    search_places(P, a)
+    chosen = _texts(a.get("roles"), MAX_ROLES, 60)
+    if chosen:
+        search_roles(P, chosen)
+    pay = a.get("salary_min_k")
+    pay = int(pay) if isinstance(pay, (int, float)) and 0 < pay < 1e6 else 0
     P["preferences"] = {
-        "roles": roles or P.get("role_labels", []),
-        "stage": a.get("stage", "startups"), "salary_min_k": int(a.get("salary_min_k") or 0),
-        "currency": P.get("currency", "EUR"),
-        "salary_min_eur_k": round(int(a.get("salary_min_k") or 0) * _fx(P.get("currency", "EUR"))),
-        "level": a.get("level", "entry"), "priorities": list(a.get("priorities", []))[:3],
-        "avoid": str(a.get("avoid", ""))[:300], "remote": bool(a.get("remote", True)),
+        "roles": chosen or P.get("role_labels", []),
+        "goal": _one_of(a.get("goal"), GOAL_LABEL), "months": _one_of(a.get("months"), MONTHS_LABEL),
+        "stage": _one_of(a.get("stage"), STAGE_LABEL, "any"), "salary_min_k": pay,
+        "currency": P.get("currency", "EUR"), "salary_min_eur_k": round(pay * _fx(P.get("currency", "EUR"))),
+        "level": _one_of(a.get("level"), LEVEL_LABEL), "priorities": _texts(a.get("priorities"), 3, 20),
+        "avoid": str(a.get("avoid") or "")[:300], "remote": any(l["bucket"] == "remote" for l in P["locations"]),
     }
-    if roles:
-        names = [" ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in r.split()) for r in roles]
+    if chosen:
+        names = [" ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in r.split()) for r in chosen]
         what = ", ".join(names[:-1]) + (" and " if len(names) > 1 else "") + names[-1]
-        where = {"early": "early-stage startups", "scaleup": "scale-ups", "any": "good employers",
-                 "established": "established companies", "public": "public-sector, health, education and non-profit employers"
-                 }.get(a.get("stage"), "growing startups")
-        P["looking_for"] = f"{what[0].upper() + what[1:]} roles at {where}"
-    first = P["locations"][0]["label"] if P["locations"] else ""
-    others = [l["label"] for l in P["locations"][1:] if l["bucket"] != "remote"]
-    P["places_label"] = ", ".join([f"{first} first"] + others[:4]) + (", remote" if a.get("remote", True) else "")
+        where = {"early": " at early-stage startups", "scaleup": " at scale-ups", "startups": " at growing startups",
+                 "established": " at established companies", "public": " at public-sector, health, education and non-profit employers"
+                 }.get(P["preferences"]["stage"], "")
+        P["looking_for"] = f"{what[0].upper() + what[1:]} roles{where}"
     save(path, P)
     return P
+
+
+NAMES_SCHEMA = obj({"roles": arr(obj({"role": S, "names": arr(S)}))})
+
+
+def name_roles(pdir):
+    """A role typed in one language is advertised in several: ask the small model what employers call it in the countries
+    searched ("Nurse" in Spain: "enfermera"). Kept in the profile, so each role is asked about once. Never stops a search."""
+    from .llm import SMALL_MODEL, LLMError, ask_json
+    import places
+    import roles
+    path = pdir / "data" / "profile.json"
+    P = load(path)
+    countries = sorted({c for l in P["locations"] if (c := (l.get("country") or "").upper())})
+    where = ", ".join("the European Union" if c == "EU" else places.COUNTRY_NAME.get(c, c) for c in countries)
+    known = P.setdefault("role_names", {})
+    todo = [f[0] for f in P.get("role_families", []) if len(f) > 2 and f[2] == roles.EXACT and f"{f[0]} | {where}" not in known]
+    if todo:
+        try:
+            out = ask_json("For each job role, give the 2 to 8 titles employers most use for that same job in job ads in these countries, in the "
+                           "languages used there and in English. Titles of 1 to 4 words, without level words such as junior or senior, both genders "
+                           "where they differ. Only names of the same job, never a neighbouring one or a single generic word such as manager.",
+                           f"Countries: {where}\nRoles: {json.dumps(todo, ensure_ascii=False)}", NAMES_SCHEMA, effort="low", max_tokens=4000,
+                           label="role names", model=SMALL_MODEL)
+        except LLMError as e:
+            print(f"  note: searching with the names you typed ({e})")
+            return
+        for r in out["roles"]:
+            if r["role"] in todo:
+                known[f"{r['role']} | {where}"] = _texts(r["names"], 8, 50)
+    P["role_families"] = [roles.family(f[0], terms=known.get(f"{f[0]} | {where}", [])) if len(f) > 2 and f[2] == roles.EXACT else f
+                          for f in P.get("role_families", [])]
+    save(path, P)
 
 
 def preferences_text(P):
@@ -308,7 +406,12 @@ def preferences_text(P):
     if not p:
         return ""
     bits = [f"Roles they want: {', '.join(p['roles'])}.", f"Company type: {STAGE_LABEL.get(p['stage'], p['stage'])}.",
-            f"Level: {LEVEL_LABEL.get(p['level'], p['level'])}."]
+            f"Level: {LEVEL_LABEL.get(p['level'], 'whatever suits the CV')}."]
+    if p.get("goal"):
+        bits.append(f"They are looking for {GOAL_LABEL[p['goal']]}.")
+    if p.get("months"):
+        bits.append(f"They have been looking for {MONTHS_LABEL[p['months']]}"
+                    + ("; favour roles they can realistically get now." if p["months"] in ("3-6", "6+") else "."))
     if p.get("salary_min_k"):
         bits.append(f"Minimum pay: {p.get('currency', 'EUR')} {p['salary_min_k']}k a year (about EUR "
                     f"{p.get('salary_min_eur_k', p['salary_min_k'])}k; prefer roles at or above it; unknown pay is fine).")
@@ -390,7 +493,8 @@ OLD_TAILORING = """- Tailoring that keeps the CV's format and wording. objective
 
 
 def pick_system(per, pdf_mode=True):
-    return f"""You are a careful career adviser choosing the best {per} job openings per area for one person.
+    return f"""You are a careful career adviser choosing the best {PICKS} job openings for one person: about {per} per area, fewer where an area has
+few good ones and more from the others instead.
 {NO_FACTS}
 Choose from the shortlist only, by id. One role per company across all picks. Prefer: strong fit with what the CV shows,
 a level that suits the person, the kind of employer and the priorities they asked for, decent pay, languages they speak.
@@ -445,7 +549,7 @@ def pick(pdir):
     else:
         cvtxt = "CV (structured):\n" + json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
-    msg = (f"Areas: {areas}. Pick {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
+    msg = (f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
            f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines))
     out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high",
                    max_tokens=64000, label="pick 15")
@@ -478,8 +582,19 @@ def pick(pdir):
                     "tailor": bool(tail), "tailoring": tail, "check_notes": notes if U else []})
     top.sort(key=lambda t: ([x["id"] for x in prof["buckets"]].index(t["bucket"]) if t["bucket"] in
                             [x["id"] for x in prof["buckets"]] else 9, t["rank"]))
+    top = spread(top, PICKS)
     save(pdir / "data" / "top15.json", top)
     print(f"  {len(top)} picks")
+
+
+def spread(top, most):
+    """At most `most` picks, dropping the lowest ranks first, in the same order and ranked 1, 2, 3... in each area."""
+    keep = {t["id"] for t in sorted(top, key=lambda t: t["rank"])[:most]}
+    out, n = [t for t in top if t["id"] in keep], collections.Counter()
+    for t in out:
+        n[t["bucket"]] += 1
+        t["rank"] = n[t["bucket"]]
+    return out
 
 
 WHY_SCHEMA = obj({"reasons": arr(obj({"id": S, "why": S}))})
@@ -599,4 +714,4 @@ def _contacts_with_web(system, cv, roles):
     try:
         return json.loads(text[-1])
     except (IndexError, json.JSONDecodeError) as e:
-        raise LLMError(f"The contacts answer was not valid JSON ({e}); run `radar contacts` again.")
+        raise LLMError(f"The contacts answer was not valid JSON ({e}); run `radar contacts` again.") from e

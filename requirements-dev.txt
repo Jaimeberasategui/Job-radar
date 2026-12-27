@@ -1,0 +1,6 @@
+# The checks that run on every commit (tests/check.py)
+-r requirements.txt
+pillow>=11  # compares pages in tests/check_tailoring.py
+ruff==0.17.8
+mypy==2.5.0
+pip-audit==2.10.1

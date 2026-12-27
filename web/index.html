@@ -225,6 +225,7 @@ ins.w{text-decoration:none;background:var(--mag);color:#000;border-radius:3px;pa
 .person .err,.phead .err{margin:0;font-size:15px;color:var(--mag)}
 .mycv{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:28px;font-size:15px;color:var(--mute)}
 .warn.top{margin-top:24px}
+.lock{margin-top:28px;padding:clamp(22px,3vw,34px);border:1px solid var(--rule);border-radius:14px;background:var(--card)}.lock h3{font-size:24px;margin:0 0 6px}.lock p{margin:0;color:var(--mute);max-width:60ch}
 .past{margin-top:32px;padding-top:20px;border-top:1px solid var(--rule)}
 .past h2{font-size:16px;font-weight:600;color:var(--mute);margin:0 0 4px}
 .past ul{list-style:none;margin:0;padding:0}
@@ -316,7 +317,7 @@ footer p{margin:4px 0;max-width:80ch}
 </div></section>
 
 <section class="band line" id="mapSec"><div class="wrap">
-  <h2 id="bCoT">Companies hiring for you</h2><p class="lede">Click a logo for the company's report. A pink ring means it's one of your 15 picks.</p>
+  <h2 id="bCoT">Companies hiring for you</h2><p class="lede">Click a logo for the company's report. A pink ring means it's one of your top picks.</p>
   <div class="logos" id="bCo"></div>
   <div class="maphead" style="margin-top:44px"><div><h3 id="mapTitle" style="font-size:22px">Where the companies are</h3><p class="lede" id="mapLede" style="margin-top:4px">Click an area to zoom in. Drag to move.</p></div>
   <nav class="crumbs" id="crumbs" aria-label="Map level"></nav></div>
@@ -340,7 +341,8 @@ footer p{margin:4px 0;max-width:80ch}
   <div class="chips" id="cats" aria-label="Role type"></div>
   <p class="count" id="count"></p>
   <div id="list"></div>
-  <div class="mxbar"><button type="button" class="btn" id="listMore" hidden></button></div>
+  <div class="mxbar"><button type="button" class="btn" id="listMore" hidden></button><button type="button" class="btn go" id="findMore" hidden>Find more roles</button><p class="count" id="moreNote" role="status" style="margin:0"></p></div>
+  <div class="lock" id="lock" hidden><h3 id="lockT"></h3><p>Your best roles are open to you. The rest of the list comes with the full plan, which isn't available yet.</p></div>
 </div></section>
 
 <dialog class="sheet" id="rep" aria-labelledby="repName"></dialog>
@@ -411,13 +413,14 @@ function renderHeader(){
   $("#headline").textContent=P.looking_for||"Roles that fit your CV";
   const R=data.preferences||{},STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",established:"Established companies",public:"Public sector and non-profits",any:"Any employer"},
     PRI=Object.fromEntries((data.matrix?.criteria||[]).map(c=>[c.id,c.label]));
-  const want=[["Where",P.places_label],["Level",P.level],["Languages",P.languages_label],
+  const GOAL={growth:"Career growth",long_term:"A long-term job",income:"An income soon",balance:"Work-life balance",first_job:"A first full-time job",switch:"A career change"};
+  const want=[["Looking for",GOAL[R.goal]],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label],
     ["Company type",STG[R.stage]],["Minimum pay",R.salary_min_k?`${(()=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:R.currency||"EUR",maximumFractionDigits:0,notation:"compact"}).format(R.salary_min_k*1000)}catch(e){return (R.currency||"EUR")+" "+R.salary_min_k+"k"}})()} a year`:(data.preferences?"No minimum":"")],
     ["Matters most",(R.priorities||[]).map(k=>PRI[k]).join(", ")]].filter(x=>x[1]);
   $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
-  const n=(data.top15||[]).length,per=P.picks_per_bucket||5;
-  $("#topTitle").textContent=`Your ${n} best opportunities`;
-  $("#topLede").textContent=`${per} each for ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}, out of ${Number(A.scanned||0).toLocaleString("en-GB")} job posts read for you.`;
+  const n=(data.top15||[]).length;
+  $("#topTitle").textContent=`Your ${n} best opportunities`;const num=x=>Number(x).toLocaleString("en-GB");
+  $("#topLede").textContent=(BUCK.length>1?`Spread across ${BUCK.map(b=>b[1]).join(", ").replace(/, ([^,]*)$/," and $1")}. `:"")+(data.listed&&data.matched?`We searched ${num(data.listed)} open jobs. ${num(data.matched)} had the right role and place, and we read ${num(A.scanned||0)} of those in full.`:`Chosen from ${num(A.scanned||0)} job posts read for you.`);
   cos.sort((a,b)=>(a.top?a.top.rank:99)-(b.top?b.top.rank:99)||b.jobs.length-a.jobs.length);
   const real=cos.filter(c=>c.jobs.some(j=>j.source!=="firecrawl"));
   $("#bCoT").textContent=`${real.length} companies hiring for you`;
@@ -623,7 +626,7 @@ function chgHTML(t){
   return {head:n?`What we adapted for this role`:`${all===1?"The change is":"All changes are"} undone`,body}}
 const RESTART="Job radar was updated while it was open. Close it, start it again, and reload this page.";
 let cvT=null,cvBusy=false;
-const post=async(path,body)=>{let q;try{q=await fetch(path+SLUG,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){throw new Error("The app isn't answering. Check it's still running, then try again.")}
+const post=async(path,body)=>{let q;try{q=await fetch(path+SLUG,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){throw new Error("The app isn't answering. Try again in a minute.")}
   const d=await q.json().catch(()=>({}));if(q.status===404&&d.error==="not found")throw new Error(RESTART); // the page is newer than the app that is running
   if(!q.ok)throw new Error(d.error||"Something went wrong ("+q.status+").");return d};
 function drawCV(){const t=cvT,ad=isAdapted(t),isPdf=/\.pdf$/.test(t.cv),v="?v="+Date.now();
@@ -710,7 +713,7 @@ function openReport(name,to){
   <div class="rbody"><div class="kv"><div><b>${c.jobs.length}</b><span>open role${c.jobs.length>1?"s":""} for you</span></div><div><b>${g.employees?Number(g.employees).toLocaleString("en-GB"):"–"}</b><span>employees${g.as_of?` (${esc(g.as_of.slice(0,7))})`:""}</span></div><div><b>${g.growth_12m_pct!=null?(g.growth_12m_pct>0?"+":"")+esc(g.growth_12m_pct)+"%":"–"}</b><span>headcount${g.months_compared?` over ${esc(g.months_compared)} months`:""}</span></div></div>
   ${c.geo&&c.geo.address?`<p class="count" style="margin:0">${c.geo.precise?"Address in the job ad: ":"Location in the job ad: "}${esc(c.geo.address)}${c.geo.precise?` · <a href="https://www.openstreetmap.org/?mlat=${+c.geo.lat}&mlon=${+c.geo.lon}#map=17/${+c.geo.lat}/${+c.geo.lon}" target="_blank" rel="noopener">Open the map ↗</a>`:""}</p>`:""}
   <section class="rsec"><h3>Roles</h3>${jobs.map(roleHTML).join("")}</section>
-  ${!data.contacts?"":`<section class="rsec" id="repPeople"><h3>People to reach out to</h3>${reachSec(c)}${repPeople.length?`<h4 class="rk4">Likely hiring for this role</h4>${repPeople.map(personHTML).join("")}`:""}${!repPeople.length&&!c.top?`<p class="count">People are looked up for your 15 picks.</p>`:""}</section>`}</div>`;
+  ${!data.contacts?"":`<section class="rsec" id="repPeople"><h3>People to reach out to</h3>${reachSec(c)}${repPeople.length?`<h4 class="rk4">Likely hiring for this role</h4>${repPeople.map(personHTML).join("")}`:""}${!repPeople.length&&!c.top?`<p class="count">People are looked up for your top picks.</p>`:""}</section>`}</div>`;
   const d=$("#rep");if(!d.open)d.showModal();d.scrollTop=to==="people"&&$("#repPeople")?$("#repPeople").offsetTop-d.querySelector(".rhead").offsetHeight-12:0;
 }
 $("#rep").addEventListener("click",async e=>{if(e.target.id==="repClose"||e.target===$("#rep"))$("#rep").close();
@@ -756,8 +759,9 @@ function renderList(){
   $("#cats").innerHTML=(DOOR&&!sv?`<button type="button" class="chip" data-nodoor aria-pressed="true">Asks for ${esc(DOOR.label)} ×</button>`:"")+cats.map(c=>`<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${F.cats.includes(c)}">${esc(CATN[c]||c)} <small>${data.jobs.filter(j=>j.category===c&&pass(j,true)).length}</small></button>`).join("");
   let L=sv?savedList():data.jobs.filter(j=>pass(j)&&track[j.id]?.status!=="dismissed");
   L.sort(F.sort==="new"?(a,b)=>(b.posted||"").localeCompare(a.posted||""):F.sort==="co"?(a,b)=>a.company.localeCompare(b.company):(a,b)=>(b.score||0)-(a.score||0));
-  $("#count").textContent=sv?`${L.length} saved or tracked`:`${L.length} roles`;
+  $("#count").textContent=sv?`${L.length} saved or tracked`:`${L.length} role${L.length===1?"":"s"}`;
   $("#listMore").hidden=L.length<=SHOWN;$("#listMore").textContent=`Show ${Math.min(20,L.length-SHOWN)} more`;
+  drawMore(sv,L.length);
   $("#list").innerHTML=L.length?L.slice(0,SHOWN).map(j=>{const c=CO.get(j.company)||{name:j.company,logo:j.logo};const tr=track[j.id]||{};
     return `<article class="job" data-id="${esc(j.id)}">${logo({...c,top:null},"lg","button",`type="button" data-rep="${esc(j.company)}" aria-label="${esc(j.company)} report"`)}<div>
     <h3><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.top?` <span class="tag">#${esc(j.top.rank)} pick</span>`:""} ${fitChip(j)}</h3>
@@ -767,6 +771,19 @@ function renderList(){
     <div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="save" aria-pressed="${!!tr.saved}">${tr.saved?"★ Saved":"☆ Save"}</button><select data-act="status" aria-label="Status for ${esc(j.title)}">${STAT.map(([v,l])=>`<option value="${v}"${(tr.status||"none")===v?" selected":""}>${l}</option>`).join("")}</select><button type="button" class="btn" data-rep="${esc(j.company)}">Company report</button>${(o=>o?`<a class="btn cv" href="/p/${SLUG}/past/${esc(o.id)}/#cv=${encodeURIComponent(j.id)}">CV from ${whenOf(o.id)}</a>`:"")(oldOf(j.id))}</div></div>
     <div class="fit">${esc(j.score??"")}<small>fit</small></div></article>`}).join(""):`<p class="count">${sv?"Nothing saved yet. Star a role to keep it here.":"No roles match. Clear a filter."}</p>`;
 }
+let moreBusy=false,moreMsg="";
+function drawMore(sv,n){ // what comes after the last role on the page
+  const m=data.more||{},left=(m.ready||0)+(m.unread||0),end=!sv&&n<=SHOWN&&LIVE&&!data.locked&&data.more;
+  $("#lock").hidden=sv||!data.locked;$("#lockT").textContent=`${Number(data.locked||0).toLocaleString("en-GB")} more role${data.locked===1?"":"s"} fit you`;
+  $("#findMore").hidden=!end||!left;$("#findMore").disabled=moreBusy;$("#findMore").textContent=moreBusy?"Reading more ads…":"Find more roles";
+  const el=$("#moreNote");if(sv||!end)el.textContent=sv?"":moreMsg;
+  else if(moreBusy)el.textContent="Usually under a minute.";
+  else if(left)el.textContent=moreMsg||(m.unread?`${m.unread.toLocaleString("en-GB")} more open jobs match your roles and places and haven't been read yet.`:"");
+  else el.innerHTML=`${esc(moreMsg)} That's everything open for these roles and places. <a href="/start?p=${SLUG}&edit=1" style="color:inherit">Add a role or a place</a> to see more.`}
+$("#findMore").onclick=async()=>{if(moreBusy)return;moreBusy=true;moreMsg="";renderList();const had=new Set(data.jobs.map(j=>j.id));
+  try{await post("/api/more/",{});data=await (await fetch("jobs.json")).json();const n=data.jobs.filter(j=>!had.has(j.id)).length;
+    moreMsg=n?`${n} more role${n===1?"":"s"} added.`:"None of the ads just read fit you well enough.";SHOWN+=20;buildCompanies();renderHeader();renderTop15();renderMatrix();renderDoors();if(ST){SPINS=pinsAll();drawStreet()}}
+  catch(e){moreMsg=e.message}moreBusy=false;renderList()};
 async function setTrack(id,patch){
   const j=data.jobs.find(x=>x.id===id)||{},prev=track[id]||{};
   const rec={...prev,...patch,title:j.title||prev.title,company:j.company||prev.company,location:j.location||prev.location,url:j.url||prev.url,region:j.region||prev.region,category:j.category||prev.category,ctype:j.ctype||prev.ctype,score:j.score??prev.score,fit:j.reqs?.fit||prev.fit,posted:j.posted||prev.posted,updated:new Date().toISOString()};
@@ -790,7 +807,7 @@ function renderOutcomes(){
   $("#funnel").hidden=!A;
   $("#funnel").innerHTML=!A?"":STAGES.map(([s,l],i)=>{const k=applied.filter(t=>reached(t,s)).length;
     return `<div class="stage"><span>${l}</span><b>${k}</b><i style="--w:${A?Math.round(k/A*100):0}%"></i><span>${i?pct(k,A)+" of applications":A?"":"Set a status to start"}</span></div>`}).join("");
-  const groups=[["With a CV tailored to the role",t=>t.cv==="tailored"],["With your standard CV",t=>t.cv!=="tailored"],["One of your 15 picks",t=>t.pick],["Other roles",t=>!t.pick],...Object.entries(FIT).map(([k,f])=>[`Marked “${f[0]}”`,t=>t.fit===k])];
+  const groups=[["With a CV tailored to the role",t=>t.cv==="tailored"],["With your standard CV",t=>t.cv!=="tailored"],["One of your top picks",t=>t.pick],["Other roles",t=>!t.pick],...Object.entries(FIT).map(([k,f])=>[`Marked “${f[0]}”`,t=>t.fit===k])];
   const rows=groups.map(([l,f])=>{const g=applied.filter(f),n=g.length;return n?`<tr><td>${l}</td><td>${n}</td><td>${pct(g.filter(t=>reached(t,"replied")).length,n)}</td><td>${pct(g.filter(t=>reached(t,"interview")).length,n)}</td></tr>`:""}).join("");
   $("#outCmp").innerHTML=A?`<table class="cmp"><thead><tr><th>Applications</th><th>Sent</th><th>Got a reply</th><th>Interview</th></tr></thead><tbody>${rows}</tbody></table>`:"";
 }
@@ -813,7 +830,7 @@ async function loadPast(){
 async function pushTrack(recs){
   if(!SLUG||!Object.keys(recs).length)return;
   try{const r=await fetch("/api/tracker/"+SLUG,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(recs)});if(!r.ok)throw new Error(r.status)}
-  catch(e){console.warn("Couldn't save the tracker to your computer; it is still kept in this browser.",e)}
+  catch(e){console.warn("Couldn't save the tracker; it is still kept in this browser.",e)}
 }
 async function pullTrack(){ // newest record wins, in both directions
   if(!SLUG)return;
@@ -855,15 +872,15 @@ function renderMatrix(){
   rows.sort((a,b)=>MXS==="company"?a.company.localeCompare(b.company):MXS==="score"?(top.has(b.id)-top.has(a.id))||b.score-a.score:b.match[MXS]-a.match[MXS]);
   const n=rows.length;if(!MXALL)rows=rows.slice(0,20);
   const heat=v=>`background:color-mix(in srgb,var(--mag) ${Math.round(Math.max(0,v-30)*1.4)}%,var(--card))${v>=84?";color:#000":""}`;
-  $("#mxB").innerHTML=rows.map(j=>`<tr data-rep="${esc(j.company)}"><td class="j"><b>${top.has(j.id)?'<span class="star" title="One of your 15 picks">★</span>':""}${esc(j.title)}</b><span>${esc(j.company)} · ${esc(j.location||"")}</span></td>${C.map(c=>`<td class="c" style="${heat(j.match[c.id])}">${j.match[c.id]}</td>`).join("")}<td class="t" style="${heat(j.score)}">${j.score}</td></tr>`).join("");
+  $("#mxB").innerHTML=rows.map(j=>`<tr data-rep="${esc(j.company)}"><td class="j"><b>${top.has(j.id)?'<span class="star" title="One of your top picks">★</span>':""}${esc(j.title)}</b><span>${esc(j.company)} · ${esc(j.location||"")}</span></td>${C.map(c=>`<td class="c" style="${heat(j.match[c.id])}">${j.match[c.id]}</td>`).join("")}<td class="t" style="${heat(j.score)}">${j.score}</td></tr>`).join("");
   $("#mxMore").textContent=MXALL?"Show top 20":`Show all ${n} roles`;$("#mxMore").hidden=n<=20;
-  $("#mxCount").textContent=`★ = one of your 15 picks.`;
+  $("#mxCount").textContent=`★ = one of your top picks.`;
 }
 $("#mxH").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;MXS=th.dataset.s;renderMatrix()});
 $("#mxMore").onclick=()=>{MXALL=!MXALL;renderMatrix()};
 {const m=location.pathname.match(/^\/p\/([a-z0-9_-]+)\//);if(m){const a=$("#editAns");a.href=`/start?p=${m[1]}&edit=1`}}
 if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
-  fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=3)){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
+  fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=4)){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
   fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
     if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}
 if(PAST){$("#pastNote").innerHTML=`<p><b>This is your search from ${whenOf(PAST)}.</b> The picks and CVs are kept as they were. Some of the jobs may have closed.</p><a class="btn" href="/p/${SLUG}/">Go to your latest search</a>`;$("#pastNote").hidden=false}
@@ -871,7 +888,7 @@ fetch("jobs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
   data=d;buildCompanies();renderHeader();renderTop15();renderMatrix();renderDoors();renderList();renderOutcomes();pullTrack();loadPast();go("es");
   const near=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){near.disconnect();startStreet()}},{rootMargin:"900px"});near.observe($("#mapSec"));
   const cv=location.hash.match(/^#cv=(.+)/);if(cv)openCV(decodeURIComponent(cv[1]));
-  $("#foot").innerHTML=`<p>Jobs come from employers' own pages, found with the open <a href="https://github.com/kalil0321/ats-scrapers" target="_blank" rel="noopener">Stapply dataset</a>${data.jobs.some(j=>j.source==="linkedin")?", and from LinkedIn":""}. Addresses are the ones employers put in their ads, placed with CartoCiudad (CC BY 4.0 <a href="https://www.ign.es" target="_blank" rel="noopener">ign.es</a>); cities from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Street map: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Map outlines: es-atlas and world-atlas (Natural Earth).</p><p>Your saved jobs and statuses stay on this computer. The street map loads its pictures from OpenFreeMap, which sees the area you look at but nothing about you or your CV. Nothing is ever sent for you.</p>`;
+  $("#foot").innerHTML=`<p>Jobs come from employers' own pages, found with the open <a href="https://github.com/kalil0321/ats-scrapers" target="_blank" rel="noopener">Stapply dataset</a>${data.jobs.some(j=>j.source==="linkedin")?", and from LinkedIn":""}. Addresses are the ones employers put in their ads, placed with CartoCiudad (CC BY 4.0 <a href="https://www.ign.es" target="_blank" rel="noopener">ign.es</a>); cities from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Street map: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Map outlines: es-atlas and world-atlas (Natural Earth).</p><p>The street map loads its pictures from OpenFreeMap, which sees the area you look at but nothing about you or your CV. Nothing is ever sent for you.</p>`;
   const secs=[...document.querySelectorAll("#nav a")].map(a=>[a,$(a.getAttribute("href"))]);for(const [a,s] of secs)a.hidden=s.hidden;
   const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)for(const [a,s] of secs)a.setAttribute("aria-current",s===e.target)},{rootMargin:"-30% 0px -65%"});for(const [,s] of secs)io.observe(s);
 }).catch(err=>{$("#headline").textContent="Couldn't load your results ("+err.message+"). Reload the page to try again."});

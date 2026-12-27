@@ -52,7 +52,7 @@ label.f{display:grid;gap:8px;font-weight:600;font-size:15px}
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 /* questions, one at a time */
 .qwrap{max-width:820px}
-.qbar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0 0 clamp(32px,6vh,60px);padding:0;list-style:none}
+.qbar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:0 0 clamp(32px,6vh,60px);padding:0;list-style:none}
 .qbar button{width:100%;min-height:44px;padding:0;background:none;border:0;color:var(--mute);font:600 14px/1.2 Dot,Overpass,sans-serif;text-align:left;cursor:pointer}
 .qbar button::before{content:"";display:block;height:3px;border-radius:2px;background:var(--line);margin-bottom:10px;transition:background-color .25s}
 .qbar .done button::before,.qbar [aria-current]::before{background:var(--pink)}
@@ -69,7 +69,11 @@ label.f{display:grid;gap:8px;font-weight:600;font-size:15px}
 .chip:active{transform:scale(.96)}
 .chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#000}
 .chip.x::after{content:" ×";opacity:.6}
-.add{display:flex;gap:10px;max-width:560px}.add .btn{min-height:48px;border-radius:24px}
+.find{position:relative;max-width:560px}
+.find ul{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:var(--field);border:1px solid var(--edge);border-radius:12px;box-shadow:0 18px 40px rgb(0 0 0 / .5);max-height:320px;overflow:auto}
+.find li{padding:10px 12px;min-height:44px;border-radius:8px;cursor:pointer;line-height:1.4}
+.find li[aria-selected=true],.find li:hover{background:var(--sky);color:#000}
+.grp{display:grid;gap:12px}.grp h3{font-size:15px;font-weight:600;color:var(--mute)}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
 .opt{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 12px;align-items:center;align-content:center;line-height:1.35;border:1px solid var(--line);border-radius:12px;padding:16px 18px;cursor:pointer;background:var(--card);font-weight:600;transition:border-color .15s,background-color .15s}
 .opt:hover{border-color:var(--edge)}
@@ -114,7 +118,7 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
 <main id="vIntro"><div class="wrap">
   <div class="split">
     <div><h1>Start with your CV.</h1>
-      <p class="lede">It's read word for word, layout included. While that happens you answer six short questions, then your 15 best roles are on their way.</p></div>
+      <p class="lede">It's read word for word, layout included. While that happens you answer a few short questions, then the roles that fit you are on their way.</p></div>
     <form class="card drop" id="drop">
       <div class="well" id="well"><input type="file" id="cv" accept="application/pdf,.pdf" hidden>
         <button type="button" class="btn" id="pick">Choose your CV (PDF)</button><span id="fname" class="muted">or drop it here</span></div>
@@ -129,13 +133,13 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
 <!-- 1b. A newer CV, same person: nothing else to fill in -->
 <main id="vCv" hidden><div class="wrap split">
   <div><h1>Update your CV.</h1>
-    <p class="lede">Your answers, saved roles and applications stay as they are. Your earlier CV is kept on this computer, and stays in use if the new one can't be read.</p>
+    <p class="lede">Your answers, saved roles and applications stay as they are. If the new one can't be read, your earlier CV stays in use.</p>
     <div class="nav"><a class="btn" id="cvBack">Back to my results</a></div></div>
   <form class="card drop" id="drop2">
     <div class="well" id="well2"><input type="file" id="cv2" accept="application/pdf,.pdf" hidden>
       <button type="button" class="btn" id="pick2">Choose your new CV (PDF)</button><span id="fname2" class="muted">or drop it here</span></div>
     <fieldset class="then"><legend>Then</legend>
-      <label class="opt"><input type="radio" name="then" value="same" checked>Match it to the jobs already found<small>Picks your 15 again and adapts the new CV to them.</small></label>
+      <label class="opt"><input type="radio" name="then" value="same" checked>Match it to the jobs already found<small>Picks your best roles again and adapts the new CV to them.</small></label>
       <label class="opt"><input type="radio" name="then" value="new">Search for new jobs too<small>A full search with the new CV.</small></label>
     </fieldset>
     <p class="err" id="upErr2" role="alert"></p>
@@ -143,26 +147,63 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
   </form>
 </div></main>
 
-<!-- 2. Questions, one per screen. The first three don't need the CV, so they fill the minute it takes to read it -->
+<!-- 2. Questions, one per screen. None of them needs the CV, so they fill the minute it takes to read it -->
 <main id="vQ" hidden><div class="wrap"><div class="qwrap">
   <ol class="qbar" id="qbar" aria-label="Questions"></ol>
   <p class="kick"><span id="qKick"></span><span class="pill" id="readPill" role="status"><span class="spin"></span> Reading your CV</span></p>
 
-  <section class="q" data-t="Employer"><h2 tabindex="-1">What kind of employer?</h2>
-    <div class="body"><div class="opts" id="stage">
-      <label class="opt"><input type="radio" name="stage" value="early">Early-stage startup<small>Small team, seed to Series A</small></label>
-      <label class="opt"><input type="radio" name="stage" value="scaleup">Scale-up<small>Funded and growing past ~200 people</small></label>
-      <label class="opt"><input type="radio" name="stage" value="startups" checked>Any startup<small>Both of these</small></label>
-      <label class="opt"><input type="radio" name="stage" value="established">Established company<small>Larger, long-running firms</small></label>
-      <label class="opt"><input type="radio" name="stage" value="public">Public sector or non-profit<small>Health, education, government, NGOs</small></label>
-      <label class="opt"><input type="radio" name="stage" value="any">Open to anything<small>Any kind of employer</small></label>
+  <section class="q" data-t="Goal"><h2 tabindex="-1">What are you looking for right now?</h2><p class="h">It changes how roles are ranked for you.</p>
+    <div class="body"><div class="opts" id="goal">
+      <label class="opt"><input type="radio" name="goal" value="growth">Career growth<small>A step up, at a company that is growing</small></label>
+      <label class="opt"><input type="radio" name="goal" value="long_term">A long-term job<small>Stable, no short contracts</small></label>
+      <label class="opt"><input type="radio" name="goal" value="income">An income soon<small>Roles your CV already fits, and pay</small></label>
+      <label class="opt"><input type="radio" name="goal" value="balance">Work-life balance<small>Location and remote days count more</small></label>
+      <label class="opt"><input type="radio" name="goal" value="first_job">My first full-time job<small>Starting out after studies</small></label>
+      <label class="opt"><input type="radio" name="goal" value="switch">A career change<small>The role counts more than past experience</small></label>
+    </div>
+    <div class="grp"><h3 id="monthsT">How long have you been looking?</h3><div class="chips" id="months" role="group" aria-labelledby="monthsT">
+      <button type="button" class="chip" data-k="0-1" aria-pressed="false">Just started</button>
+      <button type="button" class="chip" data-k="1-3" aria-pressed="false">1–3 months</button>
+      <button type="button" class="chip" data-k="3-6" aria-pressed="false">3–6 months</button>
+      <button type="button" class="chip" data-k="6+" aria-pressed="false">Over 6 months</button>
+    </div></div></div></section>
+
+  <section class="q" data-t="Roles" hidden><h2 tabindex="-1">Which roles do you want?</h2><p class="h">Search for any job title, or start from one of these fields. Up to eight.</p>
+    <div class="body">
+      <div class="find"><input type="text" id="roleIn" role="combobox" aria-label="Search for a role" aria-expanded="false" aria-controls="roleL" aria-autocomplete="list" autocomplete="off" placeholder="Search for a role, e.g. nurse, data analyst, chef" maxlength="60"><ul id="roleL" role="listbox" aria-label="Roles" hidden></ul></div>
+      <div class="chips" id="roles" role="group" aria-label="Roles you chose"></div>
+      <div class="grp" id="classicW"><h3>Common fields</h3><div class="chips" id="classic"></div></div>
+      <div class="grp" id="cvRolesW"><h3>Ideas from your CV</h3><div class="chips" id="cvRoles"></div></div></div></section>
+
+  <section class="q" data-t="Places" hidden><h2 tabindex="-1">Where do you want to work?</h2><p class="h">Any city or country. The starred one counts most: press another to star it instead.</p>
+    <div class="body">
+      <div class="find"><input type="text" id="cityIn" role="combobox" aria-label="Search for a city or country" aria-expanded="false" aria-controls="cityL" aria-autocomplete="list" autocomplete="off" placeholder="Search for a city or country" maxlength="60"><ul id="cityL" role="listbox" aria-label="Places" hidden></ul></div>
+      <div class="chips" id="places" role="group" aria-label="Places you chose"></div>
+      <div class="grp" id="cvPlacesW"><h3>Ideas from your CV</h3><div class="chips" id="cvPlaces"></div></div>
+      <div class="opts" id="mode">
+      <label class="opt"><input type="radio" name="mode" value="any" checked>On site, hybrid or remote</label>
+      <label class="opt"><input type="radio" name="mode" value="office">On site or hybrid only</label>
+      <label class="opt"><input type="radio" name="mode" value="remote">Fully remote only<small>Open to people in the places above</small></label>
     </div></div></section>
 
   <section class="q" data-t="Level" hidden><h2 tabindex="-1">What level?</h2>
     <div class="body"><div class="opts" id="level">
-      <label class="opt"><input type="radio" name="level" value="internship">Internship is fine<small>Internships are included</small></label>
-      <label class="opt"><input type="radio" name="level" value="entry" checked>Entry-level<small>Graduate, junior, associate</small></label>
-      <label class="opt"><input type="radio" name="level" value="experienced">Some experience<small>2–4 years in</small></label>
+      <label class="opt"><input type="radio" name="level" value="" checked>Go by my CV<small>Based on your years of experience</small></label>
+      <label class="opt"><input type="radio" name="level" value="internship">Internship<small>Placements and working-student roles too</small></label>
+      <label class="opt"><input type="radio" name="level" value="entry">Entry-level<small>Graduate, junior, associate</small></label>
+      <label class="opt"><input type="radio" name="level" value="experienced">Some experience<small>About 2–5 years in</small></label>
+      <label class="opt"><input type="radio" name="level" value="senior">Senior<small>Specialist, senior or principal</small></label>
+      <label class="opt"><input type="radio" name="level" value="lead">Leading a team<small>Manager, head or director</small></label>
+    </div></div></section>
+
+  <section class="q" data-t="Employer" hidden><h2 tabindex="-1">What kind of employer?</h2>
+    <div class="body"><div class="opts" id="stage">
+      <label class="opt"><input type="radio" name="stage" value="any" checked>Open to anything<small>Any kind of employer</small></label>
+      <label class="opt"><input type="radio" name="stage" value="early">Early-stage startup<small>Small team, seed to Series A</small></label>
+      <label class="opt"><input type="radio" name="stage" value="scaleup">Scale-up<small>Funded and growing past ~200 people</small></label>
+      <label class="opt"><input type="radio" name="stage" value="startups">Any startup<small>Early-stage and scale-ups</small></label>
+      <label class="opt"><input type="radio" name="stage" value="established">Established company<small>Larger, long-running firms</small></label>
+      <label class="opt"><input type="radio" name="stage" value="public">Public sector or non-profit<small>Health, education, government, NGOs</small></label>
     </div></div></section>
 
   <section class="q" data-t="Priorities" hidden><h2 tabindex="-1">What matters most to you?</h2><p class="h">Pick up to three. They count for more when roles are scored.</p>
@@ -174,15 +215,6 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
       <button type="button" class="chip" data-k="pay" aria-pressed="false">Pay</button>
       <button type="button" class="chip" data-k="growth" aria-pressed="false">A fast-growing company</button>
     </div></div></section>
-
-  <section class="q" data-t="Roles" hidden><h2 tabindex="-1">Which roles do you want?</h2><p class="h">These come from your CV. Turn off any that don't fit, or add your own.</p>
-    <div class="body"><div class="chips" id="roles"></div>
-      <div class="add"><input type="text" id="roleIn" aria-label="Add a role" placeholder="Add a role, e.g. Revenue operations" maxlength="60"><button type="button" class="btn" id="roleAdd">Add</button></div></div></section>
-
-  <section class="q" data-t="Places" hidden><h2 tabindex="-1">Where do you want to work?</h2><p class="h">The starred place is your priority. Add any other city with its country.</p>
-    <div class="body"><div class="chips" id="places"></div>
-      <div class="add"><input type="text" id="cityIn" aria-label="Add a city" placeholder="e.g. Valencia, Spain" maxlength="80"><button type="button" class="btn" id="cityAdd">Add</button></div>
-      <label class="opt"><input type="checkbox" id="remote" checked>Open to remote roles</label></div></section>
 
   <section class="q" data-t="Pay" hidden><h2 tabindex="-1">What's the least you'd accept?</h2><p class="h">Gross pay per year. Roles that don't list their pay are still shown.</p>
     <div class="body pay"><output id="payOut">No minimum</output><input type="range" id="pay" min="0" max="100" step="5" value="0" aria-label="Minimum pay per year, in thousands"></div></section>
@@ -221,7 +253,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const params=new URLSearchParams(location.search);
 let slug=params.get("p"),file=null,S=null,timer=null,editing=params.has("edit"),renewing=params.has("cv");
-const ROLES=new Map(),PLACES=new Map();let placeOrder=[];
+let ROLES=[],PLACES=[],CLASSIC=[],CVR=[],CVP=[];
 const views=["vIntro","vCv","vQ","vRun"];
 let view="";
 const show=v=>{if(view===v)return;view=v;for(const x of views)$("#"+x).hidden=x!==v;$("#mine").hidden=v==="vIntro";window.scrollTo(0,0)};
@@ -265,7 +297,7 @@ drop2.onsubmit=async e=>{e.preventDefault();if(!file2)return;$("#up2").disabled=
     renewing=false;editing=false;S=d;history.replaceState(null,"","/start?p="+slug);render();poll()}
   catch(err){$("#upErr2").textContent=err.message;$("#up2").disabled=false}};
 
-fetch("/api/setup").then(r=>r.json()).then(s=>{$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
+fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=4))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
 
 /* ---------- questions ---------- */
 const QS=[...document.querySelectorAll("#vQ .q")];let step=0,far=0;
@@ -277,20 +309,46 @@ function goQ(n,focus=true){step=Math.max(0,Math.min(QS.length-1,n));far=Math.max
   $("#qErr").textContent="";if(focus){QS[step].querySelector("h2").focus({preventScroll:true});window.scrollTo(0,0)}}
 $("#qbar").onclick=e=>{const b=e.target.closest("[data-q]");if(b)goQ(+b.dataset.q)};
 $("#back").onclick=()=>goQ(step-1);$("#next").onclick=()=>goQ(step+1);
-const WAIT='<span class="pill"><span class="spin"></span> Reading your CV. Suggestions appear here in a moment.</span>';
-let stageSet=false;$("#stage").addEventListener("change",()=>{stageSet=true});
-function chip(k,label,on,removable){return `<button type="button" class="chip${removable?" x":""}" data-k="${esc(k)}" aria-pressed="${on}">${esc(label)}</button>`}
-function drawRoles(){$("#roles").innerHTML=ROLES.size?[...ROLES].map(([k,v])=>chip(k,k,v.on,v.custom)).join(""):WAIT}
-function drawPlaces(){$("#places").innerHTML=placeOrder.length?placeOrder.map(k=>{const v=PLACES.get(k);const i=v.on?placeOrder.filter(x=>PLACES.get(x).on).indexOf(k)+1:0;
-  return chip(k,(i===1?"★ ":"")+k,v.on,v.custom)}).join(""):WAIT}
-$("#roles").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const v=ROLES.get(b.dataset.k);if(v.custom&&v.on){ROLES.delete(b.dataset.k)}else v.on=!v.on;drawRoles()};
-$("#places").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const k=b.dataset.k,v=PLACES.get(k);
-  if(v.custom&&v.on){PLACES.delete(k);placeOrder=placeOrder.filter(x=>x!==k)}else{v.on=!v.on;if(v.on){placeOrder=placeOrder.filter(x=>x!==k);const firstOff=placeOrder.findIndex(x=>!PLACES.get(x).on);placeOrder.splice(firstOff<0?placeOrder.length:firstOff,0,k)}}drawPlaces()};
-const addRole=()=>{const v=$("#roleIn").value.trim();if(v&&!ROLES.has(v)){ROLES.set(v,{on:true,custom:true});drawRoles()}$("#roleIn").value=""};
-$("#roleAdd").onclick=addRole;$("#roleIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addRole()}};
-const addCity=()=>{const v=$("#cityIn").value.trim();if(!v)return;if(!v.includes(",")){$("#qErr").textContent="Write the city as “City, Country”.";return}
-  const k=v.split(",")[0].trim();if(!PLACES.has(k)){PLACES.set(k,{on:true,custom:true,full:v});placeOrder.push(k)}$("#cityIn").value="";$("#qErr").textContent="";drawPlaces()};drawRoles();drawPlaces();
-$("#cityAdd").onclick=addCity;$("#cityIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addCity()}};
+const chip=(k,label,on,x)=>`<button type="button" class="chip${x?" x":""}" data-k="${esc(k)}" aria-pressed="${on}"${x?` aria-label="Remove ${esc(k)}"`:""}>${esc(label)}</button>`;
+const low=x=>x.toLowerCase(),has=(L,k)=>L.some(x=>low(x)===low(k)),MOST=8;
+function drawRoles(){
+  $("#roles").innerHTML=ROLES.filter(r=>!has(CLASSIC,r)&&!has(CVR,r)).map(k=>chip(k,k,true,true)).join("");$("#roles").hidden=!$("#roles").innerHTML;
+  $("#classicW").hidden=!CLASSIC.length;$("#classic").innerHTML=CLASSIC.map(k=>chip(k,k,has(ROLES,k))).join("");
+  $("#cvRolesW").hidden=!CVR.length;$("#cvRoles").innerHTML=CVR.map(k=>chip(k,k,has(ROLES,k))).join("")}
+function drawPlaces(){
+  $("#places").innerHTML=PLACES.map((k,i)=>`<span class="chips" style="gap:0"><button type="button" class="chip" style="border-radius:23px 0 0 23px" data-star="${esc(k)}" aria-pressed="true" aria-label="${esc(k)}${i?", make it the first choice":", first choice"}">${i?"":"★ "}${esc(k)}</button><button type="button" class="chip" style="border-radius:0 23px 23px 0;border-left:1px solid #0003;padding:0 14px" data-k="${esc(k)}" aria-pressed="true" aria-label="Remove ${esc(k)}">×</button></span>`).join("");
+  $("#places").hidden=!PLACES.length;
+  const L=CVP.filter(k=>!has(PLACES,k));$("#cvPlacesW").hidden=!L.length;$("#cvPlaces").innerHTML=L.map(k=>chip(k,k,false)).join("")}
+const add=(L,k)=>{if(has(L,k))return true;if(L.length>=MOST){$("#qErr").textContent=`That's ${MOST}, the most one search can take. Remove one first.`;return false}L.push(k);$("#qErr").textContent="";return true};
+const flip=k=>{if(has(ROLES,k))ROLES=ROLES.filter(x=>low(x)!==low(k));else add(ROLES,k);drawRoles()};
+for(const id of ["roles","classic","cvRoles"])$("#"+id).onclick=e=>{const b=e.target.closest(".chip");if(b){const k=b.dataset.k;flip(k);refocus(id,k)}};
+const refocus=(id,k)=>(document.querySelector(`#${id} [data-k="${CSS.escape(k)}"]`)||$(id.startsWith("cvP")||id==="places"?"#cityIn":"#roleIn")).focus({preventScroll:true});
+$("#places").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;
+  if(b.dataset.star){PLACES=[b.dataset.star,...PLACES.filter(x=>x!==b.dataset.star)];drawPlaces();return $("#places").querySelector("[data-star]").focus({preventScroll:true})}
+  PLACES=PLACES.filter(x=>x!==b.dataset.k);drawPlaces();refocus("places",b.dataset.k)};
+$("#cvPlaces").onclick=e=>{const b=e.target.closest(".chip");if(b){add(PLACES,b.dataset.k);drawPlaces();refocus("cvPlaces",b.dataset.k)}};
+// a search box with suggestions. free: what was typed can be added as it is (roles); places must be one of the list
+function search(input,list,kind,free,pick){const I=$(input),U=$(list);let L=[],at=-1,n=0,t,of="";
+  const close=()=>{U.hidden=true;at=-1;I.setAttribute("aria-expanded","false");I.removeAttribute("aria-activedescendant")};
+  const mark=()=>{[...U.children].forEach((li,i)=>li.setAttribute("aria-selected",String(i===at)));const li=U.children[at];if(li){I.setAttribute("aria-activedescendant",li.id);li.scrollIntoView({block:"nearest"})}else I.removeAttribute("aria-activedescendant")};
+  const choose=v=>{if(!v)return;clearTimeout(t);n++;if(pick(v)){I.value="";close()}};
+  const look=async()=>{const q=I.value.trim(),me=++n;if(q.length<2)return close();
+    let f=[];try{f=(await (await fetch(`/api/suggest?kind=${kind}&q=${encodeURIComponent(q)}`)).json()).found||[]}catch(e){}
+    if(me!==n)return;of=q;L=free&&!has(f,q)?[...f,q]:f;at=-1;
+    U.innerHTML=L.map((x,i)=>`<li role="option" id="${kind}${i}" aria-selected="false">${free&&i===L.length-1&&!has(f,q)?`Use “${esc(x)}”`:esc(x)}</li>`).join("");
+    if(L.length){U.hidden=false;I.setAttribute("aria-expanded","true")}else close();
+    $("#qErr").textContent=!L.length?"No city or country by that name. Check the spelling, or try the nearest bigger city.":""};
+  I.oninput=()=>{clearTimeout(t);t=setTimeout(look,120)};
+  I.onkeydown=async e=>{
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(U.hidden)return;e.preventDefault();at=e.key==="ArrowDown"?(at+1)%L.length:at<=0?L.length-1:at-1;mark()}
+    else if(e.key==="Escape"&&!U.hidden){e.preventDefault();close()}
+    else if(e.key==="Enter"){e.preventDefault();const q=I.value.trim();if(at>=0&&!U.hidden)return choose(L[at]);if(free)return choose(q);if(!U.hidden&&of===q)return choose(L[0]);if(q){clearTimeout(t);await look();if(I.value.trim()===q)choose(L[0])}}};
+  U.onpointerdown=e=>{const li=e.target.closest("li");if(li){e.preventDefault();choose(L[[...U.children].indexOf(li)])}};
+  I.onblur=()=>setTimeout(close,120)}
+search("#roleIn","#roleL","roles",true,v=>{const ok=add(ROLES,v);drawRoles();return ok});
+search("#cityIn","#cityL","places",false,v=>{const ok=add(PLACES,v);drawPlaces();return ok});
+fetch("/api/suggest").then(r=>r.json()).then(d=>{CLASSIC=d.classic||[];drawRoles()}).catch(()=>{});drawRoles();drawPlaces();
+$("#months").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const on=b.getAttribute("aria-pressed")==="true";for(const c of $("#months").children)c.setAttribute("aria-pressed",String(c===b&&!on))};
 // pay in the person's own currency; the server converts it to compare with posted pay
 const EUR_PER={EUR:1,GBP:1.17,USD:.92,CHF:1.05,SEK:.088,NOK:.086,DKK:.134,PLN:.23,CZK:.04,HUF:.0025,RON:.2,CAD:.67,AUD:.6,NZD:.55,MXN:.05,BRL:.17,ARS:.001,CLP:.001,COP:.00023,PEN:.25,INR:.011,SGD:.69,HKD:.12,JPY:.006,CNY:.13,KRW:.00067,AED:.25,SAR:.25,ZAR:.05,TRY:.027,ILS:.25,PHP:.016,IDR:.000057,MYR:.2,THB:.026,NGN:.0006,KES:.0071,EGP:.019,MAD:.093};
 let CUR="EUR";
@@ -302,41 +360,35 @@ $("#prio").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const on=b
   if(!on&&$("#prio").querySelectorAll("[aria-pressed=true]").length>=3){$("#qErr").textContent="Pick up to three.";return}
   $("#qErr").textContent="";b.setAttribute("aria-pressed",String(!on))};
 
-function fillFrom(s){ // suggestions from the CV, then earlier answers on top
+function fillFrom(s){ // ideas from the CV, never chosen for the person; then their earlier answers
   const P=s.profile||{},A=s.answers;
-  if(!ROLES.size){const sug=P.role_suggestions||P.role_labels||[];const chosen=A?.roles||sug;
-    for(const r of sug)ROLES.set(r,{on:chosen.includes(r),custom:false});for(const r of chosen)if(!ROLES.has(r))ROLES.set(r,{on:true,custom:true});drawRoles()}
-  if(!placeOrder.length&&s.places.length){const pl=s.places.filter(p=>p.bucket!=="remote");const chosen=A?.places||pl.map(p=>p.label);
-    for(const p of pl){PLACES.set(p.label,{on:chosen.includes(p.label),custom:false})}
-    for(const c of A?.extra_cities||[]){const k=c.split(",")[0].trim();PLACES.set(k,{on:true,custom:true,full:c})}
-    placeOrder=[...chosen.filter(k=>PLACES.has(k)),...(A?.extra_cities||[]).map(c=>c.split(",")[0].trim()),...pl.map(p=>p.label).filter(k=>!chosen.includes(k))];
-    placeOrder=[...new Set(placeOrder)];drawPlaces()}
+  if(!CVR.length&&(P.role_suggestions||P.role_labels)){CVR=(P.role_suggestions||P.role_labels).filter(r=>!has(CLASSIC,r));drawRoles()}
+  if(!CVP.length&&s.places.length){CVP=s.places.map(p=>p.full);drawPlaces()}
   if(P.currency&&P.currency!==CUR)setCurrency(P.currency);
-  if(!A&&P.employer_hint&&!fillFrom.hinted&&!stageSet){fillFrom.hinted=true;const el=document.querySelector(`input[name=stage][value="${P.employer_hint}"]`);if(el)el.checked=true}
   if(A&&!fillFrom.done){fillFrom.done=true;
-    $("#remote").checked=A.remote!==false;
-    for(const k of ["stage","level"]){const el=document.querySelector(`input[name=${k}][value="${A[k]}"]`);if(el)el.checked=true}
+    const full=x=>(s.places.find(p=>p.label===x)||{full:x}).full; // answers from before places were searched for keep only the city's name
+    ROLES=(A.roles||[]).slice(0,MOST);PLACES=[...new Set([...(A.places||[]),...(A.extra_cities||[])].map(full))].slice(0,MOST);drawRoles();drawPlaces();
+    for(const [k,v] of [["stage",A.stage],["level",A.level],["goal",A.goal],["mode",A.mode||(A.remote===false?"office":"any")]]){const el=document.querySelector(`input[name=${k}][value="${CSS.escape(v||"")}"]`);if(el)el.checked=true}
+    for(const b of $("#months").children)b.setAttribute("aria-pressed",String(b.dataset.k===A.months));
     $("#pay").value=A.salary_min_k||0;$("#pay").oninput({target:$("#pay")});
     for(const b of $("#prio").children)b.setAttribute("aria-pressed",String((A.priorities||[]).includes(b.dataset.k)));
     $("#avoid").value=A.avoid||"";$("#contacts").checked=!!A.contacts;$("#web").checked=A.web!==false}
   $("#reuseWrap").hidden=!s.has_scan;
 }
 $("#go").onclick=async()=>{
-  const stop=(n,m)=>{goQ(n);$("#qErr").textContent=m};
-  const roles=[...ROLES].filter(([,v])=>v.on).map(([k])=>k),on=placeOrder.filter(k=>PLACES.get(k).on);
-  if(!$("#remote").checked&&!on.length&&placeOrder.length)return stop(4,"Pick at least one place, or say you're open to remote.");
-  if(ROLES.size&&!roles.length)return stop(3,"Pick at least one role, or add your own.");
-  const a={roles,places:on.filter(k=>!PLACES.get(k).custom),extra_cities:on.filter(k=>PLACES.get(k).custom).map(k=>PLACES.get(k).full),
-    remote:$("#remote").checked,stage:document.querySelector("input[name=stage]:checked").value,level:document.querySelector("input[name=level]:checked").value,
+  const stop=(t,m)=>{goQ(QS.findIndex(q=>q.dataset.t===t));$("#qErr").textContent=m},val=n=>document.querySelector(`input[name=${n}]:checked`)?.value||"";
+  if(!ROLES.length)return stop("Roles","Choose at least one role.");
+  if(!PLACES.length)return stop("Places","Choose at least one city or country.");
+  const a={goal:val("goal"),months:$("#months [aria-pressed=true]")?.dataset.k||"",roles:ROLES,places:PLACES,mode:val("mode"),remote:val("mode")!=="office",stage:val("stage"),level:val("level"),
     salary_min_k:+$("#pay").value,priorities:[...$("#prio").querySelectorAll("[aria-pressed=true]")].map(b=>b.dataset.k),avoid:$("#avoid").value.trim(),
     contacts:$("#contacts").checked,web:$("#web").checked,reuse_scan:$("#reuse").checked};
-  if(a.places.length===0&&a.extra_cities.length===0&&placeOrder.length===0)delete a.places;
   $("#go").disabled=true;
   try{const r=await fetch("/api/answers/"+slug,{method:"POST",body:JSON.stringify(a),headers:{"Content-Type":"application/json"}});
     const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);editing=false;S=d;render()}
   catch(err){$("#qErr").textContent=err.message}finally{$("#go").disabled=false}};
 
 /* ---------- running ---------- */
+const GOAL={growth:"Career growth",long_term:"A long-term job",income:"An income soon",balance:"Work-life balance",first_job:"A first full-time job",switch:"A career change"};
 const STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",established:"Established companies",public:"Public sector and non-profits",any:"Any employer"};
 const jobsFound=s=>(s?.progress?.done||[]).some(l=>/match matrix/.test(l)); // the scan is complete, so a retry can reuse it
 const setHTML=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}}; // redrawn only when something changed, so spinners don't restart
@@ -350,7 +402,7 @@ function drawRun(s){const pr=s.progress,st=s.state||{},A=s.answers,READ="Reading
   $("#meter").setAttribute("aria-valuenow",pct);$("#meter").firstElementChild.style.width=pct+"%";
   $("#runN").textContent=`${d} of ${steps.length} step${steps.length===1?"":"s"} done`;
   const m=Math.floor((pr.seconds||0)/60);$("#runT").textContent=err||!pr.seconds?"":m?`${m} min so far`:"Just started";
-  const rec=!A?[]:[["Roles",(A.roles||[]).join(", ")],["Where",[...(A.places||[]),...(A.extra_cities||[]),A.remote!==false?"remote":""].filter(Boolean).join(", ")],["Employer",STG[A.stage]],["Avoiding",A.avoid]].filter(x=>x[1]);
+  const rec=!A?[]:[["Looking for",GOAL[A.goal]],["Roles",(A.roles||[]).join(", ")],["Where",[...(A.places||[]),...(A.extra_cities||[]),A.mode==="remote"?"remote only":A.remote!==false?"remote":""].filter(Boolean).join(" · ")],["Employer",STG[A.stage]],["Avoiding",A.avoid]].filter(x=>x[1]);
   $("#recap").hidden=!rec.length;setHTML($("#recap"),rec.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join(""));
   $("#runErr").hidden=!err;$("#runErrMsg").textContent=st.error||"";
 }

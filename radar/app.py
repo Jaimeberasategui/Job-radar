@@ -1,4 +1,4 @@
-"""The radar as a local app: upload a CV, answer six questions, watch it run, open the results.
+"""The radar as a local app: upload a CV, answer a few questions, watch it run, open the results.
 
   python -m radar app            -> http://localhost:8770
 
@@ -27,6 +27,7 @@ from radar import open_jobs  # noqa: E402
 import past  # noqa: E402
 import places  # noqa: E402
 import requirements  # noqa: E402
+import roles  # noqa: E402
 import switches  # noqa: E402
 
 WEB = ROOT / "web"
@@ -35,7 +36,7 @@ MAX_CV = 10 * 1024 * 1024
 LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
-VERSION = 3  # raise when web/ needs something new from this file: the page then asks for a restart
+VERSION = 4  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
 TOGETHER = [{"fetch_jobs.py", "employers' hiring systems (free)", "own job pages (Firecrawl)"}, {"cv_render.py", "people who joined recently", "people to write to"}]  # run at the same time
@@ -167,9 +168,12 @@ def merge_tracker(d, recs):
         return cur
 
 
+MORE = set()  # people whose list is being extended right now
+
+
 def running(slug):
     j = JOBS.get(slug)
-    return bool(j and j["proc"] and j["proc"].poll() is None)
+    return slug in MORE or bool(j and j["proc"] and j["proc"].poll() is None)
 
 
 SITE_LOCK = threading.Lock()
@@ -208,12 +212,12 @@ def update_old_results():
                 if site and site.get("reqs") != REQS:
                     check_requirements(d, site)
                     save_site(path, site)
-            for path in (path, *(d / "past").glob("*/jobs.json")):
+            for one in (path, *(d / "past").glob("*/jobs.json")):
                 with SITE_LOCK:
-                    site = read_json(path)
+                    site = read_json(one)
                     if site and site.get("geo_v") != places.VERSION:
                         place_again(d, site)
-                        save_site(path, site)
+                        save_site(one, site)
         except Exception:  # one person's odd file must not stop the app from starting
             traceback.print_exc()
 
@@ -356,6 +360,57 @@ def progress(slug):
             "running": bool(j and j["proc"] and j["proc"].poll() is None)}
 
 
+def show_more(slug):
+    """Add the next roles of the last search to the results page. Raises ValueError with a message for the person."""
+    with LOCK:
+        if running(slug):
+            raise ValueError("A search is running. Try again when it finishes.")
+        MORE.add(slug)
+    try:
+        p = subprocess.run([sys.executable, "-m", "radar", "more", slug], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=240, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        if p.returncode:
+            print(p.stdout[-1500:], p.stderr[-1500:], file=sys.stderr)
+            raise ValueError("Couldn't load more roles. Try again in a minute.")
+    except subprocess.TimeoutExpired:
+        raise ValueError("That took too long. Try again in a minute.") from None
+    finally:
+        MORE.discard(slug)
+
+
+def for_plan(site):
+    """What the results page may see. On the free plan the other roles are left out here, on the server: only their number is sent."""
+    site.pop("pool", None)
+    if not switches.free_plan():
+        return site
+    first = {str(t["id"]) for t in site.get("top15", [])[:switches.FREE_JOBS]}
+    rest = [j for j in site.get("jobs", []) if str(j["id"]) not in first]
+    fill = {str(j["id"]) for j in rest[:switches.FREE_JOBS - len(first)]}
+    site["jobs"] = [j for j in site["jobs"] if str(j["id"]) in first | fill]
+    site["top15"] = site.get("top15", [])[:switches.FREE_JOBS]
+    names = {j["company"] for j in site["jobs"]}
+    site["growth"] = {k: v for k, v in (site.get("growth") or {}).items() if k in names}
+    site["outreach"] = [o for o in site.get("outreach") or [] if o.get("company") in names]
+    for d in site.get("doors") or []:
+        d["jobs"] = [i for i in d["jobs"] if str(i) in first | fill]
+    site["locked"] = len(rest) - len(fill) + max(0, (site.pop("more", None) or {}).get("ready", 0))
+    return site
+
+
+SERVED = {".html", ".css", ".js", ".json", ".pdf", ".png", ".jpg", ".svg", ".txt"}
+
+
+def suggested_places(P):
+    """The places read from the CV, written the way the search box writes them."""
+    out = []
+    for l in P.get("locations_suggested", P.get("locations", [])):
+        code = (l.get("country") or places.country_of(l["linkedin"])).upper()
+        if l["bucket"] != "remote" and code in places.COUNTRY_NAME:
+            whole = places.norm(l["label"]) in places.NAMES
+            out.append({"label": l["label"], "full": places.COUNTRY_NAME[code] if whole else f"{l['label']}, {places.COUNTRY_NAME[code]}"})
+    return out
+
+
 def person_view(slug):
     d = pdir(slug)
     P = read_json(d / "data" / "profile.json", {}) or {}
@@ -364,12 +419,11 @@ def person_view(slug):
         st = {"stage": "done"}
     return {
         "slug": slug, "state": st, "cv_date": time.strftime("%Y-%m-%d", time.localtime((d / "cv.pdf").stat().st_mtime)) if (d / "cv.pdf").exists() else None, "progress": progress(slug), "has_site": (d / "site" / "index.html").exists(),
-        "has_scan": (d / "data" / "raw.json").exists(),
+        "free": switches.free_plan(), "has_scan": (d / "data" / "raw.json").exists(),
         "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "years_experience",
                                          "languages_label", "role_labels", "role_suggestions", "buckets",
                                          "currency", "employer_hint")},
-        "places": [{"label": l["label"], "bucket": l["bucket"]}
-                   for l in P.get("locations_suggested", P.get("locations", []))],
+        "places": suggested_places(P),
         "answers": read_json(d / "data" / "answers.json"),
     }
 
@@ -385,6 +439,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         u = urlparse(path)
         p = unquote(u.path)
+        if "\0" in p:
+            return str(WEB / "__none__")
         m = re.match(r"^/p/([a-z0-9][a-z0-9_-]{0,40})(/.*)?$", p)
         if m:
             base, rest = PEOPLE / m.group(1) / "site", m.group(2) or "/"
@@ -431,6 +487,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
+    def send_page(self):
+        """A file of the app or of someone's results. The results' data goes through for_plan() first."""
+        target = Path(self.translate_path(self.path))
+        if target.suffix.lower() not in SERVED:  # also refuses Windows' other spellings of a file name, such as "jobs.json."
+            return self.send_error(404)
+        if target.name.lower() == "jobs.json":
+            site = read_json(target)
+            return self.send_json(for_plan(site)) if site else self.send_error(404)
+        return super().do_GET()
+
+    def do_HEAD(self):
+        self.send_error(405)
+
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/p" or re.fullmatch(rf"/p/[^/]+(/past/{past.ID})?", u.path):
@@ -439,10 +508,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             return
         if not u.path.startswith("/api/"):
-            return super().do_GET()
+            return self.send_page()
         try:
             if u.path == "/api/setup":
                 return self.send_json(setup_status())
+            if u.path == "/api/suggest":
+                q = parse_qs(u.query)
+                text = (q.get("q") or [""])[0][:60]
+                found = roles.search(text) if (q.get("kind") or [""])[0] == "roles" else [p["label"] for p in places.search(text)]
+                return self.send_json({"found": found, "classic": [c[0] for c in roles.CLASSIC]})
             if u.path == "/api/people":
                 out = []
                 for d in sorted(PEOPLE.iterdir()) if PEOPLE.exists() else []:
@@ -510,7 +584,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if m:
                 action, slug = m.groups()
                 if slug == "example" or not (pdir(slug) / "data" / "top15.json").exists():
-                    return self.send_json({"error": "These results aren't on this computer any more."}, 404)
+                    return self.send_json({"error": "These results aren't here any more."}, 404)
                 if not self.is_json(n):
                     return self.send_json({"error": "expected JSON"}, 400)
                 if running(slug):
@@ -523,13 +597,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if action == "cv":
                     return self.send_json({"pick": set_cv(slug, a["id"], a.get("off"))})
                 return self.find_people(action, slug, a)
+            m = re.fullmatch(r"/api/more/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m:
+                if m[1] == "example" or not (pdir(m[1]) / "site" / "jobs.json").exists():
+                    return self.send_json({"error": "These results aren't here any more."}, 404)
+                if not self.is_json(n):
+                    return self.send_json({"error": "expected JSON"}, 400)
+                if switches.free_plan():
+                    return self.send_json({"error": "More roles are part of the full plan."}, 403)
+                show_more(m[1])
+                return self.send_json({"ok": True})
             m = re.fullmatch(r"/api/(answers|rerun|retry)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if not m or not pdir(m.group(2)).exists():
                 return self.send_json({"error": "not found"}, 404)
             action, slug = m.groups()
             d = pdir(slug)
+            if slug in MORE:
+                return self.send_json({"error": "More roles are being added. Try again in a minute."}, 409)
             if action == "answers":
                 a = json.loads(body or b"{}")
+                if not isinstance(a, dict):
+                    raise ValueError("expected answers")
                 (d / "data" / "answers.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
                 reading = slug in JOBS and JOBS[slug]["kind"] == "init" and JOBS[slug]["proc"].poll() is None
                 st = set_state(slug, answered=True, **({} if reading else {"read": (d / "data" / "profile.json").exists()}))
@@ -552,7 +640,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({"error": str(e)}, 400)
         except Exception:  # the page must always get an answer; the details go to the app's window
             traceback.print_exc()
-            return self.send_json({"error": "Something went wrong. The details are in the window where the app is running."}, 500)
+            return self.send_json({"error": "Something went wrong. Try again in a moment."}, 500)
 
     def find_people(self, action, slug, a):
         from radar import llm, people

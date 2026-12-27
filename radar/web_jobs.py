@@ -130,7 +130,7 @@ def add_web_jobs(pdir, found=None):
             have.add(key)
             p = batch[r["page"]]
             raw["jobs"].append({
-                "job_id": "w" + hashlib.sha1(p["url"].encode()).hexdigest()[:12], "source": "web", "url": p["url"],
+                "job_id": "w" + hashlib.sha1(p["url"].encode(), usedforsecurity=False).hexdigest()[:12], "source": "web", "url": p["url"],
                 "title": r["title"], "company": r["company"], "location": r["location"], "region": r["place"],
                 "posted_on": r["posted_on"], "salary": r["salary"] or None, "seniority": None, "industries": None,
                 "description": p["markdown"][:8000], "queries": p["queries"]})
@@ -139,5 +139,5 @@ def add_web_jobs(pdir, found=None):
     save(pdir / "data" / "raw.json", raw)
     costs.add(pdir / "data", "employers' pages (Firecrawl)", 0, credits=credits)
     print(f"  {len(pages)} pages read, {added} new jobs added, {credits} credits used")
-    for e in errors:
-        print(f"  ! {e}; continuing with the LinkedIn jobs")
+    for error in errors:
+        print(f"  ! {error}; continuing with the other jobs")

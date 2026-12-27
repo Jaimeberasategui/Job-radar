@@ -37,3 +37,8 @@ Thumbs.db
 
 # tailoring test output
 tests/out/
+
+# The daily copy of the open job list, about 80 MB
+shared/jobs/
+.mypy_cache/
+.ruff_cache/

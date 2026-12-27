@@ -24,7 +24,7 @@ Run Python as `python -I engine/<script>.py --person <slug>` from ~/job-radar.
    (ISO codes he/she can work in), places_label, role_labels, queries_core / queries_hubs (LinkedIn searches that fit
    the CV and seniority), buckets (3: home country, Europe, remote), locations (label, LinkedIn location string,
    queries core|hubs, bucket, boost for the priority city), skills_plus ([regex, points, label] from the CV),
-   developer_light_only, keep_companies 50, picks_per_bucket 5. Copy people/example/data/profile.json as the model.
+   developer_light_only, picks_per_bucket 5. Copy people/example/data/profile.json as the model.
 3. **cv_base.json** (data/): a word-for-word structured copy of the CV with its style (font, page size, margins,
    sizes measured from the PDF) - see the docstring of engine/cv_render.py for the schema. Render
    `cv/base.html` once and compare it side by side with the original PDF until it matches.
@@ -40,7 +40,7 @@ Run Python as `python -I engine/<script>.py --person <slug>` from ~/job-radar.
    (`people_company_search`), verified work email (`people_company_enrich`), one recent post or company news,
    and a short draft in the person's voice. Save data/outreach.json (schema in engine/outreach_render.py);
    `outreach_render.py` writes output/Outreach.md.
-10. **Site:** `build.py` (jobs at the best 50 companies + the 15 picks) -> `enrich_site.py` (places, logos;
+10. **Site:** `build.py` (the best 100 jobs + the 15 picks) -> `enrich_site.py` (places, logos;
     look at any new logo before publishing) -> `site.py`. Preview people/<slug>/site/ locally.
 11. **Publish** only if the person wants a link: publish_files from people/<slug>/site (mode replace).
 12. **Report:** the 15 picks with one line each, CV folder, what was spent.

@@ -3,6 +3,7 @@
   python -m radar app                                  the easy way: open the app in your browser
   python -m radar init  <name> --cv path/to/cv.pdf   read the CV, set up the search, render your CV to check
   python -m radar run   <name> [--contacts]           scan, research, pick 15, tailor CVs, build the site
+  python -m radar more  <name>                        read the next matches of the last search and show more roles
   python -m radar serve <name> [--port 8770]          open your results at http://localhost:8770
   python -m radar outcomes <name>                     replies, interviews and offers from your tracker
   python -m radar check                               check keys and tools
@@ -28,7 +29,7 @@ ENGINE = ROOT / "engine"
 sys.path.insert(0, str(ENGINE))
 import switches  # noqa: E402
 
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
 
 
 def load_env():
@@ -132,7 +133,7 @@ def cmd_render(a):
 
 def cmd_run(a):
     from . import llm
-    from .steps import classify, pick, contacts
+    from .steps import classify, contacts, pick
     from .llm import LLMError
     pdir = pdir_of(a.name)
     if not (pdir / "data" / "profile.json").exists():
@@ -142,6 +143,8 @@ def cmd_run(a):
     try:
         if not a.skip_scan:
             from . import open_jobs, web_jobs
+            from .steps import name_roles
+            name_roles(pdir)
             use_web = web_jobs.enabled() and not a.no_web
             prof = json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8"))
 
@@ -170,8 +173,8 @@ def cmd_run(a):
                 if use_open and not found[0]["jobs"] and not use_web:  # the last search is kept
                     errors = found[0]["errors"]
                     if errors:
-                        sys.exit("The job lists couldn't be reached. Check your connection and that the computer didn't go to sleep, then "
-                                 f"search again. Your last results are still here. ({'; '.join(errors)[:200]})")
+                        sys.exit("The job lists couldn't be reached. Search again in a few minutes. "
+                                 f"Your last results are still here. ({'; '.join(errors)[:200]})")
                     sys.exit("No open jobs match yet. Add more roles or cities.")
                 (pdir / "data" / "raw.json").write_text(json.dumps({
                     "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "searches": len(prof.get("locations") or []),
@@ -228,6 +231,25 @@ def cmd_run(a):
     print(f"\nDone. See it with: python -m radar serve {a.name}\nCV PDFs: people/{a.name}/output/cv/")
 
 
+MORE = 50  # roles added to the page each time
+
+
+def cmd_more(a):
+    """More roles from the last search: the ones already scored first, then the matches nobody has read yet. Claude isn't asked."""
+    from .open_jobs import read_more
+    pdir = pdir_of(a.name)
+    path = pdir / "site" / "jobs.json"
+    if not path.exists() or not (pdir / "data" / "raw.json").exists():
+        sys.exit(f"No results yet. Run `python -m radar run {a.name}` first.")
+    site = json.loads(path.read_text(encoding="utf-8"))
+    if (site.get("more") or {}).get("ready", 0) < MORE:
+        read_more(pdir)
+    (pdir / "data" / "shown.json").write_text(json.dumps({"limit": len(site["jobs"]) + MORE}), encoding="utf-8")
+    engine("build.py", a.name, "--more")
+    engine("enrich_site.py", a.name)
+    engine("site.py", a.name)
+
+
 def cmd_people(a):
     if not switches.contacts():
         sys.exit("Looking up people is off. RADAR_CONTACTS=1 in .env turns it on, for your own use.")
@@ -279,7 +301,7 @@ def main():
     ap = argparse.ArgumentParser(prog="radar", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="check keys and tools").set_defaults(f=cmd_check)
-    p = sub.add_parser("app", help="open the app: upload a CV, answer six questions, see results")
+    p = sub.add_parser("app", help="open the app: upload a CV, answer a few questions, see results")
     p.add_argument("--port", type=int, default=8770)
     p.add_argument("--no-browser", action="store_true")
     p.set_defaults(f=cmd_app)
@@ -297,6 +319,9 @@ def main():
     p.add_argument("--no-web", action="store_true", help="skip employers' own job pages even if FIRECRAWL_API_KEY is set")
     p.add_argument("--skip-scan", action="store_true", help="reuse the last job scan (data/raw.json)")
     p.set_defaults(f=cmd_run)
+    p = sub.add_parser("more", help="show more roles from the last search")
+    p.add_argument("name")
+    p.set_defaults(f=cmd_more)
     p = sub.add_parser("people", help="find people at your picks' companies (needs RADAR_CONTACTS=1)")
     p.add_argument("name")
     p.set_defaults(f=cmd_people)

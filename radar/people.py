@@ -70,7 +70,7 @@ def treg(endpoint, body, max_usd=None, skip=None):
     try:
         p = subprocess.run(cmd, capture_output=True, timeout=45, env={**os.environ, "TREG_NO_AUTO_UPDATE": "1"})
     except subprocess.TimeoutExpired:
-        raise PeopleError("The search took too long. Try again in a minute.")
+        raise PeopleError("The search took too long. Try again in a minute.") from None
     finally:
         os.unlink(fh.name)
     out = p.stdout.decode("utf-8", errors="replace").strip()

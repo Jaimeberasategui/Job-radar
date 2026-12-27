@@ -324,7 +324,7 @@ class SearchOrder(unittest.TestCase):
         fakes = {"radar.__main__.pdir_of": lambda n: d, "radar.__main__.engine": step("engine"), "radar.web_jobs.enabled": lambda: True,
                  "radar.open_jobs.enabled": lambda: True, "radar.open_jobs.fetch": step("open", {"jobs": ["x"], "errors": []}), "radar.open_jobs.add_open_jobs": step("add open"),
                  "radar.web_jobs.fetch_pages": step("web", "pages"), "radar.web_jobs.add_web_jobs": step("add web"), "radar.steps.classify": step("classify"),
-                 "radar.steps.pick": step("pick"), "radar.steps.contacts": step("contacts"), "radar.people.find": step("people"), "radar.people.picks_of": lambda p: []}
+                 "radar.steps.name_roles": lambda p: None, "radar.steps.pick": step("pick"), "radar.steps.contacts": step("contacts"), "radar.people.find": step("people"), "radar.people.picks_of": lambda p: []}
         with contextlib.ExitStack() as s:
             for k, v in fakes.items():
                 s.enter_context(mock.patch(k, v))

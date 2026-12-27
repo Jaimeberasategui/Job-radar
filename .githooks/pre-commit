@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs the checks before each commit. Turn on once with: git config core.hooksPath .githooks
+for py in .venv/Scripts/python.exe .venv/bin/python; do
+  [ -x "$py" ] && exec "$py" tests/check.py
+done
+exec python tests/check.py

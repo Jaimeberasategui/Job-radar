@@ -1,9 +1,8 @@
-"""The main job source, free: a public, daily copy of the jobs on employers' own hiring systems (Greenhouse, Lever, Ashby,
-Workday, SmartRecruiters, ...). Dataset by Stapply, CC0: https://github.com/kalil0321/ats-scrapers
+"""The main job source, free: the jobs on employers' own hiring systems (Greenhouse, Lever, Workday, SuccessFactors, ...).
 
-Finding: DuckDB reads only the title, place and date columns of the hosted files, so the person's searches are never sent
-anywhere. Reading: the ad text comes from each chosen job's own public page, because the text columns are over a gigabyte;
-a page that is gone means the job is closed, so it is left out.
+Finding: DuckDB searches the copy on disk (radar/job_list.py) by title and place, so what someone searches for is never sent
+anywhere. Reading: the ad text comes from each chosen job's own public page; a page that is gone means the job is closed, so
+it is left out. The matches not read yet wait in data/waiting.json until the person asks for more.
 They join data/raw.json and are scored like every other job. Any failure here is printed and skipped.
 RADAR_OPEN_JOBS=0 turns it off.
 """
@@ -21,28 +20,32 @@ import urllib.error
 import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
-from places import ALSO, COUNTRY, EU, clean_office, office_of  # noqa: E402
+import roles  # noqa: E402
+from places import ALSO, COUNTRY, COUNTRY_NAME, EU, clean_office, office_of  # noqa: E402
+from . import job_list  # noqa: E402
 
-BASE = "https://storage.stapply.ai/jobs/v1/{}/jobs.parquet"
-SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "personio", "teamtailor", "recruitee", "workable",
-           "phenom", "eightfold", "softgarden", "join_com", "jazzhr", "talentbrew", "career_site",
-           "workday"]  # last: the biggest list, and the fewest of its ads can be read
-MAX_AGE_DAYS = 30   # employers' pages stay open for weeks
-MAX_JOBS = 800      # texts read per run, shared between the person's places
-MOST = {"workday": 40}  # it soon answers "too many requests"; what it allows is respected
+MAX_JOBS = 800      # ads read per search, shared between the person's places
+NEXT_JOBS = 300     # ads read each time they ask for more
+WAITING = 4000      # matches kept for that
+MOST = {"workday": 40, "oracle": 200, "successfactors": 200}  # per batch. Workday soon answers "too many requests"; what it allows is respected
 PER_COMPANY = 4
-LISTS = 60          # seconds for the lists of jobs (about 30 on a normal connection); a list that isn't in by then is left out
+FEW = 150           # fewer matches than this: also look in the rest of the countries they chose
+LISTS = 90          # seconds for the daily copy of the lists (about 20 on a normal connection)
 SECONDS = 60        # then seconds for the ads themselves, never eaten up by slow lists; what arrived is kept
+OLD_DAYS = 120      # an ad whose own page says it is older than this is left out
 
 LEVEL_WORDS = {"junior", "graduate", "entry", "level", "trainee", "associate", "intern", "internship", "early", "career",
                "startup", "startups", "remote", "senior", "becario", "praktikum", "stage", "stagiaire",
                "the", "and", "of", "to", "in", "for", "de", "del", "la", "el", "en", "y", "et", "und", "du", "des", "le", "e", "di", "da", "do"}
-SENIOR = r"\b(senior|snr|sr|lead|head|director|principal|staff|vp|vice president|manager|president)\b"
+SENIOR = ["senior", "snr", "sr", "lead", "head", "director", "principal", "staff", "vp", "vice president", "manager", "president"]
+# managers of accounts or things, not of people: fine for someone starting out
+NOT_SENIOR = r"\b(account|customer success|client success|community|social media|content|case|key account) managers?\b"
+
 
 def enabled():
     if os.environ.get("RADAR_OPEN_JOBS") == "0":
@@ -70,8 +73,19 @@ def phrases(queries):
     return out
 
 
+def usable(c, rx):
+    """Rules from a CV are written by a model: one that DuckDB can't read must not break the search."""
+    if not roles.usable(rx):
+        return False
+    try:
+        c.execute("SELECT regexp_matches('x', $1)", [rx])
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def places(P):
-    """[{label, cities, countries, remote, phrases}] for each of the person's places."""
+    """[{label, bucket, cities, countries, remote, wider}] for each of the person's places."""
     out = []
     for l in P["locations"]:
         parts = [plain(x).strip() for x in l["linkedin"].split(",")]
@@ -81,12 +95,22 @@ def places(P):
             countries = EU
         else:
             countries = [code] if code else []
-        whole_country = parts[0] in COUNTRY or countries == EU
+        whole_country = l["whole"] if "whole" in l else parts[0] in COUNTRY or countries == EU
         cities = [] if whole_country else sorted(next((set(a) for a in ALSO if parts[0] in a), {parts[0]}))
         if whole_country and not countries:
             continue
-        out.append({"label": l["label"], "cities": cities, "countries": countries, "remote": remote,
+        out.append({"label": l["label"], "bucket": l.get("bucket"), "cities": cities, "countries": countries, "remote": remote, "wider": False,
                     "phrases": phrases(P["queries_" + l.get("queries", "core")])})
+    return out
+
+
+def around(where):
+    """The rest of the countries of the cities they chose."""
+    out, seen = [], {c for w in where if not w["cities"] and not w["remote"] for c in w["countries"]}
+    for w in where:
+        if w["cities"] and w["countries"] and w["countries"][0] not in seen:
+            seen.add(w["countries"][0])
+            out.append({**w, "label": COUNTRY_NAME.get(w["countries"][0], w["label"]), "cities": [], "wider": True})
     return out
 
 
@@ -95,12 +119,25 @@ def lit(s):
 
 
 def word_rx(words):
-    return r"\b(" + "|".join(re.escape(w) for w in words) + r")\b"
+    return r"\b(" + "|".join(r"[\W_]+".join(re.escape(x) for x in w.split()) for w in words) + r")\b"
 
 
-def title_sql(ph):
+def title_sql(ph, rules=()):
     # re.escape on plain words is safe in DuckDB's RE2; \b keeps "ops" out of "shops"
-    return "(" + " OR ".join("(" + " AND ".join(f"regexp_matches(t, {lit(word_rx([w]))})" for w in sorted(p)) + ")" for p in ph) + ")"
+    any_of = ["(" + " AND ".join(f"regexp_matches(t, {lit(word_rx([w]))})" for w in sorted(p)) + ")" for p in ph]
+    any_of += [f"regexp_matches(t, {lit(rx)})" for rx in rules]
+    return "(" + (" OR ".join(any_of) or "false") + ")"
+
+
+def senior_sql(P):
+    """Leaves out senior titles for people who aren't, but never the words of a role they asked for ("Project manager")."""
+    pref = P.get("preferences") or {}
+    level, years = pref.get("level") or "", P.get("years_experience") or 0
+    if level in ("senior", "lead") or (years > 3 and level not in ("internship", "entry")):
+        return ""
+    asked = plain(" ".join([*pref.get("roles", []), *P.get("queries_core", [])]))
+    words = [w for w in SENIOR if not re.search(rf"\b{w}s?\b", asked) and not (w == "manager" and level == "experienced")]
+    return f"AND NOT regexp_matches(regexp_replace(t, {lit(NOT_SENIOR)}, '', 'g'), {lit(word_rx(words))})"
 
 
 def place_sql(p):
@@ -133,30 +170,35 @@ def text_of(s):
     return re.sub(r"\s*\n\s*", "\n", s).strip()
 
 
-def connect():
+def titles(P, where, files):
+    """Every listed job in one of the places whose title fits, with "place" (its index in `where`) and "tier": 0 when it fits
+    a role or search exactly, 1 when only a broad rule from the CV matched."""
     import duckdb
     c = duckdb.connect()
-    c.execute("INSTALL httpfs; LOAD httpfs; SET threads=2")
-    return c
-
-
-def titles(source, where, senior_ok, since, deadline):
-    c = connect()
-    t = threading.Timer(max(1, deadline - time.time()), c.interrupt)
-    t.start()
     try:
-        labels = " ".join(f"WHEN {place_sql(p)} AND {title_sql(p['phrases'])} THEN {i}" for i, p in enumerate(where))
-        sql = f"""SELECT * FROM (SELECT *, CASE {labels} END AS place FROM (
-            SELECT url, title, company, location, country_iso, is_remote, posted_at, salary_min, salary_max, salary_currency,
-                   salary_period, employment_type, strip_accents(lower(title)) AS t, strip_accents(lower(coalesce(location, ''))) AS l
-            FROM '{BASE.format(source)}' WHERE posted_at >= {lit(since)}))
-          WHERE place IS NOT NULL {'' if senior_ok else f'AND NOT regexp_matches(t, {lit(SENIOR)})'}"""
-        cur = c.execute(sql)
+        c.execute("SET threads=4")
+        fam = [(f[1], f[2] if len(f) > 2 else 0) for f in P.get("role_families", []) if len(f) >= 2 and usable(c, f[1])]
+        exact, broad = [r for r, s in fam if s in (roles.EXACT, roles.BROAD)], [r for r, s in fam if s not in (roles.EXACT, roles.BROAD)]
+        spot = " ".join(f"WHEN {place_sql(p)} THEN {i}" for i, p in enumerate(where))
+        # every place shares the same words unless it is an older profile with its own list for other cities
+        tier = " ".join(f"WHEN place = {i} AND {title_sql(p['phrases'], exact)} THEN 0" for i, p in enumerate(where))
+        cur = c.execute(f"""
+            SELECT * FROM (SELECT *, CASE {tier} WHEN {title_sql([], broad)} THEN 1 END AS tier FROM (
+                SELECT *, CASE {spot} END AS place FROM (
+                    SELECT {job_list.COLUMNS}, regexp_extract(filename, '([a-z_]+)[.]parquet$', 1) AS ats,
+                           strip_accents(lower(title)) AS t, strip_accents(lower(coalesce(location, ''))) AS l
+                    FROM read_parquet($1, filename=true) WHERE title IS NOT NULL AND company IS NOT NULL))
+                WHERE place IS NOT NULL {senior_sql(P)}) WHERE tier IS NOT NULL""", [[f.as_posix() for f in files]])
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r), ats=source) for r in cur.fetchall()]
+        return [{k: v for k, v in zip(cols, r) if k not in ("t", "l")} for r in cur.fetchall()]
     finally:
-        t.cancel()
         c.close()
+
+
+def listed(files):
+    import duckdb
+    with duckdb.connect() as c:
+        return c.execute("SELECT count(*) FROM read_parquet($1)", [[f.as_posix() for f in files]]).fetchall()[0][0]
 
 
 def public(url):
@@ -206,9 +248,46 @@ def posting(page):
     return "\n".join([str(x["description"]), *(x[k] for k in ("responsibilities", "qualifications", "experienceRequirements") if isinstance(x.get(k), str))])
 
 
+def micro(page, prop):
+    """The inner HTML of the element marked itemprop="<prop>" (how SuccessFactors pages describe a job), or None."""
+    m = re.search(rf"""(?is)<(\w+)[^>]*itemprop=["']?{prop}["']?[^>]*>""", page)
+    if not m:
+        return None
+    if m[1].lower() == "meta":
+        return (re.search(r"""(?i)content=["']([^"']*)""", m[0]) or [None, None])[1]
+    depth = 1
+    for x in re.finditer(rf"(?i)<(/?){m[1]}\b[^>]*>", page[m.end():]):
+        depth += -1 if x[1] else 1
+        if not depth:
+            return page[m.end():m.end() + x.start()]
+    return None
+
+
+def day_of(v):
+    """A date from a page as YYYY-MM-DD, or None. SuccessFactors writes "Mon Dec 01 00:00:00 UTC 2026"."""
+    v = str(v or "").strip()
+    if m := re.match(r"\d{4}-\d{2}-\d{2}", v):
+        return m[0]
+    try:
+        return datetime.strptime(re.sub(r" [A-Z]{2,5} (\d{4})$", r" \1", v), "%a %b %d %H:%M:%S %Y").date().isoformat()
+    except ValueError:
+        return None
+
+
+def dates(r, posted, until=None):
+    """Keep the date the page gives when the list had none. Raises for an ad that has ended or is very old."""
+    posted, until, today = day_of(posted), day_of(until), date.today()
+    if until and until < (today - timedelta(days=1)).isoformat():
+        raise ValueError("no longer open")
+    if not r.get("posted_at") and posted:
+        if posted < (today - timedelta(days=OLD_DAYS)).isoformat():
+            raise ValueError("an old ad")
+        r["posted_at"] = posted
+
+
 def read_ad(r):
     """The ad's full text from its own page, and in r["office"] the street address it gives, if any.
-    Three systems keep the text out of the page but answer with JSON."""
+    Some systems keep the text out of the page but answer with JSON."""
     url, ats = r["url"], r["ats"]
     if ats == "greenhouse" and (m := re.search(r"greenhouse\.io/(?:embed/job_app\?for=)?([\w-]+)/jobs/(\d+)", url)):
         host = "boards-api.eu.greenhouse.io" if ".eu.greenhouse" in url else "boards-api.greenhouse.io"
@@ -220,11 +299,30 @@ def read_ad(r):
                                     "lat": l.get("latitude"), "lon": l.get("longitude")})
         parts = ((d.get("jobAd") or {}).get("sections") or {}).values()
         return "\n".join(f"<h3>{p.get('title') or ''}</h3>{p.get('text') or ''}" for p in parts if isinstance(p, dict))
+    if ats == "bamboohr" and (m := re.match(r"https://([\w-]+)\.bamboohr\.com/careers/(\d+)", url)):
+        d = json.loads(get(f"https://{m[1]}.bamboohr.com/careers/{m[2]}/detail", "application/json")[0])["result"]["jobOpening"]
+        dates(r, d.get("datePosted"))
+        return d.get("description")
+    if ats == "rippling" and (m := re.match(r"https://ats\.rippling\.com/(?:[a-z]{2}-[A-Z]{2}/)?([^/]+)/jobs/([\w-]+)", url)):
+        d = json.loads(get(f"https://api.rippling.com/platform/api/ats/v1/board/{m[1]}/jobs/{m[2]}", "application/json")[0])
+        dates(r, d.get("createdOn"))
+        text = d.get("description")
+        return "\n".join(str(x) for x in text.values() if x) if isinstance(text, dict) else text
+    if ats == "oracle" and (m := re.match(r"https://([^/]+)/hcmUI/CandidateExperience/[\w-]+/sites/([\w-]+)/job/([\w-]+)", url)):
+        d = json.loads(get(f"https://{m[1]}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true"
+                           f"&finder=ById;Id=%22{m[3]}%22,siteNumber={m[2]}", "application/json")[0])["items"][0]
+        dates(r, d.get("ExternalPostedStartDate"), d.get("ExternalPostedEndDate"))
+        return "\n".join(d.get(k) or "" for k in ("ExternalDescriptionStr", "ExternalResponsibilitiesStr", "ExternalQualificationsStr"))
     page, final = get(url)
     if ats == "workable" and (m := re.search(r"workable\.com/([^/]+)/j/(\w+)", final)):
         d = json.loads(get(f"https://apply.workable.com/api/v2/accounts/{m[1]}/jobs/{m[2]}", "application/json")[0])
         return "\n".join(d.get(k) or "" for k in ("description", "requirements", "benefits"))
-    r["office"] = office_of(posting_data(page) or {}, r.get("location") or "")
+    data = posting_data(page)
+    if not data and ats == "successfactors":
+        dates(r, micro(page, "datePosted"))
+        return micro(page, "description")
+    dates(r, (data or {}).get("datePosted"), (data or {}).get("validThrough"))
+    r["office"] = office_of(data or {}, r.get("location") or "")
     return posting(page)
 
 
@@ -266,24 +364,31 @@ def read_all(rows, deadline):
     return out, dict(failed)
 
 
-def choose(rows, n_places):
-    """Newest first, a few per company, the same share for each place; space a place doesn't use goes to the others."""
-    per, seen, queues, ats = defaultdict(int), set(), defaultdict(list), defaultdict(int)
-    for r in sorted(rows, key=lambda r: str(r["posted_at"]), reverse=True):
+def choose(rows, n_places, first=MAX_JOBS):
+    """The order to read them in: the closest titles and newest first, the same share for each place (space a place doesn't use
+    goes to the others), and in the first `first` only a few per company and per slow system. The rest follow after."""
+    per, seen, queues, ats, later = defaultdict(int), set(), defaultdict(list), defaultdict(int), []
+    # undated ones count as a month old: they may be new, but nobody says so
+    month = (date.today() - timedelta(days=30)).isoformat()
+    for r in sorted(sorted(rows, key=lambda r: str(r["posted_at"] or month), reverse=True), key=lambda r: r.get("tier") or 0):
         co = plain(r["company"]).strip()
         key = (plain(r["title"]).strip(), co)
-        if not all(key) or key in seen or per[co] >= PER_COMPANY or ats[r["ats"]] >= MOST.get(r["ats"], MAX_JOBS):
+        if not all(key) or key in seen:
             continue
         seen.add(key)
+        if per[co] >= PER_COMPANY or ats[r["ats"]] >= MOST.get(r["ats"], first):
+            later.append(r)
+            continue
         per[co] += 1
         ats[r["ats"]] += 1
         queues[r["place"]].append(r)
-    out = []
-    while len(out) < MAX_JOBS and any(queues.values()):
+    out, at = [], [0] * n_places
+    while any(at[i] < len(queues[i]) for i in range(n_places)):
         for i in range(n_places):
-            if queues[i] and len(out) < MAX_JOBS:
-                out.append(queues[i].pop(0))
-    return out
+            if at[i] < len(queues[i]):
+                out.append(queues[i][at[i]])
+                at[i] += 1
+    return out[:first] + sorted(out[first:] + later, key=lambda r: r.get("tier") or 0)
 
 
 def salary_text(r):
@@ -296,59 +401,63 @@ def salary_text(r):
     return f"{lo:,.0f} {cur} - {hi or lo:,.0f} {cur} {unit}"
 
 
-def each(sources, fn, errors):
-    """fn(source) for every source at once; a source that fails is noted and left out."""
-    def one(s):
-        try:
-            return s, fn(s)
-        except Exception as e:  # noqa: BLE001  one broken file must not lose the others
-            errors.append(f"{s}: {type(e).__name__}")
-            return s, None
-    with ThreadPoolExecutor(max_workers=4) as pool:  # more at once is no faster and makes a weak connection fail
-        return [(s, r) for s, r in pool.map(one, sources) if r]
-
-
 def fetch(P):
-    """{jobs, matched, seconds, errors}: open jobs that fit this person's searches and places. Never raises."""
+    """{jobs, matched, listed, waiting, seconds, errors}: open jobs that fit this person's roles and places. Never raises."""
     try:
         return _fetch(P)
     except Exception as e:  # noqa: BLE001  an extra source must not stop the search
-        return {"jobs": [], "matched": 0, "unread": {}, "seconds": 0, "errors": [f"hiring systems: {type(e).__name__}"]}
+        return nothing(f"hiring systems: {type(e).__name__}")
 
 
-def titles_again(source, *rest):
-    """titles(), with a second try if the connection dropped and there is still time."""
-    try:
-        return titles(source, *rest)
-    except Exception as e:  # noqa: BLE001
-        if type(e).__name__ == "InterruptException" or rest[-1] - time.time() < 5:
-            raise
-        time.sleep(1)
-        return titles(source, *rest)
+def nothing(error):
+    return {"jobs": [], "matched": 0, "listed": 0, "waiting": [], "unread": {}, "seconds": 0, "errors": [error]}
 
 
 def _fetch(P):
-    start, errors = time.time(), []
-    lists_by = start + LISTS
+    start = time.time()
     where = places(P)
     if not where:
-        return {"jobs": [], "matched": 0, "unread": {}, "seconds": 0, "errors": ["none of the places could be looked up"]}
-    since = (date.today() - timedelta(days=MAX_AGE_DAYS)).isoformat()
-    senior_ok = (P.get("years_experience") or 0) > 3
-    rows = [r for _, rs in each(SOURCES, lambda s: titles_again(s, where, senior_ok, since, lists_by), errors) for r in rs]
-    chosen = choose(rows, len(where))
+        return nothing("none of the places could be looked up")
+    errors = job_list.refresh(start + LISTS)
+    files = job_list.files()
+    if not files:
+        return {**nothing("the list of open jobs couldn't be downloaded"), "errors": errors or ["no lists"]}
+    rows = titles(P, where, files)
+    if len(rows) < FEW and (more := around(where)):
+        known = {r["url"] for r in rows}
+        rows += [{**r, "place": r["place"] + len(where)} for r in titles(P, more, files) if r["url"] not in known]
+        where += more
+    for r in rows:
+        w = where[r["place"]]
+        r |= {"region": w["label"], "bucket": w["bucket"], "wider": w["wider"]}
+    order = choose(rows, len(where))
+    jobs, failed = read_jobs(order[:MAX_JOBS])
+    return {"jobs": jobs, "matched": len(rows), "listed": listed(files), "waiting": order[MAX_JOBS:MAX_JOBS + WAITING], "unread": failed,
+            "seconds": round(time.time() - start, 1), "errors": errors}
+
+
+def read_jobs(chosen):
+    """(jobs in the form of data/raw.json, {system: ads that couldn't be read})."""
     body, failed = read_all(chosen, time.time() + SECONDS)
     jobs = []
     for r in chosen:
         if len(text := text_of(body.get(r["url"]))) < 200:
             continue
-        jobs.append({"job_id": "o" + hashlib.sha1(r["url"].encode()).hexdigest()[:12], "source": "open", "ats": r["ats"], "url": r["url"],
+        jobs.append({"job_id": "o" + hashlib.sha1(r["url"].encode(), usedforsecurity=False).hexdigest()[:12], "source": "open", "ats": r["ats"], "url": r["url"],
                      "title": html.unescape(r["title"]).strip(), "company": html.unescape(r["company"]).strip(),
-                     "location": (r["location"] or "") + (" (remote)" if r["is_remote"] else ""), "region": where[r["place"]]["label"],
-                     "posted_on": str(r["posted_at"])[:10], "salary": salary_text(r), "employment_type": r["employment_type"],
+                     "location": (r["location"] or "") + (" (remote)" if r["is_remote"] else ""), "region": r["region"], "bucket": r["bucket"],
+                     "wider": r["wider"], "posted_on": str(r["posted_at"] or "")[:10], "salary": salary_text(r), "employment_type": r["employment_type"],
                      "seniority": None, "industries": None, "description": text[:12000], "queries": [],
                      "country": r["country_iso"], "office": r.get("office")})
-    return {"jobs": jobs, "matched": len(rows), "unread": failed, "seconds": round(time.time() - start, 1), "errors": errors}
+    return jobs, failed
+
+
+def add_new(raw, jobs):
+    """Append the jobs raw doesn't have yet, by title and company. Returns how many."""
+    have = {(plain(j.get("title")).strip(), plain(j.get("company")).strip()) for j in raw["jobs"]}
+    new = [j for j in jobs if (plain(j["title"]).strip(), plain(j["company"]).strip()) not in have]
+    raw["jobs"] += new
+    return len(new)
 
 
 def add_open_jobs(pdir, found):
@@ -356,11 +465,25 @@ def add_open_jobs(pdir, found):
     from .steps import load, save
     raw = load(pdir / "data" / "raw.json")
     raw["jobs"] = [j for j in raw["jobs"] if j.get("source") != "open"]
-    have = {(plain(j.get("title")).strip(), plain(j.get("company")).strip()) for j in raw["jobs"]}
-    new = [j for j in found["jobs"] if (plain(j["title"]).strip(), plain(j["company"]).strip()) not in have]
-    raw["jobs"] += new
-    raw["open"] = {"matched": found["matched"], "added": len(new), "unread": found["unread"], "seconds": found["seconds"], "errors": found["errors"]}
+    added = add_new(raw, found["jobs"])
+    raw["open"] = {"added": added, **{k: found.get(k) for k in ("matched", "listed", "unread", "seconds", "errors")}}
     save(pdir / "data" / "raw.json", raw)
-    print(f"  {len(new)} jobs added from employers' hiring systems ({found['matched']} matched, {found['seconds']} s)")
+    save(pdir / "data" / "waiting.json", found.get("waiting") or [])
+    print(f"  {added} jobs added from employers' hiring systems ({found['matched']} matched, {found['seconds']} s)")
     for e in found["errors"]:
-        print(f"  ! {e} skipped; continuing with the rest")
+        print(f"  ! {e}; continuing with the rest")
+
+
+def read_more(pdir):
+    """Read the next matches of the last search and add them. Returns how many were added."""
+    from .steps import load, save
+    waiting, raw = load(pdir / "data" / "waiting.json", []), load(pdir / "data" / "raw.json")
+    if not waiting or not raw:
+        return 0
+    order = choose(waiting, 1 + max(r["place"] for r in waiting), NEXT_JOBS)
+    jobs, failed = read_jobs(order[:NEXT_JOBS])
+    added = add_new(raw, jobs)
+    save(pdir / "data" / "raw.json", raw)
+    save(pdir / "data" / "waiting.json", order[NEXT_JOBS:])
+    print(f"  {added} more jobs read, {sum(failed.values())} couldn't be, {len(order[NEXT_JOBS:])} left")
+    return added

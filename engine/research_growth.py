@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs  # noqa: E402
 from common import DATA as PERSON, SHARED as DATA, treg_bin  # noqa: E402  (growth and companies are shared by everyone)

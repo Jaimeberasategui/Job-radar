@@ -9,8 +9,8 @@ def find_browser():
     if os.environ.get("BROWSER_BIN"):
         return Path(os.environ["BROWSER_BIN"])
     for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
-        if shutil.which(name):
-            return Path(shutil.which(name))
+        if found := shutil.which(name):
+            return Path(found)
     for p in [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
               r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
               r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",

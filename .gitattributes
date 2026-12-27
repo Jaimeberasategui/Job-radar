@@ -1,0 +1,2 @@
+# A script with Windows line ends does not run
+.githooks/* text eol=lf

@@ -77,13 +77,13 @@ def ask_json(system, content, schema, effort="high", max_tokens=32000, label="ca
         ) as stream:
             msg = stream.get_final_message()
     except anthropic.AuthenticationError:
-        raise LLMError("Claude API sign-in failed. Run `ant auth login` or set ANTHROPIC_API_KEY in .env.")
+        raise LLMError("Claude API sign-in failed. Run `ant auth login` or set ANTHROPIC_API_KEY in .env.") from None
     except anthropic.RateLimitError:
-        raise LLMError("Claude API rate limit reached after retries. Wait a minute and run again.")
+        raise LLMError("Claude API rate limit reached after retries. Wait a minute and run again.") from None
     except anthropic.APIStatusError as e:
-        raise LLMError(f"Claude API error {e.status_code} during {label}: {e.message}")
+        raise LLMError(f"Claude API error {e.status_code} during {label}: {e.message}") from e
     except anthropic.APIConnectionError:
-        raise LLMError("Can't reach the Claude API. Check your internet connection.")
+        raise LLMError("Can't reach the Claude API. Check your internet connection.") from None
     record(msg, label)
     if msg.stop_reason == "refusal" and model != MODEL:  # Haiku has no server-side fallback: ask the main model
         return ask_json(system, content, schema, effort, max_tokens, label)
@@ -96,4 +96,4 @@ def ask_json(system, content, schema, effort="high", max_tokens=32000, label="ca
     try:
         return json.loads(text)
     except json.JSONDecodeError as e:
-        raise LLMError(f"The {label} answer was not valid JSON: {e}")
+        raise LLMError(f"The {label} answer was not valid JSON: {e}") from e

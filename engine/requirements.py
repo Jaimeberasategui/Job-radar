@@ -117,7 +117,9 @@ NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 
 BOILERPLATE = (r"\brace\b|religion|equal opportunit|applicants will|without regard|convenio colectivo|have trusted|discriminat|"
                r"^whether it's .*\bour\b|kollektivvertrag|mindestentgelt|bewerber:innen-auszug|^focus on:|\bteam is responsible for\b|^mehr infos|^more info|interest in|willing\w* to learn|years? (?:as|of being) (?:a|the) (?:leader|company)")
 # skills named in passing: "from logistics to spreadsheets", "the three of us came from sales", "here, you get to ..."
-PASSING = re.compile(r"\bfrom (?:\w+ ){1,3}to \w+|.*\b(?:of us (?:came|come)|our (?:team|founders?) (?:came|comes?)) from\b.*|.*\byou(?:'ll| will)? get (?:access )?to\b.*|.*\byou (?:don't|do not|won't) need (?!to\b).*|.*\beven if you(?:'ve| have)? never\b.*", re.I | re.S)
+PASSING = re.compile(r"\bfrom (?:\w+ ){1,3}to \w+", re.I)
+# a line that says one of these is about something else as a whole
+ABOUT_OTHERS = re.compile(r"\b(?:of us (?:came|come)|our (?:team|founders?) (?:came|comes?)) from\b|\byou(?:'ll| will)? get (?:access )?to\b|\byou (?:don't|do not|won't) need (?!to\b)|\beven if you(?:'ve| have)? never\b", re.I)
 YEARS = re.compile(r"(?<![\w.,])(\d{1,2}|%s)\s*(?:\+|plus)?\s*(?:(?:-|–|—|to|a|bis|tot|à|or|y)\s*(?:\d{1,2}|%s)\s*\+?\s*)?"
                    r"(?:years?|yrs?|años?|ans|jahren?|anni|anos|jaar)\b" % ("|".join(NUM), "|".join(NUM)), re.I)
 NOT_MY_YEARS = (r"\bup to \d|\bhasta \d|founded|we have|we've|our (?:company|team)|years old|years of age|over the (?:last|past)|years in business|years of history|history of|year contract|leader in|is a (?:company|leading)|with \+\d+ years|"
@@ -272,6 +274,8 @@ def _named_in_passing(said, start, end, fam):
 
 def _skill_items(line, must, facts):
     found = []
+    if ABOUT_OTHERS.search(line):
+        return found
     said = PASSING.sub(lambda m: " " * len(m.group()), line)  # blanked, so positions stay the same
     for label, fam, rx in SKILL_RX:
         m = rx.search(said)
@@ -379,6 +383,14 @@ def ad_language(desc):
 
 
 def compare(job, facts):
+    """What the ad asks for and which of it the CV shows. Each ad is worked out once per CV: treat the result as read-only."""
+    done, key = facts.setdefault("compared", {}), (job.get("company"), job.get("description"))
+    if key not in done:
+        done[key] = _compare(job, facts)
+    return done[key]
+
+
+def _compare(job, facts):
     desc = job.get("description") or ""
     if len(desc) < 200:
         return {"status": "no_text", "met": 0, "total": 0, "items": [], "unchecked": []}
@@ -397,12 +409,12 @@ def compare(job, facts):
     if written and written not in facts["languages"] and not any(i["kind"] == "language" and i["must"] and written in i["codes"] for i in items.values()):
         items[("language", LANG_LABEL[written])] = {"kind": "language", "label": LANG_LABEL[written], "codes": [written], "must": True,
                                                      "status": "missing", "ask": f"The ad is written in {LANG_LABEL[written]}"}
-    items = list(items.values())
-    alone = {i["label"] for i in items if i["kind"] == "skill" and i["must"] and " or " not in i["label"]}
-    items = [i for i in items if not (i["kind"] == "skill" and " or " in i["label"] and alone & set(i["label"].split(" or ")))]
-    must = [i for i in items if i["must"] and i["status"] != "unclear"]
+    rows = list(items.values())
+    alone = {i["label"] for i in rows if i["kind"] == "skill" and i["must"] and " or " not in i["label"]}
+    rows = [i for i in rows if not (i["kind"] == "skill" and " or " in i["label"] and alone & set(i["label"].split(" or ")))]
+    must = [i for i in rows if i["must"] and i["status"] != "unclear"]
     return {"status": "ok" if len(must) >= 3 else "few", "met": sum(i["status"] == "met" for i in must), "total": len(must),
-            "items": items, "unchecked": unchecked}
+            "items": rows, "unchecked": unchecked}
 
 
 def rank_points(r, facts):

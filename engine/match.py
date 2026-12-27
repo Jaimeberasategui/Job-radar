@@ -15,10 +15,14 @@ CRITERIA = [("cv", "Fits your CV"), ("role", "Role you want"), ("place", "Where 
             ("stage", "Company type"), ("pay", "Pay"), ("growth", "Company growth")]
 BASE_WEIGHT = {"cv": 3, "role": 3, "place": 1.5, "stage": 1.5, "pay": 1, "growth": 1}
 PRIORITY_BONUS = 2.5
+# what the search is for: a smaller push than the priorities the person picked themselves
+GOAL_BONUS: dict[str, dict[str, float]] = {"income": {"cv": 1, "pay": 0.5}, "long_term": {"stage": 1}, "growth": {"growth": 1, "role": 0.5}, "balance": {"place": 1},
+              "first_job": {"role": 1}, "switch": {"role": 1.5, "cv": -1}}
+LONG_SEARCH = ("3-6", "6+")  # months looking: from here on, count more on roles where the CV already fits
 STOP = {"and", "the", "for", "with", "roles", "role", "jobs", "job", "other", "junior", "senior", "entry", "level",
         "related", "general", "early", "career", "startup", "startups", "work",
         "de", "del", "la", "las", "los", "el", "y", "en", "para", "et", "le", "les", "des", "du", "pour", "und", "der",
-        "die", "das", "für", "im", "e", "do", "da", "dos", "das", "em", "di", "per", "il", "van", "het", "voor"}
+        "die", "das", "für", "im", "e", "do", "da", "dos", "em", "di", "per", "il", "van", "het", "voor"}
 # company types: startup, scaleup, corporate (established), public (public sector, health, education, non-profit),
 # agency (recruiters), other
 STAGE_TABLE = {
@@ -54,9 +58,11 @@ def prefs(P):
     yrs = P.get("years_experience", 1)
     return {
         "roles": p.get("roles") or P.get("role_labels", []),
-        "stage": p.get("stage") if p.get("stage") in STAGE_TABLE else "startups",
+        "stage": p.get("stage") if p.get("stage") in STAGE_TABLE else "any",
+        "goal": p.get("goal") if p.get("goal") in GOAL_BONUS else "",
+        "looking_for_months": p.get("months") or "",
         "min_k": int(p.get("salary_min_eur_k", p.get("salary_min_k")) or 0),
-        "level": p.get("level") or ("entry" if yrs <= 2 else "experienced"),
+        "level": p.get("level") or ("entry" if yrs <= 2 else "experienced" if yrs <= 6 else "senior"),
         "priorities": [x for x in p.get("priorities", []) if x in BASE_WEIGHT][:3],
         "avoid": [w.strip().lower() for w in re.split(r"[,;\n]", p.get("avoid", "")) if len(w.strip()) > 2],
         "remote": p.get("remote", True),
@@ -67,6 +73,10 @@ def weights(pr):
     w = dict(BASE_WEIGHT)
     for k in pr["priorities"]:
         w[k] += PRIORITY_BONUS
+    for k, x in GOAL_BONUS.get(pr.get("goal"), {}).items():
+        w[k] += x
+    if pr.get("looking_for_months") in LONG_SEARCH and pr.get("goal") != "switch":
+        w["cv"] += 1
     return w
 
 
@@ -80,11 +90,13 @@ def role_stems(roles):
     return out
 
 
-def role_score(title, desc, cat, stems):
+def role_score(title, desc, cat, stems, strength=0):
+    """strength: how exactly the role's own rule describes the title (see roles.py)."""
     if cat == "Other":
         return 15
     t = {w[:5] for w in re.findall(r"[^\W\d_]+", title.lower()) if len(w) >= 3}
     best = max((len(s & t) / len(s) for s in stems), default=0)
+    best = max(best, strength)
     d = desc.lower()[:3000]
     in_desc = any(all(re.search(r"\b" + re.escape(x), d) for x in s) for s in stems)
     # a title in one of the person's own role families starts at 55; the older fixed families keep their old bases

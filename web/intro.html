@@ -225,32 +225,12 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
 .lnk:hover{text-decoration-thickness:3px}
 .close :focus-visible{outline-color:#000}
 
-/* setup */
-.setup{border-top:1px solid var(--line);padding:clamp(44px,7vh,76px) 0 0}
-h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;letter-spacing:-.02em}
-.setup>.wrap>p{margin:10px 0 0;color:var(--mute);max-width:60ch}
-.needs{list-style:none;margin:28px 0 0;padding:0}
-.needs li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 130px;gap:8px 32px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
-.needs b{font-size:19px;font-weight:800}
-.needs a{color:var(--sky)}
-.needs .what{color:var(--mute);font-size:16px}
-.st{font-weight:600;font-size:15px;text-align:right;color:var(--mute)}
-.st.ok{justify-self:end;align-self:center;padding:8px 14px;border-radius:999px;background:#dcefe7;color:#0a6b4c}.st.no{color:var(--pink)}
-.cmd{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--ink)}
-.cmd code{font:14px/1.5 ui-monospace,Consolas,monospace;background:#10181d;padding:8px 12px;border-radius:6px;overflow-x:auto;white-space:nowrap}
-.cmd button{flex:none;font:600 14px Dot,Overpass,sans-serif;background:none;border:0;color:var(--sky);cursor:pointer;min-height:40px;padding:0 6px}
-
-.begin{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;padding:40px 0 clamp(64px,11vh,120px)}
-.start{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 52px;border-radius:32px;background:var(--pink);color:#000;font-weight:800;font-size:22px;text-decoration:none;transition:background .15s}
-.start:hover{background:var(--ink)}
-.begin span{color:var(--mute);font-size:16px;max-width:46ch}
 :focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 [hidden]{display:none!important}
 
 @media(max-width:860px){
   .hero{grid-template-columns:minmax(0,1fr)}
   .sheet{transform:none;font-size:clamp(11px,3.1vw,14px)}
-  .needs li{grid-template-columns:minmax(0,1fr) auto}.needs .what{grid-column:1/-1;grid-row:2}
   .split{grid-template-columns:minmax(0,1fr)}
   .steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:48px}
   .steps::after{display:none}
@@ -344,11 +324,11 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
   <p class="sub">You answer a few questions. Job radar does the searching, reading and checking.</p>
   <ol class="steps" id="steps">
     <li><b>Upload your CV</b><span>Any PDF. If it's a scanned image, it's rebuilt as text first.</span></li>
-    <li><b>Answer six questions</b><span>Where you want to work, which roles, and what matters to you in the next one.</span></li>
-    <li><b>It searches and checks</b><span>Open jobs on employers' own pages, straight from the systems they hire with. It looks into each company and drops the roles that don't fit you.</span></li>
-    <li><b>You read your 15 picks</b><span>Each with its reasons and your adapted CV. Mark what you apply to and see which CV gets replies.</span></li>
+    <li><b>Answer a few questions</b><span>What you're looking for, which roles, where, and what matters to you in the next one.</span></li>
+    <li><b>It searches and checks</b><span>Over two million open jobs, straight from the systems employers hire with. It looks into each company and drops the roles that don't fit you.</span></li>
+    <li><b>You read your 15 picks</b><span>Each with its reasons and your adapted CV, and the other roles that fit ranked below. Mark what you apply to and see which CV gets replies.</span></li>
   </ol>
-  <p class="facts"><span><b>5–10 minutes</b> a search</span><span><b>15 roles</b>, each with your adapted CV</span><span><b>Runs on your computer</b>, so your CV stays with you</span></p>
+  <p class="facts"><span><b>5–10 minutes</b> a search</span><span><b>15 roles</b>, each with your adapted CV</span><span><b>The rest ranked</b>, 50 or more when that many fit</span></p>
 </div></section>
 
 <section class="sec cvsec" aria-labelledby="cvH"><div class="wrap">
@@ -387,13 +367,13 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
   <h2 id="demoH">From your CV to your 15 picks</h2>
   <p class="sub">A short walk through the app with a sample CV, from the upload to the CV it adapts for one role.</p>
   <div class="player off" id="player">
-    <div class="screen" role="img" aria-label="The Job radar app, screen by screen: upload a CV, answer six questions, the search runs, 15 picks appear, and one adapted CV opens with its changes listed.">
+    <div class="screen" role="img" aria-label="The Job radar app, screen by screen: upload a CV, answer a few questions, the search runs, 15 picks appear, and one adapted CV opens with its changes listed.">
       <div class="stagein" aria-hidden="true">
-        <div class="chrome"><i></i><i></i><i></i><span class="url"><span>localhost:8770/start</span></span></div>
+        <div class="chrome"><i></i><i></i><i></i><span class="url"><span>Job radar</span></span></div>
 
         <div class="scn on">
           <div class="h4 a">Start with your CV.</div>
-          <p class="m a" style="--d:.1s">It's read word for word, layout included. Then you answer six questions about what you want.</p>
+          <p class="m a" style="--d:.1s">It's read word for word, layout included. Then you answer a few questions about what you want.</p>
           <div class="box a" style="--d:.2s">
             <div class="frow"><span class="fbtn">Choose your CV (PDF)</span><span class="file a" style="--d:.8s"><svg width="16" height="18" viewBox="0 0 16 18"><path d="M3 1h7l4 4v12H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 1v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>alex-rivera-cv.pdf <span class="m">· 1 page</span></span></div>
             <div class="lab">Your first name</div>
@@ -403,9 +383,9 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
         </div>
 
         <div class="scn">
-          <div class="h4 a" style="font-size:28px">While I read your CV, tell me what you want.</div>
+          <div class="h4 a" style="font-size:28px">While your CV is read, say what you want.</div>
           <div class="qs">
-            <div class="q a" style="--d:.15s"><div class="h5"><span>1</span>Which roles do you want?</div><p class="m sm">Suggestions come from your CV.</p>
+            <div class="q a" style="--d:.15s"><div class="h5"><span>1</span>Which roles do you want?</div><p class="m sm">Search for any job title.</p>
               <span class="ch y a" style="--an:sel;--du:.3s;--d:.7s">Customer success manager</span><span class="ch y a" style="--an:sel;--du:.3s;--d:1s">Operations associate</span><span class="ch y a" style="--an:sel;--du:.3s;--d:1.3s">Data analyst</span><span class="ch">Supply chain planner</span></div>
             <div class="q a" style="--d:.25s"><div class="h5"><span>2</span>Where do you want to work?</div><p class="m sm">The first place you pick is your priority.</p>
               <span class="ch y a" style="--an:sel;--du:.3s;--d:1.8s">Lisbon</span><span class="ch y a" style="--an:sel;--du:.3s;--d:2.1s">Berlin</span><span class="ch y a" style="--an:sel;--du:.3s;--d:2.4s">Remote</span><span class="ch">Madrid</span></div>
@@ -482,7 +462,7 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
       <div>
         <ol class="chaps">
           <li><button type="button" style="--dur:4.6s"><span class="bar"><i></i></span><span class="t">Upload your CV</span></button></li>
-          <li><button type="button" style="--dur:5.8s"><span class="bar"><i></i></span><span class="t">Answer six questions</span></button></li>
+          <li><button type="button" style="--dur:5.8s"><span class="bar"><i></i></span><span class="t">Answer a few questions</span></button></li>
           <li><button type="button" style="--dur:5.4s"><span class="bar"><i></i></span><span class="t">The search runs</span></button></li>
           <li><button type="button" style="--dur:5.8s"><span class="bar"><i></i></span><span class="t">Your 15 picks</span></button></li>
           <li><button type="button" style="--dur:6.2s"><span class="bar"><i></i></span><span class="t">Your CV for one role</span></button></li>
@@ -504,7 +484,7 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
       <th scope="col" class="me">Job radar<small>this app</small></th></tr></thead>
     <tbody>
       <tr class="grp"><th scope="rowgroup" colspan="4">Finding roles</th><td class="me" aria-hidden="true"></td></tr>
-      <tr><th scope="row">Finds roles for you</th><td data-l="CV builders">No, you bring the job</td><td data-l="CV scanners">No, you paste one ad</td><td data-l="Auto-apply tools">Yes, as many as possible</td><td data-l="Job radar" class="me">15 a search, split across the cities you pick</td></tr>
+      <tr><th scope="row">Finds roles for you</th><td data-l="CV builders">No, you bring the job</td><td data-l="CV scanners">No, you paste one ad</td><td data-l="Auto-apply tools">Yes, as many as possible</td><td data-l="Job radar" class="me">15 best picks a search, and the rest ranked below</td></tr>
       <tr><th scope="row">Says why a role fits</th><td data-l="CV builders">No</td><td data-l="CV scanners">A keyword match score</td><td data-l="Auto-apply tools">Rarely, it matches on title and filters</td><td data-l="Job radar" class="me">Reasons taken from your own experience</td></tr>
       <tr><th scope="row">Looks into the company</th><td data-l="CV builders">No</td><td data-l="CV scanners">No</td><td data-l="Auto-apply tools">No</td><td data-l="Job radar" class="me">Growth and pay notes for every pick</td></tr>
       <tr><th scope="row">Shows which skill to add next</th><td data-l="CV builders">No</td><td data-l="CV scanners">Missing keywords, one ad at a time</td><td data-l="Auto-apply tools">No</td><td data-l="Job radar" class="me">The gaps that come up most across every role found</td></tr>
@@ -516,7 +496,6 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
       <tr class="grp"><th scope="rowgroup" colspan="4">Applying</th><td class="me" aria-hidden="true"></td></tr>
       <tr><th scope="row">Who sends</th><td data-l="CV builders">You</td><td data-l="CV scanners">You</td><td data-l="Auto-apply tools">The tool, in bulk</td><td data-l="Job radar" class="me">You, always. Nothing is sent for you</td></tr>
       <tr><th scope="row">Tracks results</th><td data-l="CV builders">Some have a job tracker</td><td data-l="CV scanners">Some have a job tracker</td><td data-l="Auto-apply tools">Lists what was sent</td><td data-l="Job radar" class="me">Reply and interview rates, tailored vs standard CV</td></tr>
-      <tr><th scope="row">Where your CV is kept</th><td data-l="CV builders">On their servers</td><td data-l="CV scanners">On their servers</td><td data-l="Auto-apply tools">On their servers</td><td data-l="Job radar" class="me">On your computer</td></tr>
     </tbody>
   </table>
   <p class="fine">The examples show what each kind of tool means. Products change and some do more than their kind: this is how most tools of each kind worked in December 2026.</p>
@@ -525,21 +504,9 @@ h2{margin:0;font-weight:800;font-size:clamp(27px,3vw,38px);line-height:1.1;lette
 <section class="sec close" aria-labelledby="whyH"><div class="wrap">
   <h2 id="whyH">Fewer applications. Better ones.</h2>
   <p class="sub">Send 15 that fit instead of 150 that don't, each with your own CV adapted to the role. Then see which ones get replies.</p>
-  <div class="go"><a class="btn" href="#setup">Set up Job radar</a><a class="lnk" href="https://github.com/Jaimeberasategui/Job-radar" target="_blank" rel="noopener">See the code on GitHub</a></div>
+  <div class="go"><a class="btn" href="/start">Start with your CV</a></div>
 </div></section>
 
-<section class="setup" id="setup"><div class="wrap">
-  <h2 id="setH">What you need first</h2>
-  <p id="setP">Job radar runs on your computer with your own accounts. Set these up once.</p>
-  <ul class="needs">
-    <li><b>Claude API key</b><div class="what">Reads your CV, picks your roles and adapts your CV. Create a key in the <a href="https://platform.claude.com" target="_blank" rel="noopener">Claude Console</a> and put it in the <code>.env</code> file as <code>ANTHROPIC_API_KEY=</code>, then restart the app.</div><span class="st" data-s="claude"></span></li>
-    <li><b>treg</b><div class="what">Optional. Adds how fast each company is growing. <a href="https://treg.to" target="_blank" rel="noopener">Install it from treg.to</a>, then sign in:<div class="cmd"><code>treg login</code><button type="button" data-copy="treg login">Copy</button></div></div><span class="st" data-s="treg"></span></li>
-    <li><b>Python packages</b><div class="what">Connect to Claude and edit your PDF.<div class="cmd"><code>pip install -r requirements.txt</code><button type="button" data-copy="pip install -r requirements.txt">Copy</button></div></div><span class="st" data-s="packages"></span></li>
-    <li><b>Firecrawl</b><div class="what">Optional. Also searches employers' own job pages, including hospitals, universities and public bodies. Get a key at <a href="https://www.firecrawl.dev" target="_blank" rel="noopener">firecrawl.dev</a> and add it to <code>.env</code> as <code>FIRECRAWL_API_KEY=</code>.</div><span class="st" data-s="firecrawl"></span></li>
-    <li><b>Chrome or Edge</b><div class="what">Optional. Only used to rebuild CVs that are scanned images.</div><span class="st" data-s="browser"></span></li>
-  </ul>
-  <div class="begin"><a class="start" href="/start">Start</a><span>Next: upload your CV and answer six questions. A search takes 5–10 minutes.</span></div>
-</div></section>
 </main>
 
 <script>
@@ -606,9 +573,8 @@ if(once(rc,async()=>{
 // screen plays. Pausing (or scrolling it off screen) pauses every animation inside the player.
 const pl=$("#player");
 if(pl){
-  const scr=pl.querySelector(".screen"),stg=pl.querySelector(".stagein"),url=pl.querySelector(".url span");
+  const scr=pl.querySelector(".screen"),stg=pl.querySelector(".stagein");
   const scns=[...pl.querySelectorAll(".scn")],btns=[...pl.querySelectorAll(".chaps button")],pp=pl.querySelector(".pp"),now=pl.querySelector(".now");
-  const URLS=["localhost:8770/start","localhost:8770/start","localhost:8770/start","localhost:8770/p/alex/","localhost:8770/p/alex/"];
   const PLAY='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>';
   const PAUSE='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></svg>';
   let cur=0,seen=false;
@@ -620,7 +586,6 @@ if(pl){
     btns.forEach((b,i)=>{b.classList.toggle("done",i<cur);
       if(i===cur)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
       const f=b.querySelector(".bar i");f.style.animation="none";void f.offsetWidth;f.style.animation=""});
-    url.textContent=URLS[cur];
     now.textContent=`${cur+1} of ${scns.length} · ${btns[cur].textContent}`;
   }
   function pause(p){pl.classList.toggle("paused",p);pp.innerHTML=p?PLAY:PAUSE;pp.setAttribute("aria-label",p?"Play the walkthrough":"Pause the walkthrough")}
@@ -635,12 +600,6 @@ if(pl){
   else pl.classList.remove("off");
 }
 
-fetch("/api/setup").then(r=>r.json()).then(s=>{
-  for(const el of $$("[data-s]")){const ok=s[el.dataset.s],opt=["browser","firecrawl","treg"].includes(el.dataset.s);
-    el.textContent=ok?"✓ Found":opt?"Not set up":"Missing";el.classList.add(ok?"ok":opt?"opt":"no")}
-  if(s.claude&&s.packages){$("#setH").textContent="You're set up";$("#setP").textContent="Everything Job radar needs was found on this computer."}
-}).catch(()=>{});
-for(const b of $$("[data-copy]"))b.onclick=()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1500)});
 }
 </script>
 </body>
