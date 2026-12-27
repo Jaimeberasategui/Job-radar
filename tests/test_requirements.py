@@ -1,4 +1,5 @@
 """Requirements read from job ads. Each case is a mistake seen on a real ad.  Run: python tests/test_requirements.py"""
+
 import sys
 import unittest
 from pathlib import Path
@@ -7,11 +8,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from requirements import attach, compare, cv_facts, digest, rank_points  # noqa: E402
 
-CV = {"sections": [
-    {"id": "education", "title": "Education", "entries": [{"sub": "Bachelor in Economics and Data", "right": "Graduated 2026"}]},
-    {"id": "experience", "title": "Experience", "entries": [{"bullets": ["Dashboards in Power BI with Python and SQL",
-                                                                         "Studied warehouse employee feedback"]}]},
-    {"id": "skills", "title": "Skills", "text": "Microsoft Office"}]}
+CV = {
+    "sections": [
+        {"id": "education", "title": "Education", "entries": [{"sub": "Bachelor in Economics and Data", "right": "Graduated 2026"}]},
+        {
+            "id": "experience",
+            "title": "Experience",
+            "entries": [{"bullets": ["Dashboards in Power BI with Python and SQL", "Studied warehouse employee feedback"]}],
+        },
+        {"id": "skills", "title": "Skills", "text": "Microsoft Office"},
+    ]
+}
 FACTS = cv_facts(CV, {"languages": ["en", "es"], "years_experience": 0})
 INTRO = "We build software for hospitals and care about good work. " * 5
 
@@ -42,8 +49,13 @@ class Requirements(unittest.TestCase):
         self.assertEqual(read("Acme is a leader in retail with +20 years of experience")[0], {})
 
     def test_words_that_only_look_like_skills(self):
-        for line in ("A clear approach to audit trails", "Join an agile and dynamic environment", "You excel in fast teams",
-                     "Understanding of growth dynamics", "Polish your ideas with care for every detail you ship to customers"):
+        for line in (
+            "A clear approach to audit trails",
+            "Join an agile and dynamic environment",
+            "You excel in fast teams",
+            "Understanding of growth dynamics",
+            "Polish your ideas with care for every detail you ship to customers",
+        ):
             self.assertEqual(read(line)[0], {}, line)
 
     def test_alternatives_are_one_requirement(self):
@@ -59,8 +71,10 @@ class Requirements(unittest.TestCase):
         self.assertEqual([i["label"] for i in compare(ad, FACTS)["items"]], ["Python"])
 
     def test_list_ending_in_or_equivalent(self):
-        self.assertEqual(read("BI platforms (Tableau, Power BI, Snowflake or equivalent); set data and analytics standards")[0],
-                         {"Tableau or Power BI or Snowflake": ("met", True)})
+        self.assertEqual(
+            read("BI platforms (Tableau, Power BI, Snowflake or equivalent); set data and analytics standards")[0],
+            {"Tableau or Power BI or Snowflake": ("met", True)},
+        )
         self.assertEqual(read("Familiarity with dbt is also welcome")[0], {"dbt": ("missing", False)})
 
     def test_degrees(self):
@@ -91,8 +105,13 @@ class Requirements(unittest.TestCase):
         self.assertEqual(read("Experience from logistics or supply chain roles")[0], {"Supply chain / logistics": ("missing", True)})
 
     def test_headings_seen_on_real_ads(self):
-        for head in ("Is this you?", "You also bring:", "Daarnaast heb je:", "Daarnaast beschik je over:",
-                     "The Perfect Match: What It Takes to Succeed at Acme"):
+        for head in (
+            "Is this you?",
+            "You also bring:",
+            "Daarnaast heb je:",
+            "Daarnaast beschik je over:",
+            "The Perfect Match: What It Takes to Succeed at Acme",
+        ):
             self.assertEqual(read("SQL", head=head)[0], {"SQL": ("met", True)}, head)
         self.assertEqual(read("You understand how data fits together, even if you've never run a CRM")[0], {})
 
@@ -117,12 +136,18 @@ class Requirements(unittest.TestCase):
         import json
         import tempfile
         from unittest import mock
+
         from radar import app
+
         ad = INTRO + "\n\nRequirements\n- SQL\n- Tableau\n- Fluent English"
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(app, "PEOPLE", Path(tmp)):
             d = Path(tmp) / "alex"
-            for sub, name, data in (("data", "raw", {"jobs": [{"job_id": "1", "description": ad}]}), ("data", "cv_base", CV),
-                                    ("data", "profile", {"languages": ["en"]}), ("site", "jobs", {"jobs": [{"id": "1", "score": 80}], "top15": [{"id": "1"}]})):
+            for sub, name, data in (
+                ("data", "raw", {"jobs": [{"job_id": "1", "description": ad}]}),
+                ("data", "cv_base", CV),
+                ("data", "profile", {"languages": ["en"]}),
+                ("site", "jobs", {"jobs": [{"id": "1", "score": 80}], "top15": [{"id": "1"}]}),
+            ):
                 (d / sub).mkdir(parents=True, exist_ok=True)
                 (d / sub / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
             (Path(tmp) / "empty").mkdir()
@@ -139,14 +164,18 @@ class SecondHandCheck(unittest.TestCase):
         return {k: v[0] for k, v in read(line)[0].items()}
 
     def test_teams_you_work_with_are_not_skills(self):
-        for line in ("You have driven change across teams you did not manage, such as Sales, Account Management or Product",
-                     "Tu es à l'aise pour travailler avec des personas, des équipes Sales et Customer Success."):
+        for line in (
+            "You have driven change across teams you did not manage, such as Sales, Account Management or Product",
+            "Tu es à l'aise pour travailler avec des personas, des équipes Sales et Customer Success.",
+        ):
             self.assertNotIn("Account management", self.labels(line), line)
         self.assertIn("Account management", self.labels("Experience in account management"))
 
     def test_leave_and_contract_length_are_not_experience(self):
-        for line in ("20 Days Annual Leave - Increasing to 25 days after 3 years of continuous service.",
-                     "wir bieten dir zunächst eine auf 2 Jahre befristete Position in Vollzeit an"):
+        for line in (
+            "20 Days Annual Leave - Increasing to 25 days after 3 years of continuous service.",
+            "wir bieten dir zunächst eine auf 2 Jahre befristete Position in Vollzeit an",
+        ):
             self.assertFalse([k for k in self.labels(line) if "year" in k], line)
 
     def test_degree_subjects_are_not_skills(self):

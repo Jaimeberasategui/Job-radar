@@ -2,6 +2,7 @@
 
   python engine/build_cities.py path/to/cities15000.zip path/to/countryInfo.txt
 Both files are at https://download.geonames.org/export/dump/"""
+
 import io
 import sys
 import zipfile
@@ -13,8 +14,12 @@ from places import ALSO, SHARED, norm  # noqa: E402
 CREDIT = "Data: GeoNames (https://www.geonames.org), CC BY 4.0. Built by engine/build_cities.py\n"
 rows = [l.rstrip("\n").split("\t") for l in Path(sys.argv[2]).read_text(encoding="utf-8").splitlines() if l and l[0] != "#"]
 (SHARED / "countries.tsv").write_text(
-    "# Countries: code, name, continent, currency. " + CREDIT
-    + "\n".join(f"{r[0]}\t{r[4]}\t{r[8]}\t{r[10]}" for r in sorted(rows, key=lambda r: -int(r[7] or 0))) + "\n", encoding="utf-8")
+    "# Countries: code, name, continent, currency. "
+    + CREDIT
+    + "\n".join(f"{r[0]}\t{r[4]}\t{r[8]}\t{r[10]}" for r in sorted(rows, key=lambda r: -int(r[7] or 0)))
+    + "\n",
+    encoding="utf-8",
+)
 
 rows = [l.split("\t") for l in io.TextIOWrapper(zipfile.ZipFile(sys.argv[1]).open("cities15000.txt"), encoding="utf-8")]
 alias = {n: g for g in ALSO for n in g}

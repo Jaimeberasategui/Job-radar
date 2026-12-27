@@ -4,6 +4,7 @@ Every call asks for JSON that matches a schema (structured outputs), streams so 
 and opts into server-side fallbacks so a classifier decline is retried on Anthropic's recommended model.
 Credentials: `ant auth login`, or ANTHROPIC_API_KEY in .env.
 """
+
 import base64
 import json
 import os
@@ -18,9 +19,14 @@ import costs  # noqa: E402
 MODEL = os.environ.get("RADAR_MODEL", "claude-opus-5-5")
 SMALL_MODEL = os.environ.get("RADAR_SMALL_MODEL", "claude-haiku-5-5")  # for simple sorting, like classifying companies
 # USD per million tokens: input, output, cache write (5 min), cache read. https://platform.claude.com/docs/en/about-claude/pricing
-PRICES = {"claude-opus-5-5": (4, 20, 5, 0.20), "claude-sonnet-5-5": (2, 10, 2.5, 0.10),
-          "claude-haiku-5-5": (0.10, 0.50, 0.125, 0.01), "claude-fable-5-2": (8, 40, 10, 0.20),
-          "claude-opus-4-8": (5, 25, 6.25, 0.50), "claude-opus-5": (5, 25, 6.25, 0.50)}
+PRICES = {
+    "claude-opus-5-5": (4, 20, 5, 0.20),
+    "claude-sonnet-5-5": (2, 10, 2.5, 0.10),
+    "claude-haiku-5-5": (0.10, 0.50, 0.125, 0.01),
+    "claude-fable-5-2": (8, 40, 10, 0.20),
+    "claude-opus-4-8": (5, 25, 6.25, 0.50),
+    "claude-opus-5": (5, 25, 6.25, 0.50),
+}
 WEB_SEARCH_USD = 0.01  # each
 DATA_DIR = None  # set by the commands: where this person's costs are recorded
 _client = None
@@ -53,8 +59,9 @@ def record(msg, label):
     searches = getattr(getattr(u, "server_tool_use", None), "web_search_requests", 0) or 0
     usd = (u.input_tokens * p_in + u.output_tokens * p_out + write * p_write + read * p_read) * long / 1e6
     usd += searches * WEB_SEARCH_USD
-    print(f"  [{label}] {sent:,} in / {u.output_tokens:,} out tokens"
-          + (f", {searches} web searches" if searches else "") + f", about ${usd:.3f} ({msg.model})")
+    print(
+        f"  [{label}] {sent:,} in / {u.output_tokens:,} out tokens" + (f", {searches} web searches" if searches else "") + f", about ${usd:.3f} ({msg.model})"
+    )
     if DATA_DIR:
         costs.add(DATA_DIR, label, usd, model=msg.model)
     return usd

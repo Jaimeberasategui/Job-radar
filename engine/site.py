@@ -1,6 +1,7 @@
 """Assemble people/<slug>/site/ for publishing: the shared page (web/index.html), map outlines, and only the logos
 this person's companies use. Run last:  python -I site.py --person <slug>
 """
+
 import json
 import shutil
 import sys

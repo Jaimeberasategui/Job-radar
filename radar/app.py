@@ -5,6 +5,7 @@
 Runs only on this computer (bound to 127.0.0.1). Each person's files stay in people/<name>/.
 Steps run one at a time per person as `python -m radar init|run`, so the app and the command line do the same thing.
 """
+
 import http.server
 import importlib.util
 import json
@@ -23,12 +24,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "engine"))
-from radar import open_jobs  # noqa: E402
 import past  # noqa: E402
 import places  # noqa: E402
 import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
+
+from radar import open_jobs  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
@@ -39,7 +41,10 @@ PEOPLE_STEP = "Finding people to reach out to"
 VERSION = 4  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
-TOGETHER = [{"fetch_jobs.py", "employers' hiring systems (free)", "own job pages (Firecrawl)"}, {"cv_render.py", "people who joined recently", "people to write to"}]  # run at the same time
+TOGETHER = [
+    {"fetch_jobs.py", "employers' hiring systems (free)", "own job pages (Firecrawl)"},
+    {"cv_render.py", "people who joined recently", "people to write to"},
+]  # run at the same time
 STEPS = [  # (marker printed by `radar run`, label shown in the app)
     ("fetch_jobs.py", LINKEDIN),
     ("employers' hiring systems (free)", OPEN_JOBS),
@@ -95,8 +100,7 @@ def start(slug, kind, *extra):
             return False
         args = [sys.executable, "-u", "-m", "radar", kind, slug, *extra]
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
-        proc = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                encoding="utf-8", errors="replace", env=env)
+        proc = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env)
         JOBS[slug] = {"proc": proc, "kind": kind, "lines": [], "started": time.time()}
         set_state(slug, stage="reading" if kind == "init" else "running", error=None)
     threading.Thread(target=_pump, args=(slug, proc, kind), daemon=True).start()
@@ -118,9 +122,14 @@ def _pump(slug, proc, kind):
         msg = next((l for l in reversed(lines) if l.strip()), f"stopped (exit {code})")
         if kind == "init" and st.get("renewing"):  # the new CV couldn't be read: put the earlier one back
             restore_cv(pdir(slug), st["renewing"])
-            set_state(slug, stage="done" if (pdir(slug) / "site" / "index.html").exists() else "questions", read=True, renewing=None,
-                      notice="Your new CV couldn't be read, so your earlier CV is still in use. " + (
-                          "Export it as a PDF again and try once more." if re.match(r"[\w.]+(Error|Exception)\b", msg) else msg[-200:]))
+            set_state(
+                slug,
+                stage="done" if (pdir(slug) / "site" / "index.html").exists() else "questions",
+                read=True,
+                renewing=None,
+                notice="Your new CV couldn't be read, so your earlier CV is still in use. "
+                + ("Export it as a PDF again and try once more." if re.match(r"[\w.]+(Error|Exception)\b", msg) else msg[-200:]),
+            )
             return
         set_state(slug, stage="error", error=msg[-400:], failed=kind)
         return
@@ -133,6 +142,7 @@ def _pump(slug, proc, kind):
         if st.get("answered"):
             a = read_json(d / "data" / "answers.json", {}) or {}
             from radar.steps import apply_answers
+
             apply_answers(d, a)
             start(slug, "run", *run_flags(a), *(["--skip-scan"] if then == "same" and (d / "data" / "raw.json").exists() else []))
     else:
@@ -143,8 +153,25 @@ def run_flags(a):
     return (["--contacts"] if a.get("contacts") else []) + (["--no-web"] if a.get("web") is False else [])
 
 
-TRACK_FIELDS = {"saved", "status", "hist", "cv", "pick", "followed", "title", "company", "location", "url", "region", "category",
-                "ctype", "score", "posted", "updated", "fit"}
+TRACK_FIELDS = {
+    "saved",
+    "status",
+    "hist",
+    "cv",
+    "pick",
+    "followed",
+    "title",
+    "company",
+    "location",
+    "url",
+    "region",
+    "category",
+    "ctype",
+    "score",
+    "posted",
+    "updated",
+    "fit",
+}
 TRACK_LOCK = threading.Lock()
 
 
@@ -252,9 +279,16 @@ CV_LOCK = threading.Lock()
 
 def print_cvs(slug, *args):
     """Print the CVs again from what is saved. Claude isn't asked. False when it failed (the reason goes to the app's window)."""
-    p = subprocess.run([sys.executable, str(ROOT / "engine" / "cv_render.py"), "--person", slug, *args], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
-                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    p = subprocess.run(
+        [sys.executable, str(ROOT / "engine" / "cv_render.py"), "--person", slug, *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
     if p.returncode:
         print(p.stderr[-2000:], file=sys.stderr)
     return not p.returncode
@@ -278,6 +312,7 @@ def set_cv(slug, job_id, off):
             t["off"] = sorted(set(off))
         elif any(not (t["tailoring"].get("pdf_why") or {}).get(i) for i in t["tailoring"].get("pdf_edits") or {}):
             from radar import llm, steps
+
             llm.DATA_DIR = d / "data"
             job = next((j for j in (read_json(d / "site" / "jobs.json", {}) or {}).get("jobs", []) if j.get("id") == job_id), {})
             try:
@@ -319,6 +354,7 @@ def restore_cv(d, name):
 def setup_status():
     """What is installed, as yes/no only: never the keys themselves. Found does not mean the key or login is valid."""
     from browser import find_browser
+
     return {
         "version": VERSION,
         "packages": all(importlib.util.find_spec(m) for m in ("anthropic", "fitz", "duckdb")),
@@ -355,9 +391,14 @@ def progress(slug):
     steps = [l for _, l in STEPS if l not in skip]
     done = [l for l in done if l in steps]
     now = [] if finished else [STEPS[i][1] for i in seen if i not in over and STEPS[i][1] in steps]
-    return {"done": done, "current": now[-1] if now else None, "now": now, "steps": steps,
-            "seconds": round(time.time() - j["started"]) if j else 0,
-            "running": bool(j and j["proc"] and j["proc"].poll() is None)}
+    return {
+        "done": done,
+        "current": now[-1] if now else None,
+        "now": now,
+        "steps": steps,
+        "seconds": round(time.time() - j["started"]) if j else 0,
+        "running": bool(j and j["proc"] and j["proc"].poll() is None),
+    }
 
 
 def show_more(slug):
@@ -367,8 +408,16 @@ def show_more(slug):
             raise ValueError("A search is running. Try again when it finishes.")
         MORE.add(slug)
     try:
-        p = subprocess.run([sys.executable, "-m", "radar", "more", slug], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=240, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        p = subprocess.run(
+            [sys.executable, "-m", "radar", "more", slug],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=240,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
         if p.returncode:
             print(p.stdout[-1500:], p.stderr[-1500:], file=sys.stderr)
             raise ValueError("Couldn't load more roles. Try again in a minute.")
@@ -383,11 +432,11 @@ def for_plan(site):
     site.pop("pool", None)
     if not switches.free_plan():
         return site
-    first = {str(t["id"]) for t in site.get("top15", [])[:switches.FREE_JOBS]}
+    first = {str(t["id"]) for t in site.get("top15", [])[: switches.FREE_JOBS]}
     rest = [j for j in site.get("jobs", []) if str(j["id"]) not in first]
-    fill = {str(j["id"]) for j in rest[:switches.FREE_JOBS - len(first)]}
+    fill = {str(j["id"]) for j in rest[: switches.FREE_JOBS - len(first)]}
     site["jobs"] = [j for j in site["jobs"] if str(j["id"]) in first | fill]
-    site["top15"] = site.get("top15", [])[:switches.FREE_JOBS]
+    site["top15"] = site.get("top15", [])[: switches.FREE_JOBS]
     names = {j["company"] for j in site["jobs"]}
     site["growth"] = {k: v for k, v in (site.get("growth") or {}).items() if k in names}
     site["outreach"] = [o for o in site.get("outreach") or [] if o.get("company") in names]
@@ -418,11 +467,29 @@ def person_view(slug):
     if not st and (d / "site" / "index.html").exists():
         st = {"stage": "done"}
     return {
-        "slug": slug, "state": st, "cv_date": time.strftime("%Y-%m-%d", time.localtime((d / "cv.pdf").stat().st_mtime)) if (d / "cv.pdf").exists() else None, "progress": progress(slug), "has_site": (d / "site" / "index.html").exists(),
-        "free": switches.free_plan(), "has_scan": (d / "data" / "raw.json").exists(),
-        "profile": {k: P.get(k) for k in ("name", "first_name", "looking_for", "level", "years_experience",
-                                         "languages_label", "role_labels", "role_suggestions", "buckets",
-                                         "currency", "employer_hint")},
+        "slug": slug,
+        "state": st,
+        "cv_date": time.strftime("%Y-%m-%d", time.localtime((d / "cv.pdf").stat().st_mtime)) if (d / "cv.pdf").exists() else None,
+        "progress": progress(slug),
+        "has_site": (d / "site" / "index.html").exists(),
+        "free": switches.free_plan(),
+        "has_scan": (d / "data" / "raw.json").exists(),
+        "profile": {
+            k: P.get(k)
+            for k in (
+                "name",
+                "first_name",
+                "looking_for",
+                "level",
+                "years_experience",
+                "languages_label",
+                "role_labels",
+                "role_suggestions",
+                "buckets",
+                "currency",
+                "employer_hint",
+            )
+        },
         "places": suggested_places(P),
         "answers": read_json(d / "data" / "answers.json"),
     }
@@ -525,8 +592,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     if True:
                         P = read_json(d / "data" / "profile.json", {}) or {}
                         st = read_json(d / "data" / "app_state.json", {}) or {}
-                        out.append({"slug": d.name, "name": P.get("name") or d.name, "has_site": (d / "site" / "index.html").exists(),
-                                    "stage": st.get("stage") or ("done" if (d / "site" / "index.html").exists() else "")})
+                        out.append(
+                            {
+                                "slug": d.name,
+                                "name": P.get("name") or d.name,
+                                "has_site": (d / "site" / "index.html").exists(),
+                                "stage": st.get("stage") or ("done" if (d / "site" / "index.html").exists() else ""),
+                            }
+                        )
                 return self.send_json({"people": out})
             m = re.fullmatch(r"/api/tracker/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
@@ -623,6 +696,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 st = set_state(slug, answered=True, **({} if reading else {"read": (d / "data" / "profile.json").exists()}))
                 if st.get("read") and (d / "data" / "profile.json").exists():
                     from radar.steps import apply_answers
+
                     apply_answers(d, a)
                     extra = ["--skip-scan"] if a.get("reuse_scan") and (d / "data" / "raw.json").exists() else []
                     start(slug, "run", *extra, *run_flags(a))
@@ -644,6 +718,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def find_people(self, action, slug, a):
         from radar import llm, people
+
         d = pdir(slug)
         llm.DATA_DIR = d / "data"
         try:
@@ -652,7 +727,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     people.find_email(d, a["id"], str(a.get("person") or ""), paid=a.get("paid") is True)
                 else:
                     had = read_json(d / "data" / "people.json", {}) or {}
-                    ids = [t["id"] for t in read_json(d / "data" / "top15.json", []) if not (had.get(t["id"]) or {}).get("people")] if a["id"] == "all" else [a["id"]]
+                    ids = (
+                        [t["id"] for t in read_json(d / "data" / "top15.json", []) if not (had.get(t["id"]) or {}).get("people")]
+                        if a["id"] == "all"
+                        else [a["id"]]
+                    )
                     if ids:
                         people.find(d, ids)
         except people.PeopleError as e:

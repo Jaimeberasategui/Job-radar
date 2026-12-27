@@ -1,5 +1,6 @@
 """Roles, places, the answers people give, the daily list and the free plan. Nothing here goes online.
 Run: python tests/test_answers_and_plan.py"""
+
 import json
 import re
 import sys
@@ -79,8 +80,16 @@ class Answers(unittest.TestCase):
         self.assertEqual(open_jobs.places(office)[0]["cities"], [])  # the whole country
 
     def test_strange_answers_are_ignored(self):
-        P, d = answered(roles=["  ", 7, "Chef"] + ["x" * 500], places=["Nowhere, Atlantis", None, "Rome, Italy"], goal="<b>", months=3, level={}, salary_min_k="many",
-                        priorities="cv", stage=[])
+        P, d = answered(
+            roles=["  ", 7, "Chef"] + ["x" * 500],
+            places=["Nowhere, Atlantis", None, "Rome, Italy"],
+            goal="<b>",
+            months=3,
+            level={},
+            salary_min_k="many",
+            priorities="cv",
+            stage=[],
+        )
         self.assertEqual(([l["label"] for l in P["locations"]][0], P["preferences"]["goal"], P["preferences"]["salary_min_k"]), ("Rome", "", 0))
         self.assertTrue(all(len(r) <= 60 for r in P["role_labels"]))
 
@@ -109,8 +118,11 @@ class DailyList(unittest.TestCase):
     def test_a_download_that_fails_keeps_the_last_copy(self):
         with mock.patch.object(job_list, "FOLDER", Path(tempfile.mkdtemp())), mock.patch.object(job_list, "SOURCES", ["ashby"]):
             job_list.path_of("ashby").write_bytes(b"yesterday")
-            with mock.patch.object(job_list, "age", return_value=job_list.FRESH + 1), mock.patch.object(job_list, "copy", side_effect=OSError("down")), \
-                    mock.patch.object(job_list.time, "sleep"):
+            with (
+                mock.patch.object(job_list, "age", return_value=job_list.FRESH + 1),
+                mock.patch.object(job_list, "copy", side_effect=OSError("down")),
+                mock.patch.object(job_list.time, "sleep"),
+            ):
                 job_list.refresh(time.time() + 5)
             self.assertEqual(job_list.path_of("ashby").read_bytes(), b"yesterday")
             with mock.patch.object(job_list, "copy") as copy:
@@ -124,8 +136,15 @@ class FreePlan(unittest.TestCase):
         site = self.people / "ann" / "site"
         site.mkdir(parents=True)
         jobs = [{"id": f"j{i}", "company": f"Secret Co {i}", "title": f"Role {i}", "score": 90 - i} for i in range(60)]
-        data = {"jobs": jobs, "top15": [{"id": f"j{i}"} for i in range(12)], "pool": {j["id"]: 1 for j in jobs}, "more": {"ready": 40, "unread": 9},
-                "growth": {"Secret Co 50": {}}, "doors": [{"label": "SQL", "jobs": ["j1", "j50"]}], "outreach": [{"company": "Secret Co 40"}]}
+        data = {
+            "jobs": jobs,
+            "top15": [{"id": f"j{i}"} for i in range(12)],
+            "pool": {j["id"]: 1 for j in jobs},
+            "more": {"ready": 40, "unread": 9},
+            "growth": {"Secret Co 50": {}},
+            "doors": [{"label": "SQL", "jobs": ["j1", "j50"]}],
+            "outreach": [{"company": "Secret Co 40"}],
+        }
         (site / "jobs.json").write_text(json.dumps(data), encoding="utf-8")
         for m in (mock.patch.object(app, "PEOPLE", self.people), mock.patch.object(app.Handler, "log_message", lambda *a: None)):
             m.start()

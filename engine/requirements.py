@@ -11,6 +11,7 @@ compare(job, cv) returns {"status", "met", "total", "items": [...], "unchecked":
 "met of total" counts must-haves only. Lines the rules cannot check (soft skills, unusual requirements) go to
 "unchecked" and never count for or against. This is NOT a chance of being hired.
 """
+
 import re
 
 LANG_NAMES = {
@@ -18,146 +19,307 @@ LANG_NAMES = {
     "es": "spanish|español|espanol|castellano|espagnol|spanisch|spagnolo|espanhol|spaans",
     "fr": "french|français|francais|francés|frances|französisch|francese|francês|frans",
     "de": "german|deutsch|deutschkenntnisse|alemán|aleman|allemand|tedesco|alemão|duits",
-    "nl": "dutch|nederlands|neerlandés|néerlandais|holandés|niederländisch", "pt": "portuguese|português|portugues|portugués|portugais",
-    "it": "italian|italiano|italien|italienisch", "pl": "polish|polski|polaco|polnisch", "sv": "swedish|svenska|sueco",
-    "da": "danish|dansk|danés", "no": "norwegian|norsk|noruego", "fi": "finnish|suomi", "cs": "czech|čeština", "ro": "romanian|română",
-    "hu": "hungarian|magyar", "el": "greek|ελληνικά", "tr": "turkish|türkçe", "ru": "russian|русский", "uk": "ukrainian",
-    "ar": "arabic|árabe|arabe", "he": "hebrew", "hi": "hindi", "zh": "chinese|mandarin|cantonese|中文", "ja": "japanese|日本語",
-    "ko": "korean|한국어", "ca": "catalan|català|catalán", "eu": "basque|euskera", "gl": "galician|galego",
+    "nl": "dutch|nederlands|neerlandés|néerlandais|holandés|niederländisch",
+    "pt": "portuguese|português|portugues|portugués|portugais",
+    "it": "italian|italiano|italien|italienisch",
+    "pl": "polish|polski|polaco|polnisch",
+    "sv": "swedish|svenska|sueco",
+    "da": "danish|dansk|danés",
+    "no": "norwegian|norsk|noruego",
+    "fi": "finnish|suomi",
+    "cs": "czech|čeština",
+    "ro": "romanian|română",
+    "hu": "hungarian|magyar",
+    "el": "greek|ελληνικά",
+    "tr": "turkish|türkçe",
+    "ru": "russian|русский",
+    "uk": "ukrainian",
+    "ar": "arabic|árabe|arabe",
+    "he": "hebrew",
+    "hi": "hindi",
+    "zh": "chinese|mandarin|cantonese|中文",
+    "ja": "japanese|日本語",
+    "ko": "korean|한국어",
+    "ca": "catalan|català|catalán",
+    "eu": "basque|euskera",
+    "gl": "galician|galego",
 }
 # "Polish" is a verb and "German market" is not a language need, so a language counts only next to one of these.
-LANG_CUE = (r"fluen|native|bilingual|proficien|language|speak|spoken|written|verbal|\b[abc][12]\b|command of|business[- ]level|"
-            r"mother tongue|working knowledge|idioma|nivel|fluid|nativ|dominio|hablad|escrit|biling|langue|courant|maîtrise|"
-            r"parl|écrit|sprach|fließend|kenntnisse|verhandlungssicher|muttersprach|wort und schrift|fluente|lingua|"
-            r"conoscenza|taal|vloeiend|beheersing|\blevel\b")
+LANG_CUE = (
+    r"fluen|native|bilingual|proficien|language|speak|spoken|written|verbal|\b[abc][12]\b|command of|business[- ]level|"
+    r"mother tongue|working knowledge|idioma|nivel|fluid|nativ|dominio|hablad|escrit|biling|langue|courant|maîtrise|"
+    r"parl|écrit|sprach|fließend|kenntnisse|verhandlungssicher|muttersprach|wort und schrift|fluente|lingua|"
+    r"conoscenza|taal|vloeiend|beheersing|\blevel\b"
+)
 
 # (label, family, regex). A family groups tools that stand in for each other: having one makes the others "close".
 # Plain text matches in any case; labels in CASED need their capital letter (Excel the program, not "excel at").
 SKILLS = [
     ("Excel", "sheets", r"(?:MS |Microsoft )?Excel(?! (?:in|at)\b)|spreadsheets?|Google Sheets|hojas de cálculo"),
     ("PowerPoint", "slides", r"power ?point|google slides|keynote"),
-    ("Microsoft Office", "office", r"(?:ms|microsoft) ?office|office 365|microsoft 365|office suite|paquete office|ofimátic\w+|pack office|ms-office\w*|google workspace|g suite"),
-    ("Power BI", "bi", r"power ?bi"), ("Tableau", "bi", r"tableau"), ("Looker", "bi", r"looker(?: studio)?|data studio"),
-    ("Qlik", "bi", r"qlik\w*"), ("Metabase", "bi", r"metabase"),
+    (
+        "Microsoft Office",
+        "office",
+        r"(?:ms|microsoft) ?office|office 365|microsoft 365|office suite|paquete office|ofimátic\w+|pack office|ms-office\w*|google workspace|g suite",
+    ),
+    ("Power BI", "bi", r"power ?bi"),
+    ("Tableau", "bi", r"tableau"),
+    ("Looker", "bi", r"looker(?: studio)?|data studio"),
+    ("Qlik", "bi", r"qlik\w*"),
+    ("Metabase", "bi", r"metabase"),
     ("BI tools", "bi", r"bi tools?|business intelligence|data visuali[sz]ation|visualización de datos|dashboard\w*|cuadros de mando"),
-    ("SQL", "sql", r"(?:my|postgre|t-|pl/)?sql"), ("Python", "code_data", r"python"), ("R", "code_data", r"R(?![&'’.+-])"),
-    ("dbt", "data_eng", r"dbt"), ("Snowflake", "warehouse", r"snowflake(?! schema)"), ("BigQuery", "warehouse", r"big ?query"),
-    ("Databricks", "warehouse", r"databricks"), ("Airflow", "data_eng", r"airflow"), ("Spark", "data_eng", r"(?:py|apache )?spark"),
+    ("SQL", "sql", r"(?:my|postgre|t-|pl/)?sql"),
+    ("Python", "code_data", r"python"),
+    ("R", "code_data", r"R(?![&'’.+-])"),
+    ("dbt", "data_eng", r"dbt"),
+    ("Snowflake", "warehouse", r"snowflake(?! schema)"),
+    ("BigQuery", "warehouse", r"big ?query"),
+    ("Databricks", "warehouse", r"databricks"),
+    ("Airflow", "data_eng", r"airflow"),
+    ("Spark", "data_eng", r"(?:py|apache )?spark"),
     ("ETL", "data_eng", r"etl|elt|data pipelines?"),
-    ("Data analysis", "analysis", r"data[- ]analy\w+|analy[sz]ing data|data and business analysis|análisis de datos|analyse de données|datenanaly\w+|analisi dei dati"),
+    (
+        "Data analysis",
+        "analysis",
+        r"data[- ]analy\w+|analy[sz]ing data|data and business analysis|análisis de datos|analyse de données|datenanaly\w+|analisi dei dati",
+    ),
     ("Statistics", "analysis", r"statistic\w*|estadístic\w*|econometrics?"),
     ("Machine learning", "ml", r"machine learning|aprendizaje automático|scikit-learn|tensorflow|pytorch"),
-    ("Workflow automation", "auto", r"power automate|zapier|n8n|make\.com|rpa|uipath|workflow automations?|process automation|automation tools?|automatización de procesos"),
-    ("Salesforce", "crm", r"salesforce|sfdc"), ("HubSpot", "crm", r"hubspot"), ("Pipedrive", "crm", r"pipedrive"),
-    ("Dynamics 365", "crm", r"dynamics (?:365|crm|nav)|(?:ms|microsoft) dynamics"), ("CRM", "crm", r"crms?(?: systems?| tools?)?"),
-    ("SAP", "erp", r"sap(?: \w*hana)?"), ("NetSuite", "erp", r"netsuite"), ("Oracle", "erp", r"oracle"), ("ERP", "erp", r"erps?"),
-    ("Jira", "pm_tool", r"jira|confluence"), ("Notion", "pm_tool", r"notion"), ("Asana", "pm_tool", r"asana|trello|monday\.com|clickup"),
-    ("Agile / Scrum", "agile", r"agile (?:/ ?scrum|method\w*|framework\w*|teams?|development|ways|practices|environments?|working|delivery|projects?|principles)|scrum|kanban|metodolog\w+ [aá]gil\w*"),
+    (
+        "Workflow automation",
+        "auto",
+        r"power automate|zapier|n8n|make\.com|rpa|uipath|workflow automations?|process automation|automation tools?|automatización de procesos",
+    ),
+    ("Salesforce", "crm", r"salesforce|sfdc"),
+    ("HubSpot", "crm", r"hubspot"),
+    ("Pipedrive", "crm", r"pipedrive"),
+    ("Dynamics 365", "crm", r"dynamics (?:365|crm|nav)|(?:ms|microsoft) dynamics"),
+    ("CRM", "crm", r"crms?(?: systems?| tools?)?"),
+    ("SAP", "erp", r"sap(?: \w*hana)?"),
+    ("NetSuite", "erp", r"netsuite"),
+    ("Oracle", "erp", r"oracle"),
+    ("ERP", "erp", r"erps?"),
+    ("Jira", "pm_tool", r"jira|confluence"),
+    ("Notion", "pm_tool", r"notion"),
+    ("Asana", "pm_tool", r"asana|trello|monday\.com|clickup"),
+    (
+        "Agile / Scrum",
+        "agile",
+        r"agile (?:/ ?scrum|method\w*|framework\w*|teams?|development|ways|practices|environments?|working|delivery|projects?|principles)|scrum|kanban|metodolog\w+ [aá]gil\w*",
+    ),
     ("Project management", "pm", r"project[- ]management|managing projects|gestión de proyectos|gestion de projets?|projektmanagement|pmp|prince2"),
     ("Lean / Six Sigma", "lean", r"six sigma|lean manufacturing|lean management|kaizen"),
-    ("Supply chain / logistics", "supply", r"supply chain|logistics|logística|logistique|logistik|procurement|(?<!data )warehousing|warehouse (?:management|operations|experience)|inventory management"),
+    (
+        "Supply chain / logistics",
+        "supply",
+        r"supply chain|logistics|logística|logistique|logistik|procurement|(?<!data )warehousing|warehouse (?:management|operations|experience)|inventory management",
+    ),
     ("Financial modelling", "finance", r"financial model\w*|modelización financiera|valuation|dcf"),
-    ("Accounting", "accounting", r"accounting(?! (?:system|software|tool|package)s?)|contabilidad|comptabilité|buchhaltung|contabilità|bookkeeping|ifrs|gaap|month-end clos\w+"),
-    ("Audit", "accounting", r"(?:external|internal|financial|statutory|senior) audit\w*|auditing|audit (?:experience|firm)|auditoría"), ("Tax", "accounting", r"tax(?:ation)?|fiscalidad|steuerrecht"),
+    (
+        "Accounting",
+        "accounting",
+        r"accounting(?! (?:system|software|tool|package)s?)|contabilidad|comptabilité|buchhaltung|contabilità|bookkeeping|ifrs|gaap|month-end clos\w+",
+    ),
+    ("Audit", "accounting", r"(?:external|internal|financial|statutory|senior) audit\w*|auditing|audit (?:experience|firm)|auditoría"),
+    ("Tax", "accounting", r"tax(?:ation)?|fiscalidad|steuerrecht"),
     ("Budgeting / forecasting", "finance", r"budgeting|(?<!production )(?<!demand )forecasting|fp&a|presupuest\w+"),
     ("ACCA / CPA / CFA", "fin_cert", r"acca|cpa|cfa|cima"),
-    ("Sales experience", "sales", r"(?:b2b |saas |inside |direct |consultative )?sales (?:experience|role|background|environment)|experience (?:in|with) (?:b2b |saas |direct )?(?:sales|selling)(?! (?:tools?|data|teams?|operations|ops))|cold[- ]calling|prospecting|lead generation|experiencia (?:en ventas|comercial)|vertriebserfahrung|expérience commerciale"),
+    (
+        "Sales experience",
+        "sales",
+        r"(?:b2b |saas |inside |direct |consultative )?sales (?:experience|role|background|environment)|experience (?:in|with) (?:b2b |saas |direct )?(?:sales|selling)(?! (?:tools?|data|teams?|operations|ops))|cold[- ]calling|prospecting|lead generation|experiencia (?:en ventas|comercial)|vertriebserfahrung|expérience commerciale",
+    ),
     ("Account management", "sales", r"account management|key accounts?|customer success|gestión de cuentas"),
     ("Customer service", "service", r"customer (?:service|support|care)|atención al cliente|service client|kundenservice|kundenbetreuung"),
     ("Consulting", "consulting", r"(?:strategy |management )?consult(?:ing|ancy|oría)|consultor[ia]?|beratung"),
     ("Digital marketing", "marketing", r"digital marketing|marketing digital|google ads|meta ads|ppc|paid (?:media|social|search)|performance marketing"),
-    ("SEO", "marketing", r"seo|sem"), ("Google Analytics", "web_an", r"google analytics|ga4"),
+    ("SEO", "marketing", r"seo|sem"),
+    ("Google Analytics", "web_an", r"google analytics|ga4"),
     ("Social media", "marketing", r"social media|redes sociales|community management"),
     ("Content / copywriting", "content", r"copywriting|content (?:creation|marketing|writing)|redacción"),
     ("Market research", "research", r"market research|estudios? de mercado|investigación de mercados?|competitive analysis"),
-    ("Figma", "design", r"figma"), ("Adobe Creative Suite", "design", r"photoshop|illustrator|indesign|adobe (?:creative|cc)\w*|premiere"),
+    ("Figma", "design", r"figma"),
+    ("Adobe Creative Suite", "design", r"photoshop|illustrator|indesign|adobe (?:creative|cc)\w*|premiere"),
     ("UX design", "ux", r"ux(?:/ui)?(?!-friendly)|user research|user experience design|wireframes?"),
     ("AutoCAD / CAD", "cad", r"auto ?cad|solidworks|catia|revit|cad"),
     ("Recruitment", "hr", r"recruit(?:ment|ing) experience|talent acquisition|selección de personal|experience in (?:recruitment|hr)"),
-    ("Payroll", "hr", r"payroll|nóminas?|lohnabrechnung"), ("Labour law", "law", r"labou?r law|employment law|derecho laboral|arbeitsrecht"),
+    ("Payroll", "hr", r"payroll|nóminas?|lohnabrechnung"),
+    ("Labour law", "law", r"labou?r law|employment law|derecho laboral|arbeitsrecht"),
     ("GDPR / compliance", "law", r"gdpr|rgpd|regulatory compliance|compliance (?:experience|frameworks?|regulations?|officer)|kyc|aml"),
     ("Contract law", "law", r"contract (?:law|drafting|negotiation)|commercial law"),
-    ("Git", "git", r"git(?:hub|lab)?"), ("JavaScript / TypeScript", "web", r"javascript|typescript|node\.?js"),
+    ("Git", "git", r"git(?:hub|lab)?"),
+    ("JavaScript / TypeScript", "web", r"javascript|typescript|node\.?js"),
     ("React / front-end", "web", r"react(?:\.?js)?|vue(?:\.?js)?|angular|html5?|css3?"),
-    ("Java", "backend", r"java"), ("Kotlin", "backend", r"kotlin"), ("C++", "sys", r"c\+\+"), ("C# / .NET", "backend", r"c#|\.net"),
-    ("Go", "backend", r"Go(?:lang)?(?=[,/;)]| (?:or|and|programming|services)\b)|Golang"), ("Rust", "sys", r"Rust"), ("PHP", "backend", r"php|laravel"), ("Ruby", "backend", r"ruby(?: on rails)?"),
+    ("Java", "backend", r"java"),
+    ("Kotlin", "backend", r"kotlin"),
+    ("C++", "sys", r"c\+\+"),
+    ("C# / .NET", "backend", r"c#|\.net"),
+    ("Go", "backend", r"Go(?:lang)?(?=[,/;)]| (?:or|and|programming|services)\b)|Golang"),
+    ("Rust", "sys", r"Rust"),
+    ("PHP", "backend", r"php|laravel"),
+    ("Ruby", "backend", r"ruby(?: on rails)?"),
     ("Cloud (AWS / Azure / GCP)", "cloud", r"aws|azure|gcp|google cloud|amazon web services"),
-    ("Docker / Kubernetes", "devops", r"docker|kubernetes|k8s"), ("Terraform", "devops", r"terraform"), ("CI/CD", "devops", r"ci/cd|jenkins"),
-    ("Linux", "linux", r"linux|unix"), ("APIs", "api", r"(?:rest(?:ful)? )?apis?|graphql"),
+    ("Docker / Kubernetes", "devops", r"docker|kubernetes|k8s"),
+    ("Terraform", "devops", r"terraform"),
+    ("CI/CD", "devops", r"ci/cd|jenkins"),
+    ("Linux", "linux", r"linux|unix"),
+    ("APIs", "api", r"(?:rest(?:ful)? )?apis?|graphql"),
     ("LLMs / generative AI", "llm", r"llms?|generative ai|genai|prompt engineering|chatgpt|langchain"),
     ("Driving licence", "drive", r"driv(?:ing|er['’]?s?) licen[cs]e|carn[eé]t? de conducir|permis b|führerschein|patente b|rijbewijs"),
     ("Nursing registration", "nurse", r"registered nurse|nmc (?:pin|registration)|enfermer[ií]a|pflegefachkraft"),
-    ("First aid", "firstaid", r"first aid|primeros auxilios"), ("Food hygiene", "food", r"food (?:hygiene|safety)|haccp|manipulador de alimentos"),
+    ("First aid", "firstaid", r"first aid|primeros auxilios"),
+    ("Food hygiene", "food", r"food (?:hygiene|safety)|haccp|manipulador de alimentos"),
     ("Teaching qualification", "teach", r"qts|pgce|teaching (?:qualification|certificate)|tefl|celta"),
 ]
 CASED = {"Excel", "R", "Go", "Rust"}
-IMPLIES = {"Microsoft Office": ["Excel", "PowerPoint"], "Power BI": ["BI tools"], "Tableau": ["BI tools"], "Looker": ["BI tools"],
-           "Qlik": ["BI tools"], "Salesforce": ["CRM"], "HubSpot": ["CRM"], "Pipedrive": ["CRM"], "Dynamics 365": ["CRM"],
-           "SAP": ["ERP"], "NetSuite": ["ERP"], "Oracle": ["ERP"], "Statistics": ["Data analysis"], "Excel": []}
+IMPLIES = {
+    "Microsoft Office": ["Excel", "PowerPoint"],
+    "Power BI": ["BI tools"],
+    "Tableau": ["BI tools"],
+    "Looker": ["BI tools"],
+    "Qlik": ["BI tools"],
+    "Salesforce": ["CRM"],
+    "HubSpot": ["CRM"],
+    "Pipedrive": ["CRM"],
+    "Dynamics 365": ["CRM"],
+    "SAP": ["ERP"],
+    "NetSuite": ["ERP"],
+    "Oracle": ["ERP"],
+    "Statistics": ["Data analysis"],
+    "Excel": [],
+}
 SKILL_RX = [(label, fam, re.compile(r"(?<![\w&])(?:%s)(?!\w)" % rx, 0 if label in CASED else re.I)) for label, fam, rx in SKILLS]
 FAMILY = {label: fam for label, fam, _ in SKILLS}
 
-NEED_HEAD = (r"requir|we expect|also need|stand out|requisit|qualific|qualifik|looking for|buscamos|about you|who you are|you(?:'ll| will)? (?:need|bring|have)|you bring|"
-             r"we(?:'d| would) love|must[- ]have|your (?:profile|background|skills|experience)|candidate profile|profil|perfil|prerequisit|"
-             r"what it takes|to succeed|mitbring|bringst|recherch|essential|skills|imprescindible|necesitas|experience|esperamos|"
-             r"is this you\b|(?:also|you) bring|\btalent(?:s|en)\b|heb je\b|beschik je|"
-             r"criteria|jouw|wie ben jij|cosa cerchiamo|competenze|conocimientos|formación|education")
-NICE = (r"nice[- ]to[- ]have|\bplus\b|\bbonus\b|preferred|preferabl|desirable|desired|advantage|\basset\b|ideally|beneficial|optional|"
-        r"not (?:essential|required|mandatory|a must)|valorable|valorar|se valora|deseable|preferible|von vorteil|wünschenswert|idealerweise|"
-        r"\bun plus\b|un atout|idéalement|apprécié|preferibil|gradit|\bpr[eé]\b|gewenst|diferencial|welcome|helpful|\bhelps\b|\bventaja\b|valorizad|highly valued|would be great")
-OTHER_HEAD = (r"offer|ofrec|benefit|perk|why (?:join|you|work)|respons|what you(?:'ll| will) (?:do|be|own|get|learn)|you will do|your (?:role|mission|tasks|impact)|"
-              r"\brole\b|contribute|with us|join us|about (?:us|the (?:role|company|team|job))|who we are|funciones|tareas|misión|missions?\b|aufgaben|wir bieten|bieten|"
-              r"nous offrons|avantages|salary|compensation|conditions|location|how to apply|process|equal|diversity|privacy|our (?:culture|values|company)|"
-              r"sobre nosotros|über uns|company|day[- ]to[- ]day|note|beneficios|what we do|apply|scope|duties|taken|aanbod|cosa offriamo|offriamo|attività")
-NEED_LINE = (r"requir|must have|you have|you've|experience (?:in|with|of|as)|years?['’]? (?:of )?|proficien|knowledge of|familiar|fluen|degree|"
-             r"background in|strong \w+ skills|expertise|ability to|experiencia|conocimiento|dominio|titulaci|grado en|años|erfahrung|kenntnisse|"
-             r"studium|expérience|maîtrise|diplôme|esperienza|laurea|ervaring|buscamos|graduad|benötigt|sprachniveau|beheersing|achtergrond|vereist")
-NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "ten": 10,
-       "dos": 2, "tres": 3, "cinco": 5, "zwei": 2, "drei": 3, "fünf": 5, "deux": 2, "trois": 3, "cinq": 5, "twee": 2, "drie": 3, "vijf": 5}
-BOILERPLATE = (r"\brace\b|religion|equal opportunit|applicants will|without regard|convenio colectivo|have trusted|discriminat|"
-               r"^whether it's .*\bour\b|kollektivvertrag|mindestentgelt|bewerber:innen-auszug|^focus on:|\bteam is responsible for\b|^mehr infos|^more info|interest in|willing\w* to learn|years? (?:as|of being) (?:a|the) (?:leader|company)")
+NEED_HEAD = (
+    r"requir|we expect|also need|stand out|requisit|qualific|qualifik|looking for|buscamos|about you|who you are|you(?:'ll| will)? (?:need|bring|have)|you bring|"
+    r"we(?:'d| would) love|must[- ]have|your (?:profile|background|skills|experience)|candidate profile|profil|perfil|prerequisit|"
+    r"what it takes|to succeed|mitbring|bringst|recherch|essential|skills|imprescindible|necesitas|experience|esperamos|"
+    r"is this you\b|(?:also|you) bring|\btalent(?:s|en)\b|heb je\b|beschik je|"
+    r"criteria|jouw|wie ben jij|cosa cerchiamo|competenze|conocimientos|formación|education"
+)
+NICE = (
+    r"nice[- ]to[- ]have|\bplus\b|\bbonus\b|preferred|preferabl|desirable|desired|advantage|\basset\b|ideally|beneficial|optional|"
+    r"not (?:essential|required|mandatory|a must)|valorable|valorar|se valora|deseable|preferible|von vorteil|wünschenswert|idealerweise|"
+    r"\bun plus\b|un atout|idéalement|apprécié|preferibil|gradit|\bpr[eé]\b|gewenst|diferencial|welcome|helpful|\bhelps\b|\bventaja\b|valorizad|highly valued|would be great"
+)
+OTHER_HEAD = (
+    r"offer|ofrec|benefit|perk|why (?:join|you|work)|respons|what you(?:'ll| will) (?:do|be|own|get|learn)|you will do|your (?:role|mission|tasks|impact)|"
+    r"\brole\b|contribute|with us|join us|about (?:us|the (?:role|company|team|job))|who we are|funciones|tareas|misión|missions?\b|aufgaben|wir bieten|bieten|"
+    r"nous offrons|avantages|salary|compensation|conditions|location|how to apply|process|equal|diversity|privacy|our (?:culture|values|company)|"
+    r"sobre nosotros|über uns|company|day[- ]to[- ]day|note|beneficios|what we do|apply|scope|duties|taken|aanbod|cosa offriamo|offriamo|attività"
+)
+NEED_LINE = (
+    r"requir|must have|you have|you've|experience (?:in|with|of|as)|years?['’]? (?:of )?|proficien|knowledge of|familiar|fluen|degree|"
+    r"background in|strong \w+ skills|expertise|ability to|experiencia|conocimiento|dominio|titulaci|grado en|años|erfahrung|kenntnisse|"
+    r"studium|expérience|maîtrise|diplôme|esperienza|laurea|ervaring|buscamos|graduad|benötigt|sprachniveau|beheersing|achtergrond|vereist"
+)
+NUM = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "ten": 10,
+    "dos": 2,
+    "tres": 3,
+    "cinco": 5,
+    "zwei": 2,
+    "drei": 3,
+    "fünf": 5,
+    "deux": 2,
+    "trois": 3,
+    "cinq": 5,
+    "twee": 2,
+    "drie": 3,
+    "vijf": 5,
+}
+BOILERPLATE = (
+    r"\brace\b|religion|equal opportunit|applicants will|without regard|convenio colectivo|have trusted|discriminat|"
+    r"^whether it's .*\bour\b|kollektivvertrag|mindestentgelt|bewerber:innen-auszug|^focus on:|\bteam is responsible for\b|^mehr infos|^more info|interest in|willing\w* to learn|years? (?:as|of being) (?:a|the) (?:leader|company)"
+)
 # skills named in passing: "from logistics to spreadsheets", "the three of us came from sales", "here, you get to ..."
 PASSING = re.compile(r"\bfrom (?:\w+ ){1,3}to \w+", re.I)
 # a line that says one of these is about something else as a whole
-ABOUT_OTHERS = re.compile(r"\b(?:of us (?:came|come)|our (?:team|founders?) (?:came|comes?)) from\b|\byou(?:'ll| will)? get (?:access )?to\b|\byou (?:don't|do not|won't) need (?!to\b)|\beven if you(?:'ve| have)? never\b", re.I)
-YEARS = re.compile(r"(?<![\w.,])(\d{1,2}|%s)\s*(?:\+|plus)?\s*(?:(?:-|–|—|to|a|bis|tot|à|or|y)\s*(?:\d{1,2}|%s)\s*\+?\s*)?"
-                   r"(?:years?|yrs?|años?|ans|jahren?|anni|anos|jaar)\b" % ("|".join(NUM), "|".join(NUM)), re.I)
-NOT_MY_YEARS = (r"\bup to \d|\bhasta \d|founded|we have|we've|our (?:company|team)|years old|years of age|over the (?:last|past)|years in business|years of history|history of|year contract|leader in|is a (?:company|leading)|with \+\d+ years|"
-                r"fixed[- ]term|within \d|in the next|last \d|past \d|first \d|vesting|working permit|visa|residen|graduat\w+ (?:in|within)|años de edad|garantía|befristet|fixed term|annual leave|holidays?\b|continuous service|length of service|days (?:off|leave)|pension")
+ABOUT_OTHERS = re.compile(
+    r"\b(?:of us (?:came|come)|our (?:team|founders?) (?:came|comes?)) from\b|\byou(?:'ll| will)? get (?:access )?to\b|\byou (?:don't|do not|won't) need (?!to\b)|\beven if you(?:'ve| have)? never\b",
+    re.I,
+)
+YEARS = re.compile(
+    r"(?<![\w.,])(\d{1,2}|%s)\s*(?:\+|plus)?\s*(?:(?:-|–|—|to|a|bis|tot|à|or|y)\s*(?:\d{1,2}|%s)\s*\+?\s*)?"
+    r"(?:years?|yrs?|años?|ans|jahren?|anni|anos|jaar)\b" % ("|".join(NUM), "|".join(NUM)),
+    re.I,
+)
+NOT_MY_YEARS = (
+    r"\bup to \d|\bhasta \d|founded|we have|we've|our (?:company|team)|years old|years of age|over the (?:last|past)|years in business|years of history|history of|year contract|leader in|is a (?:company|leading)|with \+\d+ years|"
+    r"fixed[- ]term|within \d|in the next|last \d|past \d|first \d|vesting|working permit|visa|residen|graduat\w+ (?:in|within)|años de edad|garantía|befristet|fixed term|annual leave|holidays?\b|continuous service|length of service|days (?:off|leave)|pension"
+)
 EXP_WORD = r"experien|erfahrung|expérience|esperienz|ervaring|track record|worked|working|background|\bin (?:a|an)\b|as an?\b|\bin\b|\bof\b|\bde\b|\ben\b"
-DEGREE = [("PhD", 4, r"ph\.?d\b|doctorate|doctorado|promotion in"),
-          ("Master's degree", 3, r"master['’]s|masters\b|master (?:degree|in\b|or\b)|mestrado|(?:bachelor|grado|licence)\w*(?:['’]s)?[ /,o]+(?:r )?master|\bmsc\b|\bmba\b|máster|bac ?\+ ?5|m\.sc|diplôme d['’]ingénieur|laurea magistrale"),
-          ("Bachelor's degree", 2, r"bachelor\w*(?:['’]s)?|\bdegree\b|\bbsc\b|\bba/bs\b|b\.sc|undergraduate|university (?:education|graduate)|grado (?:en|universitario)|"
-                                   r"titulaci[oó]n universitaria|licenciatura|licenciad|diplomad|graduad[oa] en|studium|hochschulabschluss|bac ?\+ ?[34]|laurea|\bhbo\b|\bwo[- ]niveau")]
+DEGREE = [
+    ("PhD", 4, r"ph\.?d\b|doctorate|doctorado|promotion in"),
+    (
+        "Master's degree",
+        3,
+        r"master['’]s|masters\b|master (?:degree|in\b|or\b)|mestrado|(?:bachelor|grado|licence)\w*(?:['’]s)?[ /,o]+(?:r )?master|\bmsc\b|\bmba\b|máster|bac ?\+ ?5|m\.sc|diplôme d['’]ingénieur|laurea magistrale",
+    ),
+    (
+        "Bachelor's degree",
+        2,
+        r"bachelor\w*(?:['’]s)?|\bdegree\b|\bbsc\b|\bba/bs\b|b\.sc|undergraduate|university (?:education|graduate)|grado (?:en|universitario)|"
+        r"titulaci[oó]n universitaria|licenciatura|licenciad|diplomad|graduad[oa] en|studium|hochschulabschluss|bac ?\+ ?[34]|laurea|\bhbo\b|\bwo[- ]niveau",
+    ),
+]
 # short forms people write on a CV; too loose for an ad ("Scrum Master", "licence to operate")
-CV_DEGREE = [("", 3, r"\bmaster\b|\bm\.?tech\b|\bm\.?eng\b|\bm\.?a\.?(?= |,|$)|\bmagister\b|\bmestre\b|\blaurea magistrale\b|\bdipl\.-ing"),
-             ("", 2, r"\bb\.?tech\b|\bb\.?eng\b|\bb\.?com\b|\bb\.?a\.?(?= |,|$)|\bllb\b|\blicence\b|\bbacharel\w*|\bgrado\b|\blicenciatura\b")]
-RELATED = (r"related|similar|equivalent|relevant|any (?:field|discipline)|or other|comparable|quantitative|afin|similares|relacionad|vergleichbar|"
-           r"équivalent|affini|etc")
+CV_DEGREE = [
+    ("", 3, r"\bmaster\b|\bm\.?tech\b|\bm\.?eng\b|\bm\.?a\.?(?= |,|$)|\bmagister\b|\bmestre\b|\blaurea magistrale\b|\bdipl\.-ing"),
+    ("", 2, r"\bb\.?tech\b|\bb\.?eng\b|\bb\.?com\b|\bb\.?a\.?(?= |,|$)|\bllb\b|\blicence\b|\bbacharel\w*|\bgrado\b|\blicenciatura\b"),
+]
+RELATED = (
+    r"related|similar|equivalent|relevant|any (?:field|discipline)|or other|comparable|quantitative|afin|similares|relacionad|vergleichbar|"
+    r"équivalent|affini|etc"
+)
 FIELDS = {
     "business": r"business|\bade\b|administraci[oó]n|management|\bbwl\b|betriebswirt|wirtschaft|commerce|empresa|gestion|économi|gestionale",
-    "economics": r"economic|econom[ií]a|finance|finanz|volkswirt", "data": r"data|statisti|mathemat|matemátic|estadístic|analytics",
-    "computer science": r"computer science|informátic|informatik|informatique|software|\bstem\b", "engineering": r"engineer|ingenier|ingénieur|ingegner|\bstem\b",
-    "law": r"\blaw\b|derecho|\bjura\b|\bdroit\b|giurisprudenza|\blegal\b", "politics": r"politic|international relations|public policy|social sciences",
-    "marketing": r"marketing|communicat|comunicaci|journalis|periodis", "psychology / HR": r"psycholog|psicolog|human resources|recursos humanos|relaciones laborales",
-    "health": r"nursing|medicine|pharmac|biolog|enfermer|life science|chemi", "design": r"\bdesign\b|architect|arquitect", "accounting": r"accounting|contab|buchhalt",
+    "economics": r"economic|econom[ií]a|finance|finanz|volkswirt",
+    "data": r"data|statisti|mathemat|matemátic|estadístic|analytics",
+    "computer science": r"computer science|informátic|informatik|informatique|software|\bstem\b",
+    "engineering": r"engineer|ingenier|ingénieur|ingegner|\bstem\b",
+    "law": r"\blaw\b|derecho|\bjura\b|\bdroit\b|giurisprudenza|\blegal\b",
+    "politics": r"politic|international relations|public policy|social sciences",
+    "marketing": r"marketing|communicat|comunicaci|journalis|periodis",
+    "psychology / HR": r"psycholog|psicolog|human resources|recursos humanos|relaciones laborales",
+    "health": r"nursing|medicine|pharmac|biolog|enfermer|life science|chemi",
+    "design": r"\bdesign\b|architect|arquitect",
+    "accounting": r"accounting|contab|buchhalt",
     "education": r"pedagog|teaching|magisterio",
 }
-AD_LANG = {"de": r"\b(und|wir|für|mit|deine|unser|erfahrung|kenntnisse|oder|bei)\b", "nl": r"\b(jij|wij|voor|ervaring|kennis|onze|bent|werkzaamheden|een|het)\b",
-           "it": r"\b(della|sono|nella|degli|delle|siamo|esperienza|che|gli|di)\b", "pt": r"\b(você|não|para|uma|dos|nossa|experiência|em|são|com)\b",
-           "fr": r"\b(nous|vous|les|des|une|dans|notre|votre|avec|pour)\b", "es": r"\b(los|las|una|para|con|nuestro|experiencia|del|por|que)\b"}
+AD_LANG = {
+    "de": r"\b(und|wir|für|mit|deine|unser|erfahrung|kenntnisse|oder|bei)\b",
+    "nl": r"\b(jij|wij|voor|ervaring|kennis|onze|bent|werkzaamheden|een|het)\b",
+    "it": r"\b(della|sono|nella|degli|delle|siamo|esperienza|che|gli|di)\b",
+    "pt": r"\b(você|não|para|uma|dos|nossa|experiência|em|são|com)\b",
+    "fr": r"\b(nous|vous|les|des|une|dans|notre|votre|avec|pour)\b",
+    "es": r"\b(los|las|una|para|con|nuestro|experiencia|del|por|que)\b",
+}
 LANG_LABEL = {c: n.split("|")[0].title() for c, n in LANG_NAMES.items()}
 
 
 # a job someone has held says more than the words "experience in ..."
 CV_TITLES = [
-    ("Sales experience", r"\b(?:account executive|sales (?:representative|manager|executive|associate|director|consultant|development)|[sb]dr|key account manager|"
-                         r"comercial|vendedora?|ejecutiv[oa] de ventas|vertriebs\w*|commercial[e]? (?:btob|terrain|sédentaire)|venditore)\b"),
+    (
+        "Sales experience",
+        r"\b(?:account executive|sales (?:representative|manager|executive|associate|director|consultant|development)|[sb]dr|key account manager|"
+        r"comercial|vendedora?|ejecutiv[oa] de ventas|vertriebs\w*|commercial[e]? (?:btob|terrain|sédentaire)|venditore)\b",
+    ),
     ("Account management", r"\b(?:key )?account manager\b|customer success manager"),
     ("Accounting", r"\b(?:accountant|contable|contadora?|buchhalter\w*|comptable|contabile|bookkeeper)\b"),
     ("Customer service", r"\b(?:customer (?:service|support) \w+|atención (?:al público|telefónica)|receptionist|recepcionista|réceptionniste)\b"),
     ("Project management", r"\bproject manager\b|jefe de proyecto|chef de projet|projektleiter\w*|project lead"),
-    ("Recruitment", r"\b(?:recruiter|talent acquisition \w+)\b"), ("Consulting", r"\bconsultant\b|\bconsultora?\b|\bberater\w*"),
+    ("Recruitment", r"\b(?:recruiter|talent acquisition \w+)\b"),
+    ("Consulting", r"\bconsultant\b|\bconsultora?\b|\bberater\w*"),
 ]
 
 
@@ -175,6 +337,7 @@ def cv_facts(cv, profile):
                 walk(v, into)
         elif isinstance(o, str):
             into.append(re.sub(r"<[^>]+>", "", o))
+
     for s in cv.get("sections", []):
         got = []
         walk(s, got)
@@ -189,14 +352,24 @@ def cv_facts(cv, profile):
     level = max([n for _, n, rx in DEGREE + CV_DEGREE if re.search(rx, etext, re.I)] or [0])
     letters = re.findall(r"[^\W\d_]", text)
     latin = sum(c < "\u0250" for c in letters) > 0.7 * len(letters) if letters else False
-    return {"readable": latin, "skills": skills, "languages": set(profile.get("languages") or []), "years": profile.get("years_experience") or 0,
-            "degree": level, "fields": {f for f, rx in FIELDS.items() if re.search(rx, etext, re.I)}}
+    return {
+        "readable": latin,
+        "skills": skills,
+        "languages": set(profile.get("languages") or []),
+        "years": profile.get("years_experience") or 0,
+        "degree": level,
+        "fields": {f for f, rx in FIELDS.items() if re.search(rx, etext, re.I)},
+    }
 
 
 def _states_something(line):
     low = line.lower()
-    return bool(YEARS.search(low) or any(rx.search(line) for _, _, rx in SKILL_RX) or any(re.search(rx, low) for _, _, rx in DEGREE)
-                or any(re.search(r"\b(%s)\b" % n, low) for n in LANG_NAMES.values()))
+    return bool(
+        YEARS.search(low)
+        or any(rx.search(line) for _, _, rx in SKILL_RX)
+        or any(re.search(rx, low) for _, _, rx in DEGREE)
+        or any(re.search(r"\b(%s)\b" % n, low) for n in LANG_NAMES.values())
+    )
 
 
 def clauses(line, must):
@@ -210,9 +383,13 @@ def clauses(line, must):
     parts = re.split(r";\s*|\.\s+|,?\s+(?=(?:and |y |et |und )?(?:ideally|preferably|idealmente|preferiblemente|idéalement|idealerweise)\b)", line, flags=re.I)
     for p in parts:
         m = re.search(r",\s*(?:and |but |y |et |und )?(?=[^,]{2,60}$)", p)
-        if m and re.search(NICE, p[m.end():], re.I) and not re.search(NICE, p[:m.start()], re.I) \
-                and re.search(r"fluen|native|prerequisite|required|must|\byears\b|\b[bc][12]\b", p[:m.start()], re.I):
-            out += [(p[:m.start()], True), (p[m.end():], False)]
+        if (
+            m
+            and re.search(NICE, p[m.end() :], re.I)
+            and not re.search(NICE, p[: m.start()], re.I)
+            and re.search(r"fluen|native|prerequisite|required|must|\byears\b|\b[bc][12]\b", p[: m.start()], re.I)
+        ):
+            out += [(p[: m.start()], True), (p[m.end() :], False)]
         else:
             out.append((p, not re.search(NICE, p, re.I)))
     return [c for c in out if c[0].strip()]
@@ -228,27 +405,46 @@ def requirement_lines(desc):
         bullet = bool(re.match(r"[-•*·–▪✓✔➡]", s))
         s = s.strip(" -•*·–▪✓✔➡\t")
         low = s.lower()
-        head = not bullet and (len(s) < 60 and not re.search(r"[.;,]$", s) and len(s.split()) <= (12 if re.search(r"what it takes|what we.{0,9}looking for", low) else 9) or s.endswith(":") and len(s) < 110)
+        head = not bullet and (
+            len(s) < 60
+            and not re.search(r"[.;,]$", s)
+            and len(s.split()) <= (12 if re.search(r"what it takes|what we.{0,9}looking for", low) else 9)
+            or s.endswith(":")
+            and len(s) < 110
+        )
         if head and not (mode in ("need", "nice") and not s.endswith(":") and _states_something(s)):
             if re.search(NICE, low) and not re.search(r"\d", low):
-                mode = "nice"; continue
-            if re.search(OTHER_HEAD, low) and not re.search(r"requir|requisit|qualific|looking for|about you\b|we expect|also need|success|succeed|you(?:'ll| will)? (?:need|bring)", low):
-                mode = "other"; continue
+                mode = "nice"
+                continue
+            if re.search(OTHER_HEAD, low) and not re.search(
+                r"requir|requisit|qualific|looking for|about you\b|we expect|also need|success|succeed|you(?:'ll| will)? (?:need|bring)", low
+            ):
+                mode = "other"
+                continue
             if re.search(NEED_HEAD, low) and not YEARS.search(low):
-                mode = "need"; found = True; continue
+                mode = "need"
+                found = True
+                continue
             if s.endswith((":", "?")) and mode != "need":
-                mode = "other"; continue
+                mode = "other"
+                continue
         lines.append((s, mode))
     out = []
     for s, mode in lines:
-        for part in (re.split(r"(?<=[.;!])\s+(?=[A-ZÁÉÍÓÚ¿])", s) if len(s) > 120 else [s]):
+        for part in re.split(r"(?<=[.;!])\s+(?=[A-ZÁÉÍÓÚ¿])", s) if len(s) > 120 else [s]:
             low = part.lower()
             if re.search(BOILERPLATE, low):
                 continue
             cue = re.search(NEED_LINE, low)
-            strict = re.search(r"\b(required|requirement|must have|essential|imprescindible|mandatory|fluent|fluency)\b", low) or (YEARS.search(low) and re.search(r"experien", low))
+            strict = re.search(r"\b(required|requirement|must have|essential|imprescindible|mandatory|fluent|fluency)\b", low) or (
+                YEARS.search(low) and re.search(r"experien", low)
+            )
             if mode in ("need", "nice") or (not found and cue and mode != "other") or (found and strict and mode != "other"):
-                if mode is None and re.match(r"(we|our|at [A-Z]\w+|wir|unser\w*|nous|notre|somos|nuestr\w+|en [A-Z]\w+)\b", part, re.I) or re.search(r"\bis an? [^.]*(company|leader|platform|firm)", low):
+                if (
+                    mode is None
+                    and re.match(r"(we|our|at [A-Z]\w+|wir|unser\w*|nous|notre|somos|nuestr\w+|en [A-Z]\w+)\b", part, re.I)
+                    or re.search(r"\bis an? [^.]*(company|leader|platform|firm)", low)
+                ):
                     continue  # the company talking about itself
                 out.append((part, mode != "nice"))
     return out
@@ -259,8 +455,11 @@ TEAMS = re.compile(r"\b(?:teams?|équipes?|equipos?|departments?|departamentos?|
 TEAM_AFTER = re.compile(r"^[^.;:]{0,30}\b(?:teams?|departments?|stakeholders|colleagues)\b", re.I)
 WITH = re.compile(r"\b(?:with|across|alongside|between|avec|entre|con|mit|support(?:ing)?|partner\w*)\b", re.I)
 ROLE_FAMILIES = {"sales", "service", "marketing", "finance", "accounting", "supply", "hr", "law", "design", "ux"}
-SUBJECTS = re.compile(r"\b(?:physics|mathematics|maths|econometrics|economics|computer science|engineering|statistics|quantitative finance|"
-                      r"mathematik|physik|informatik|matemáticas|física|informática|estadística|mathématiques|physique|statistiques)\b", re.I)
+SUBJECTS = re.compile(
+    r"\b(?:physics|mathematics|maths|econometrics|economics|computer science|engineering|statistics|quantitative finance|"
+    r"mathematik|physik|informatik|matemáticas|física|informática|estadística|mathématiques|physique|statistiques)\b",
+    re.I,
+)
 
 
 def _named_in_passing(said, start, end, fam):
@@ -289,12 +488,24 @@ def _skill_items(line, must, facts):
         found = [f for f in found if not (f[2] in ("CRM", "BI tools", "ERP", "Microsoft Office", "ETL") and fams.count(FAMILY[f[2]]) > 1)]
     groups = []
     for f in found:
-        between = re.sub(r"and/or|y/o|e/o", "/", line[groups[-1][-1][1]:f[0]], flags=re.I) if groups else ""
-        plain_or = groups and re.fullmatch(r"[^.;:()]{0,40}", between) and "," in between and not re.search(r"\b(and|y|e|et|und|en)\b", between) \
-            and re.search(r"^(?:(?!\b(?:and|y|und|et)\b)[^.;:()])*\b(or|o|oder|ou|of)\b", line[f[0]:])
+        between = re.sub(r"and/or|y/o|e/o", "/", line[groups[-1][-1][1] : f[0]], flags=re.I) if groups else ""
+        plain_or = (
+            groups
+            and re.fullmatch(r"[^.;:()]{0,40}", between)
+            and "," in between
+            and not re.search(r"\b(and|y|e|et|und|en)\b", between)
+            and re.search(r"^(?:(?!\b(?:and|y|und|et)\b)[^.;:()])*\b(or|o|oder|ou|of)\b", line[f[0] :])
+        )
         same = groups and FAMILY[groups[-1][-1][2]] == FAMILY[f[2]]
-        either = groups and (plain_or or re.search(r"\b(or|o|oder|ou|of)\b|/", between) and len(between) < 40 and not re.search(r"\b(and|y|und|et)\b", between)
-                             or same and len(between) < 25 and re.search(r"such as|e\.g|like|como|similar|\bor\b|etc|\(|z\.b|/", line, re.I))
+        either = groups and (
+            plain_or
+            or re.search(r"\b(or|o|oder|ou|of)\b|/", between)
+            and len(between) < 40
+            and not re.search(r"\b(and|y|und|et)\b", between)
+            or same
+            and len(between) < 25
+            and re.search(r"such as|e\.g|like|como|similar|\bor\b|etc|\(|z\.b|/", line, re.I)
+        )
         if either:
             groups[-1].append(f)
         else:
@@ -316,8 +527,12 @@ def _skill_items(line, must, facts):
 
 def _line_items(line, must, facts, company=""):
     """Items in one ad line; every item keeps the whole line as its evidence. A company's own name is not a skill."""
-    items = [i for part, m in clauses(line, must) for i in _clause_items(part, m, facts)
-             if not (i["kind"] == "skill" and i["label"].lower() in company.lower().split())]
+    items = [
+        i
+        for part, m in clauses(line, must)
+        for i in _clause_items(part, m, facts)
+        if not (i["kind"] == "skill" and i["label"].lower() in company.lower().split())
+    ]
     for i in items:
         i["ask"] = line
     return items
@@ -329,7 +544,7 @@ def _language_groups(langs, low):
         return [[c for _, c in langs]]
     groups = []
     for n, (pos, code) in enumerate(langs):
-        between = low[langs[n - 1][0]:pos] if n else ""
+        between = low[langs[n - 1][0] : pos] if n else ""
         joined = re.search(r"\b(?:and|y|e|et|und|en|sowie|as well as|plus)\b|[&;.+]", between)
         rest = re.split(r"\b(?:and|y|et|und|sowie)\b", low[pos:])[0]
         comma_list = "," in between and re.search(r"\b(?:or|o|oder|ou|of)\b", rest)
@@ -348,15 +563,31 @@ def _clause_items(line, must, facts):
             n = NUM.get(m.group(1)) or int(m.group(1))
             if 0 < n <= 15:
                 have = facts["years"]
-                items.append({"kind": "years", "label": f"{n}+ years of experience" if n > 1 else "1+ year of experience", "years": n, "must": must,
-                              "status": "met" if n <= have else "close" if n <= have + 1 else "missing", "ask": line})
+                items.append(
+                    {
+                        "kind": "years",
+                        "label": f"{n}+ years of experience" if n > 1 else "1+ year of experience",
+                        "years": n,
+                        "must": must,
+                        "status": "met" if n <= have else "close" if n <= have + 1 else "missing",
+                        "ask": line,
+                    }
+                )
     langs = [(m.start(), c) for c, names in LANG_NAMES.items() for m in [re.search(r"\b(%s)\b" % names, low)] if m]
     sending_cv = re.search(r"\b(submit\w*|apply|application|cv|résumé|resume)\b", low) and not re.search(r"fluen|native|proficien", low)
     if langs and not sending_cv and (re.search(LANG_CUE, low) or len(line) < 45):
         for group in _language_groups(sorted(langs), low):
             hit = any(c in facts["languages"] for c in group)
-            items.append({"kind": "language", "label": " or ".join(LANG_LABEL[c] for c in group), "codes": group, "must": must,
-                          "status": "met" if hit else "missing", "ask": line})
+            items.append(
+                {
+                    "kind": "language",
+                    "label": " or ".join(LANG_LABEL[c] for c in group),
+                    "codes": group,
+                    "must": must,
+                    "status": "met" if hit else "missing",
+                    "ask": line,
+                }
+            )
     levels = [(label, n) for label, n, rx in DEGREE if re.search(rx, low)]
     if levels and not re.search(r"degree of|high degree", low):
         if len(levels) > 1 and not re.search(DEGREE[2][2].replace(r"\bdegree\b|", ""), low):
@@ -407,14 +638,25 @@ def _compare(job, facts):
                 items[key] = it
     written = ad_language(desc)
     if written and written not in facts["languages"] and not any(i["kind"] == "language" and i["must"] and written in i["codes"] for i in items.values()):
-        items[("language", LANG_LABEL[written])] = {"kind": "language", "label": LANG_LABEL[written], "codes": [written], "must": True,
-                                                     "status": "missing", "ask": f"The ad is written in {LANG_LABEL[written]}"}
+        items[("language", LANG_LABEL[written])] = {
+            "kind": "language",
+            "label": LANG_LABEL[written],
+            "codes": [written],
+            "must": True,
+            "status": "missing",
+            "ask": f"The ad is written in {LANG_LABEL[written]}",
+        }
     rows = list(items.values())
     alone = {i["label"] for i in rows if i["kind"] == "skill" and i["must"] and " or " not in i["label"]}
     rows = [i for i in rows if not (i["kind"] == "skill" and " or " in i["label"] and alone & set(i["label"].split(" or ")))]
     must = [i for i in rows if i["must"] and i["status"] != "unclear"]
-    return {"status": "ok" if len(must) >= 3 else "few", "met": sum(i["status"] == "met" for i in must), "total": len(must),
-            "items": rows, "unchecked": unchecked}
+    return {
+        "status": "ok" if len(must) >= 3 else "few",
+        "met": sum(i["status"] == "met" for i in must),
+        "total": len(must),
+        "items": rows,
+        "unchecked": unchecked,
+    }
 
 
 def rank_points(r, facts):
@@ -433,8 +675,8 @@ def digest(job, size=1800):
     desc = re.sub(r"\s+", " ", job.get("description") or "")
     if len(desc) <= size:
         return desc
-    asks = " | ".join(line for line, _ in requirement_lines(job.get("description")))[:size // 2]
-    return desc[:size - len(asks) - 20].rstrip() + (" ... REQUIREMENTS: " + asks if asks else "")
+    asks = " | ".join(line for line, _ in requirement_lines(job.get("description")))[: size // 2]
+    return desc[: size - len(asks) - 20].rstrip() + (" ... REQUIREMENTS: " + asks if asks else "")
 
 
 def job_key(j):
@@ -459,9 +701,22 @@ def attach(site_jobs, raw_jobs, facts):
     raw = {job_key(j): j for j in raw_jobs}
     for j in site_jobs:
         r = compare(raw.get(str(j.get("id"))) or {}, facts)
-        j["reqs"] = {"status": r["status"], "met": r["met"], "total": r["total"], "fit": fit_of(r) if facts.get("readable") else None, "items": [
-            {"kind": i["kind"], "label": i["label"], "must": i["must"], "status": i["status"], "ask": i["ask"] if len(i["ask"]) <= 260 else i["ask"][:257].rstrip() + "..."}
-            for i in r["items"]]}
+        j["reqs"] = {
+            "status": r["status"],
+            "met": r["met"],
+            "total": r["total"],
+            "fit": fit_of(r) if facts.get("readable") else None,
+            "items": [
+                {
+                    "kind": i["kind"],
+                    "label": i["label"],
+                    "must": i["must"],
+                    "status": i["status"],
+                    "ask": i["ask"] if len(i["ask"]) <= 260 else i["ask"][:257].rstrip() + "...",
+                }
+                for i in r["items"]
+            ],
+        }
 
 
 def doors(site, raw_jobs, facts, most=6):
@@ -490,7 +745,9 @@ def doors(site, raw_jobs, facts, most=6):
 def main():
     import sys
     from collections import Counter
+
     from common import DATA, load, profile
+
     facts = cv_facts(load(DATA / "cv_base.json", {}), profile())
     jobs = load(DATA / "raw.json", {"jobs": []})["jobs"]
     if "--job" in sys.argv:

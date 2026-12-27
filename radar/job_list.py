@@ -5,6 +5,7 @@ https://github.com/kalil0321/ats-scrapers. One copy serves every search and ever
 more" costs nothing, and what someone searches for never leaves this machine.
 A source that can't be reached keeps its last copy for up to a week.
 """
+
 import os
 import threading
 import time
@@ -16,13 +17,42 @@ FOLDER = ROOT / "shared" / "jobs"
 BASE = "https://storage.stapply.ai/jobs/v1/{}/jobs.parquet"
 # Hiring systems and employers' own sites whose ads can be read. Left out on purpose: job boards (they have their own terms) and
 # public employment services (each country has its own rules for reuse).
-SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "personio", "teamtailor", "recruitee", "workable", "phenom", "eightfold",
-           "softgarden", "join_com", "jazzhr", "talentbrew", "career_site", "bamboohr", "rippling", "breezy", "pinpoint", "rexx", "homerun",
-           "jobvite", "concludis", "dvinci", "jobtoolz", "bite", "taleo", "recruiterbox", "uber", "oracle", "successfactors",
-           "workday"]  # the biggest last
-COLUMNS = ("url, title, company, location, country_iso, is_remote, posted_at, salary_min, salary_max, salary_currency, salary_period, "
-           "employment_type")
-KEEP_DAYS = 60     # older ads are mostly forgotten ones; the ones without a date are kept, their page says if they are still open
+SOURCES = [
+    "greenhouse",
+    "lever",
+    "ashby",
+    "smartrecruiters",
+    "personio",
+    "teamtailor",
+    "recruitee",
+    "workable",
+    "phenom",
+    "eightfold",
+    "softgarden",
+    "join_com",
+    "jazzhr",
+    "talentbrew",
+    "career_site",
+    "bamboohr",
+    "rippling",
+    "breezy",
+    "pinpoint",
+    "rexx",
+    "homerun",
+    "jobvite",
+    "concludis",
+    "dvinci",
+    "jobtoolz",
+    "bite",
+    "taleo",
+    "recruiterbox",
+    "uber",
+    "oracle",
+    "successfactors",
+    "workday",
+]  # the biggest last
+COLUMNS = "url, title, company, location, country_iso, is_remote, posted_at, salary_min, salary_max, salary_currency, salary_period, employment_type"
+KEEP_DAYS = 60  # older ads are mostly forgotten ones; the ones without a date are kept, their page says if they are still open
 FRESH = 20 * 3600  # seconds before a copy is replaced
 STALE = 7 * 86400  # seconds before a copy that couldn't be replaced is no longer used
 
@@ -44,6 +74,7 @@ def files():
 
 def connect():
     import duckdb
+
     c = duckdb.connect()
     c.execute("INSTALL httpfs; LOAD httpfs; SET threads=2")
     return c
@@ -89,6 +120,7 @@ def refresh(deadline):
             copy_again(source, deadline)
         except Exception as e:  # noqa: BLE001  one broken source must not lose the others
             errors.append(f"{source}: {type(e).__name__}" + ("" if age(source) < STALE else ", left out"))
+
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(one, SOURCES))
     return errors

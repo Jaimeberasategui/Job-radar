@@ -7,6 +7,7 @@ Pick the person with `--person <slug>` (or env RADAR_PERSON). Layout:
   job-radar/people/<slug>/     cv.pdf, data/ (profile.json, cv_base.json, raw.json, top15.json, outreach.json ...),
                                site/ (the published page), output/ (PDF CVs and Outreach.md)
 """
+
 import json
 import os
 import sys
@@ -38,7 +39,7 @@ def _person():
     if "--person" in sys.argv:
         i = sys.argv.index("--person")
         slug = sys.argv[i + 1]
-        del sys.argv[i:i + 2]
+        del sys.argv[i : i + 2]
         return slug
     return os.environ.get("RADAR_PERSON")
 
@@ -64,8 +65,7 @@ def load(path, default=None):
 
 
 def save(path, obj, compact=False):
-    Path(path).write_text(json.dumps(obj, ensure_ascii=False, **({"separators": (",", ":")} if compact else {"indent": 1})),
-                          encoding="utf-8")
+    Path(path).write_text(json.dumps(obj, ensure_ascii=False, **({"separators": (",", ":")} if compact else {"indent": 1})), encoding="utf-8")
 
 
 def profile():

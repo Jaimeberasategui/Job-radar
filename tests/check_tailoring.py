@@ -11,6 +11,7 @@ there, not one pixel changed outside the edited blocks on any page, and every li
 A CV passes only if it was tailored and all of that holds. "Left as is" means the editor chose not to touch it, which
 is safe but not useful. Look at the PNGs too: the two halves should look identical except for order.
 """
+
 import json
 import re
 import sys
@@ -29,7 +30,7 @@ def light_rewrite(text):
     m = re.search(r"(\b[\w-]+(?: [\w-]+){0,3}) (and|y|et|und|e|i|και|і|та) ([\w-]+(?: [\w-]+){0,3}\b)", text)
     if not m:
         return None
-    return text[:m.start()] + f"{m.group(3)} {m.group(2)} {m.group(1)}" + text[m.end():]
+    return text[: m.start()] + f"{m.group(3)} {m.group(2)} {m.group(1)}" + text[m.end() :]
 
 
 def links(doc):
@@ -39,13 +40,13 @@ def links(doc):
 def damage(pdf, out, U, edits, orders):
     """What changed that shouldn't have: pixels outside the edited blocks, or links that moved off their words."""
     from PIL import Image, ImageChops, ImageDraw
+
     a, b, bad = fitz.open(pdf), fitz.open(out), []
     blocks = [L["items"] for k, L in U["lists"].items() if k in orders or any(i["id"] in edits for i in L["items"])]
     blocks += [[i] for i in U["items"] if i["id"] in edits]
     z = 2
     for pa, pb in zip(a, b):
-        ia, ib = [Image.frombytes("RGB", (x.width, x.height), x.samples) for x in
-                  (p.get_pixmap(matrix=fitz.Matrix(z, z), annots=False) for p in (pa, pb))]
+        ia, ib = [Image.frombytes("RGB", (x.width, x.height), x.samples) for x in (p.get_pixmap(matrix=fitz.Matrix(z, z), annots=False) for p in (pa, pb))]
         diff = ImageChops.difference(ia, ib).convert("L").point(lambda v: 255 if v > 40 else 0)
         draw = ImageDraw.Draw(diff)
         for its in blocks:
@@ -54,15 +55,21 @@ def damage(pdf, out, U, edits, orders):
                 continue
             x0 = min([l["x0"] for l in ls] + [i["marker"]["rect"].x0 for i in its if i["marker"]])
             x1 = max([l["x1"] for l in ls] + [i["right"] for i in its])
-            draw.rectangle([z * v for v in (x0 - 2, min(l["y"] - l["size"] * 1.1 for l in ls), x1 + 3,
-                                           max(l["y"] + l["size"] * 0.4 for l in ls))], fill=0)
+            draw.rectangle([z * v for v in (x0 - 2, min(l["y"] - l["size"] * 1.1 for l in ls), x1 + 3, max(l["y"] + l["size"] * 0.4 for l in ls))], fill=0)
         for its in blocks:  # the bullets themselves: same amount of ink, so same size, shape and number
             mk = [i for i in its if i["marker"] and i["page"] == pa.number]
             if mk:
-                box = (int(z * min(i["marker"]["rect"].x0 for i in mk)) - 2, int(z * (min(i["lines"][0]["y"] for i in mk) - mk[0]["size"])),
-                       int(z * min(min(i["text_x"] for i in mk) - 2, max(i["marker"]["rect"].x1 for i in mk) + 1)), int(z * (max(i["lines"][-1]["y"] for i in mk) + mk[0]["size"] * 0.4)))
-                ink = [sum(255 - v for v in m.crop(box).convert("L").getdata()) - (255 - m.convert("L").getpixel((box[0], box[1])))
-                       * (box[2] - box[0]) * (box[3] - box[1]) for m in (ia, ib)]
+                box = (
+                    int(z * min(i["marker"]["rect"].x0 for i in mk)) - 2,
+                    int(z * (min(i["lines"][0]["y"] for i in mk) - mk[0]["size"])),
+                    int(z * min(min(i["text_x"] for i in mk) - 2, max(i["marker"]["rect"].x1 for i in mk) + 1)),
+                    int(z * (max(i["lines"][-1]["y"] for i in mk) + mk[0]["size"] * 0.4)),
+                )
+                ink = [
+                    sum(255 - v for v in m.crop(box).convert("L").getdata())
+                    - (255 - m.convert("L").getpixel((box[0], box[1]))) * (box[2] - box[0]) * (box[3] - box[1])
+                    for m in (ia, ib)
+                ]
                 if abs(ink[0] - ink[1]) > 0.12 * abs(ink[0]):
                     bad.append(f"bullets look different near '{mk[0]['text'][:25]}' (ink {ink[0]} -> {ink[1]})")
         if diff.getbbox():
@@ -83,7 +90,7 @@ def run(pdf):
         parts = [p for p in re.split(SEP_RX, r["text"]) if p.strip()]
         if len(parts) >= 4 and len(r["text"]) < 200 and ":" not in r["text"][:2]:
             lead = re.match(r"^[^:|·]{1,20}:\s*", r["text"])
-            body = r["text"][lead.end():] if lead else r["text"]
+            body = r["text"][lead.end() :] if lead else r["text"]
             sep = " | " if "|" in body else " · " if "·" in body else ", "
             items = [p.strip() for p in re.split(SEP_RX, body) if p.strip()]
             edits.append({"id": r["id"], "text": (lead.group(0) if lead else "") + sep.join(reversed(items))})
@@ -98,12 +105,17 @@ def run(pdf):
     bad = damage(pdf, out, U, kept_e, kept_o) if ok else []
     status = "BROKEN " if bad else "OK     " if ok else "as is  "
     why = why + bad
-    print(f"{status} {Path(pdf).stem:16} lists reordered {len(kept_o)}/{len(orders)}, edits {len(kept_e)}/{len(edits)}"
-          + (f" | {'; '.join(notes + why)}" if notes or why else ""))
+    print(
+        f"{status} {Path(pdf).stem:16} lists reordered {len(kept_o)}/{len(orders)}, edits {len(kept_e)}/{len(edits)}"
+        + (f" | {'; '.join(notes + why)}" if notes or why else "")
+    )
     if ok:
         from PIL import Image
-        pairs = [[Image.frombytes("RGB", (x.width, x.height), x.samples) for x in (p.get_pixmap(dpi=90), q.get_pixmap(dpi=90))]
-                 for p, q in zip(fitz.open(pdf), fitz.open(out))]
+
+        pairs = [
+            [Image.frombytes("RGB", (x.width, x.height), x.samples) for x in (p.get_pixmap(dpi=90), q.get_pixmap(dpi=90))]
+            for p, q in zip(fitz.open(pdf), fitz.open(out))
+        ]
         w, h = pairs[0][0].size
         c = Image.new("RGB", (w * 2 + 12, (h + 12) * len(pairs)), "gray")
         for n, (ia, ib) in enumerate(pairs):

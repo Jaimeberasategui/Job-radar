@@ -6,6 +6,7 @@ RADAR_CONTACTS=1  look up people to write to. That is personal data about people
 
 RADAR_PLAN=free   show only the first FREE_JOBS roles of each search, the way a free account would see it. No payment is built.
 """
+
 import os
 import shutil
 from pathlib import Path

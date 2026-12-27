@@ -6,24 +6,73 @@ Writes site/geo/europe.json, site/geo/spain.json, site/geo/r<CCAA>.json (municip
 autonomous community) and data/munis.json (municipality gazetteer for geocoding).
 Each view file: {w, h, lon0, lat0, k, shapes: [{id, name, d, cx, cy}]}; x = (lon-lon0)*k*cos(lat0), y = (lat0-lat)*k.
 """
+
 import json
 import math
 import sys
 from pathlib import Path
 
-from shapely.geometry import MultiPolygon, Polygon, shape
+from shapely.geometry import MultiPolygon, Polygon
 from shapely.ops import unary_union
 
 sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 HERE = Path(__file__).resolve().parent.parent / "shared"
 GEO = HERE / "assets" / "geo"
 # INE province code -> autonomous community code
-PROV = {"04": "01", "11": "01", "14": "01", "18": "01", "21": "01", "23": "01", "29": "01", "41": "01",
-        "22": "02", "44": "02", "50": "02", "33": "03", "07": "04", "35": "05", "38": "05", "39": "06",
-        "05": "07", "09": "07", "24": "07", "34": "07", "37": "07", "40": "07", "42": "07", "47": "07", "49": "07",
-        "02": "08", "13": "08", "16": "08", "19": "08", "45": "08", "08": "09", "17": "09", "25": "09", "43": "09",
-        "03": "10", "12": "10", "46": "10", "06": "11", "10": "11", "15": "12", "27": "12", "32": "12", "36": "12",
-        "28": "13", "30": "14", "31": "15", "01": "16", "48": "16", "20": "16", "26": "17", "51": "18", "52": "19"}
+PROV = {
+    "04": "01",
+    "11": "01",
+    "14": "01",
+    "18": "01",
+    "21": "01",
+    "23": "01",
+    "29": "01",
+    "41": "01",
+    "22": "02",
+    "44": "02",
+    "50": "02",
+    "33": "03",
+    "07": "04",
+    "35": "05",
+    "38": "05",
+    "39": "06",
+    "05": "07",
+    "09": "07",
+    "24": "07",
+    "34": "07",
+    "37": "07",
+    "40": "07",
+    "42": "07",
+    "47": "07",
+    "49": "07",
+    "02": "08",
+    "13": "08",
+    "16": "08",
+    "19": "08",
+    "45": "08",
+    "08": "09",
+    "17": "09",
+    "25": "09",
+    "43": "09",
+    "03": "10",
+    "12": "10",
+    "46": "10",
+    "06": "11",
+    "10": "11",
+    "15": "12",
+    "27": "12",
+    "32": "12",
+    "36": "12",
+    "28": "13",
+    "30": "14",
+    "31": "15",
+    "01": "16",
+    "48": "16",
+    "20": "16",
+    "26": "17",
+    "51": "18",
+    "52": "19",
+}
 CANARY_SHIFT = (5.5, 7.5)  # inset: move the Canaries north-east, next to the peninsula
 
 
@@ -35,7 +84,8 @@ def decode(topo, obj):
         pts = []
         for p in a:
             if tr:
-                x += p[0]; y += p[1]
+                x += p[0]
+                y += p[1]
                 pts.append((x * tr["scale"][0] + tr["translate"][0], y * tr["scale"][1] + tr["translate"][1]))
             else:
                 pts.append(tuple(p))
@@ -99,6 +149,7 @@ def view(items, w, pad=12, tol_px=0.6, shift=None):
 
 def shift_canary(items):
     from shapely.affinity import translate
+
     out = []
     for i, n, g in items:
         polys = g.geoms if isinstance(g, MultiPolygon) else [g]
@@ -131,6 +182,7 @@ def main(es_dir, w_dir):
     (HERE / "munis.json").write_text(json.dumps(gaz, ensure_ascii=False), encoding="utf-8")
     w = json.loads((Path(w_dir) / "countries-50m.json").read_text(encoding="utf-8"))
     from shapely.geometry import box
+
     clip = box(-11.5, 34.5, 31, 60.5)
     eu = []
     for i, n, g in decode(w, "countries"):

@@ -1,4 +1,5 @@
 """People to reach out to, undoing CV changes, and updating a CV. No network, no Claude, no spend: python tests/test_people_and_cv_edits.py"""
+
 import contextlib
 import io
 import json
@@ -18,8 +19,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / "engine")]
 argv, sys.argv = sys.argv, [sys.argv[0], "--person", "example"]  # cv_render reads whose folder to use on import
 import cv_render  # noqa: E402
 import cvdoc  # noqa: E402
+
 sys.argv = argv
-from radar import app, llm, people  # noqa: E402
+from radar import app, people  # noqa: E402
 
 PERSONAL = {"RADAR_CONTACTS": "1", "RADAR_LINKEDIN": "1"}  # both are off unless someone turns them on for themselves
 
@@ -28,16 +30,30 @@ PICK = {"id": "j1", "company": "Acme", "title": "Analyst", "domain": "acme.com",
 
 
 def row(name, site, start, past=(), url="https://www.linkedin.com/in/x"):
-    return {"crustdata_person_id": name, "basic_profile": {"name": name, "location": {"country": "Spain"}},
-            "social_handles": {"professional_network_identifier": {"profile_url": url}},
-            "experience": {"employment_details": {"current": [{"name": site.split(".")[0], "title": "Analyst", "company_website": site,
-                                                              "start_date": start}], "past": list(past)}}}
+    return {
+        "crustdata_person_id": name,
+        "basic_profile": {"name": name, "location": {"country": "Spain"}},
+        "social_handles": {"professional_network_identifier": {"profile_url": url}},
+        "experience": {
+            "employment_details": {
+                "current": [{"name": site.split(".")[0], "title": "Analyst", "company_website": site, "start_date": start}],
+                "past": list(past),
+            }
+        },
+    }
 
 
 def mate(name, title, place="Madrid, Spain", site="acme.com", url=None):
     first, last = name.split()
-    return {"emp_id": name, "first_name": first, "last_name": last, "title": title, "employee_linkedin": url or f"https://www.linkedin.com/in/{first}",
-            "company_url": site, "locality": place}
+    return {
+        "emp_id": name,
+        "first_name": first,
+        "last_name": last,
+        "title": title,
+        "employee_linkedin": url or f"https://www.linkedin.com/in/{first}",
+        "company_url": site,
+        "locality": place,
+    }
 
 
 def dump(path, doc):
@@ -60,7 +76,8 @@ class WhoIsFound(unittest.TestCase):
             kind = "joined" if "acme.com" in json.dumps(body) else "similar" if "peer.com" in json.dumps(body) else "role"
             self.asked.append(kind)
             rows = answer.get(kind, [])
-            return {"profiles": rows}, .009 * len(rows), {}
+            return {"profiles": rows}, 0.009 * len(rows), {}
+
         return people.find_for(pick, TODAY, call, people.Budget(usd))
 
     def test_recent_joiners_come_first(self):
@@ -80,7 +97,7 @@ class WhoIsFound(unittest.TestCase):
         self.assertEqual(self.look({"role": [row("Ana", "acme.com", "2026-02-01")]})[0], "none")
 
     def test_the_spending_limit_stops_the_search_before_it_is_passed(self):
-        self.assertEqual(self.look({}, usd=.01), (None, []))
+        self.assertEqual(self.look({}, usd=0.01), (None, []))
         self.assertEqual(self.asked, ["colleague", "hiring", "near"])  # only the free ones
 
     def test_an_empty_balance_still_finds_people_who_work_there(self):
@@ -100,12 +117,26 @@ class WhoIsFound(unittest.TestCase):
         self.assertEqual(self.look({"colleague": [mate("Re Cr", "Analyst Recruitment")]})[0], "none")
 
     def test_colleagues_near_the_role_and_country_come_first(self):
-        _, found = self.look({"colleague": [mate("Vi Pe", "VP Analytics"), mate("Al Fr", "Analyst", "Paris, France"), mate("Es Pa", "Analyst"), mate("Ex On", "Former Analyst"),
-                                            mate("No Co", "Analyst", site="other.com"), mate("No Li", "Analyst", url="https://evil.com/in/x")]})
+        _, found = self.look(
+            {
+                "colleague": [
+                    mate("Vi Pe", "VP Analytics"),
+                    mate("Al Fr", "Analyst", "Paris, France"),
+                    mate("Es Pa", "Analyst"),
+                    mate("Ex On", "Former Analyst"),
+                    mate("No Co", "Analyst", site="other.com"),
+                    mate("No Li", "Analyst", url="https://evil.com/in/x"),
+                ]
+            }
+        )
         self.assertEqual([p["name"] for p in found], ["Es Pa", "Al Fr"])
 
     def test_job_titles_without_claude(self):
-        for title, want in (("Junior Product Manager", "Product Manager"), ("Operations Analyst – Global Merchandising", "Operations Analyst"), ("Graduate Programme 2027: Strategy", "Programme 2027")):
+        for title, want in (
+            ("Junior Product Manager", "Product Manager"),
+            ("Operations Analyst – Global Merchandising", "Operations Analyst"),
+            ("Graduate Programme 2027: Strategy", "Programme 2027"),
+        ):
             self.assertEqual(people.plain_titles(title), [want])
 
 
@@ -120,6 +151,7 @@ class Email(unittest.TestCase):
         def call(*a):
             self.calls.append(a)
             return res, 0, {}
+
         return people.find_email(self.d, "j1", "a", call=call, **k)
 
     def test_verified_only_when_the_source_says_so(self):
@@ -129,9 +161,11 @@ class Email(unittest.TestCase):
         self.assertFalse(self.find({"output": {"email": "ana@acme.com", "verified": False}})["email_valid"])
 
     def test_paid_sources_wait_for_a_yes(self):
-        miss = {"output": {"email": None}, "_treg": {"stopped_before": {"estimated_cost_usd": .0195},
-                                                     "paid_retry": {"headers": {"X-Treg-Route-Exclude": "a,b"}}}}
-        self.assertEqual(self.find(miss)["email_paid"], .0195)
+        miss = {
+            "output": {"email": None},
+            "_treg": {"stopped_before": {"estimated_cost_usd": 0.0195}, "paid_retry": {"headers": {"X-Treg-Route-Exclude": "a,b"}}},
+        }
+        self.assertEqual(self.find(miss)["email_paid"], 0.0195)
         self.assertTrue(self.calls[0][0].endswith(":free"))
         self.find(miss)
         self.assertEqual(self.calls, [])  # asking again without the yes costs nothing
@@ -158,9 +192,20 @@ class UndoChanges(unittest.TestCase):
         long = next(i for i in self.U["items"] if len(i["text"].split()) > 8 and i["id"] not in ids)
         words = long["text"].split()
         self.edit, self.list = long["id"], lid
-        self.t = {"id": "j", "bucket": "spain", "rank": 1, "company": "Acme", "title": "Analyst", "tailor": True, "tailoring": {
-            "pdf_edits": {long["id"]: " ".join(words[:-2] + [words[-1]])}, "pdf_orders": {lid: ids[::-1]},
-            "pdf_before": {long["id"]: long["text"]}, "pdf_why": {long["id"]: "Shorter."}}}
+        self.t = {
+            "id": "j",
+            "bucket": "spain",
+            "rank": 1,
+            "company": "Acme",
+            "title": "Analyst",
+            "tailor": True,
+            "tailoring": {
+                "pdf_edits": {long["id"]: " ".join(words[:-2] + [words[-1]])},
+                "pdf_orders": {lid: ids[::-1]},
+                "pdf_before": {long["id"]: long["text"]},
+                "pdf_why": {long["id"]: "Shorter."},
+            },
+        }
 
     def make(self, off):
         self.t["off"] = off
@@ -182,7 +227,8 @@ class UndoChanges(unittest.TestCase):
     def test_the_download_has_no_highlights(self):
         self.make([])
         import fitz
-        fills = lambda f: sum(1 for p in fitz.open(f) for d in p.get_drawings() if d.get("fill") and abs(d["fill"][2] - .2) < .02 and d["fill"][0] > .98)  # noqa: E731
+
+        fills = lambda f: sum(1 for p in fitz.open(f) for d in p.get_drawings() if d.get("fill") and abs(d["fill"][2] - 0.2) < 0.02 and d["fill"][0] > 0.98)  # noqa: E731
         self.assertEqual(fills(self.d / "CVDIR" / "spain-1-Acme.pdf"), 0)
         self.assertGreater(fills(self.d / "CVDIR" / "spain-1-Acme-marked.pdf"), 0)
 
@@ -197,7 +243,12 @@ class Api(unittest.TestCase):
         dump(z / "data/cv_base.json", {"name": "old"})
         (z / "cv.pdf").write_bytes(b"%PDF old")
         self.start = mock.Mock()
-        for p in (mock.patch.object(app, "PEOPLE", self.d), mock.patch.object(app, "start", self.start), mock.patch.dict(app.JOBS, clear=True), mock.patch.dict("os.environ", PERSONAL)):
+        for p in (
+            mock.patch.object(app, "PEOPLE", self.d),
+            mock.patch.object(app, "start", self.start),
+            mock.patch.dict(app.JOBS, clear=True),
+            mock.patch.dict("os.environ", PERSONAL),
+        ):
             p.start()
             self.addCleanup(p.stop)
         srv = app.http.server.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
@@ -230,6 +281,7 @@ class Api(unittest.TestCase):
         def find(d, ids):
             self.assertEqual(ids, ["j1"])
             dump(d / "data/people.json", {"j1": {"kind": "colleague", "people": [{"id": "a"}]}})
+
         with mock.patch.object(people, "find", side_effect=find):
             code, got = self.post("people/zed", {"id": "all"})
         self.assertEqual((code, list(got["people"])), (200, ["j1"]))
@@ -249,6 +301,7 @@ class Api(unittest.TestCase):
             app.JOBS["zed"] = {"proc": mock.Mock(poll=lambda: None), "lines": lines, "kind": "run", "started": 0}
             p = app.progress("zed")
             return p["now"], len(p["done"])
+
         self.assertEqual(at("> fetch_jobs.py")[0], ["Searching LinkedIn for roles"])
         cvs, ppl = "Printing your tailored CVs", app.PEOPLE_STEP
         self.assertEqual(at("> pick the 15", "> cv_render.py", "> people who joined recently"), ([cvs, ppl], 1))
@@ -303,13 +356,14 @@ class SearchOrder(unittest.TestCase):
     """The whole search with stand-ins for every step: what may overlap does, and what needs an earlier result waits for it."""
 
     def run_it(self, fail=None, env=PERSONAL):
-        from radar import __main__ as cli, open_jobs, web_jobs
+        from radar import __main__ as cli
+
         d = Path(tempfile.mkdtemp())
         for f, doc in (("data/profile.json", {}), ("data/shortlist.json", {}), ("data/top15.json", [{"id": "j1", "rank": 1}])):
             dump(d / f, doc)
         self.log, lock = [], threading.Lock()
 
-        def step(name, result=None, secs=.05):
+        def step(name, result=None, secs=0.05):
             def go(*a, **k):
                 label = " ".join([a[0], *a[2:]]) if name == "engine" else name
                 with lock:
@@ -320,11 +374,25 @@ class SearchOrder(unittest.TestCase):
                 with lock:
                     self.log.append("end " + label)
                 return result
+
             return go
-        fakes = {"radar.__main__.pdir_of": lambda n: d, "radar.__main__.engine": step("engine"), "radar.web_jobs.enabled": lambda: True,
-                 "radar.open_jobs.enabled": lambda: True, "radar.open_jobs.fetch": step("open", {"jobs": ["x"], "errors": []}), "radar.open_jobs.add_open_jobs": step("add open"),
-                 "radar.web_jobs.fetch_pages": step("web", "pages"), "radar.web_jobs.add_web_jobs": step("add web"), "radar.steps.classify": step("classify"),
-                 "radar.steps.name_roles": lambda p: None, "radar.steps.pick": step("pick"), "radar.steps.contacts": step("contacts"), "radar.people.find": step("people"), "radar.people.picks_of": lambda p: []}
+
+        fakes = {
+            "radar.__main__.pdir_of": lambda n: d,
+            "radar.__main__.engine": step("engine"),
+            "radar.web_jobs.enabled": lambda: True,
+            "radar.open_jobs.enabled": lambda: True,
+            "radar.open_jobs.fetch": step("open", {"jobs": ["x"], "errors": []}),
+            "radar.open_jobs.add_open_jobs": step("add open"),
+            "radar.web_jobs.fetch_pages": step("web", "pages"),
+            "radar.web_jobs.add_web_jobs": step("add web"),
+            "radar.steps.classify": step("classify"),
+            "radar.steps.name_roles": lambda p: None,
+            "radar.steps.pick": step("pick"),
+            "radar.steps.contacts": step("contacts"),
+            "radar.people.find": step("people"),
+            "radar.people.picks_of": lambda p: [],
+        }
         with contextlib.ExitStack() as s:
             for k, v in fakes.items():
                 s.enter_context(mock.patch(k, v))
@@ -338,8 +406,19 @@ class SearchOrder(unittest.TestCase):
         overlap = lambda a, b: at("start " + a) < at("end " + b) and at("start " + b) < at("end " + a)  # noqa: E731
         self.assertTrue(overlap("fetch_jobs.py", "web") and overlap("fetch_jobs.py", "open"))
         self.assertTrue(overlap("cv_render.py", "people") and overlap("cv_render.py", "contacts"))
-        for first, then in (("fetch_jobs.py", "add open"), ("open", "add open"), ("add open", "add web"), ("fetch_jobs.py", "add web"), ("web", "add web"), ("add web", "build.py --candidates"), ("pick", "cv_render.py"), ("pick", "people"),
-                            ("contacts", "outreach_render.py"), ("people", "build.py"), ("cv_render.py", "build.py")):
+        for first, then in (
+            ("fetch_jobs.py", "add open"),
+            ("open", "add open"),
+            ("add open", "add web"),
+            ("fetch_jobs.py", "add web"),
+            ("web", "add web"),
+            ("add web", "build.py --candidates"),
+            ("pick", "cv_render.py"),
+            ("pick", "people"),
+            ("contacts", "outreach_render.py"),
+            ("people", "build.py"),
+            ("cv_render.py", "build.py"),
+        ):
             self.assertLess(at("end " + first), at("start " + then), f"{first} before {then}")
 
     def test_by_default_linkedin_and_people_are_never_searched(self):

@@ -2,6 +2,7 @@
 
 Add a test here whenever check_tailoring.py reports something BROKEN, before fixing it.
 """
+
 import re
 import sys
 import tempfile
@@ -99,27 +100,36 @@ class Regressions(unittest.TestCase):
     def test_nested_word_bullets_stay_separate_points(self):
         U = cv_units("us_mechanic")  # "o" sub-bullets used to be read as one paragraph and mixed together
         lists = [[i["text"] for i in L["items"]] for L in U["lists"].values()]
-        self.assertIn(["Preventive service every 25,000 miles", "Brake, clutch and transmission repair",
-                       "Roadside calls within 100 miles"], lists)
+        self.assertIn(["Preventive service every 25,000 miles", "Brake, clutch and transmission repair", "Roadside calls within 100 miles"], lists)
 
     def test_sidebar_text_does_not_split_a_list(self):
         self.assertEqual([len(L["items"]) for L in cv_units("pl_logistics")["lists"].values()], [3, 2])
 
     def test_short_lines_without_bullets_are_not_one_paragraph(self):
-        U = typed([(60, 60, "Mechanic with twelve years on trucks and heavy equipment, used to working alone on roads."),
-                   (60, 100, "Forklift operator licence class B"), (60, 114, "Commercial driver licence class A"),
-                   (60, 128, "First aid at work certificate")])
+        U = typed(
+            [
+                (60, 60, "Mechanic with twelve years on trucks and heavy equipment, used to working alone on roads."),
+                (60, 100, "Forklift operator licence class B"),
+                (60, 114, "Commercial driver licence class A"),
+                (60, 128, "First aid at work certificate"),
+            ]
+        )
         self.assertEqual(len(U["all"]), 4)
 
     def test_wrapped_paragraph_stays_one_piece(self):
-        U = typed([(60, 100, "Mechanic with twelve years on trucks and heavy equipment, used to working alone on"),
-                   (60, 114, "Road calls and to keeping clear service records for every vehicle in the whole fleet"),
-                   (60, 128, "and the depot.")])
+        U = typed(
+            [
+                (60, 100, "Mechanic with twelve years on trucks and heavy equipment, used to working alone on"),
+                (60, 114, "Road calls and to keeping clear service records for every vehicle in the whole fleet"),
+                (60, 128, "and the depot."),
+            ]
+        )
         self.assertEqual(len(U["all"]), 1)
 
     def test_point_with_sub_points_is_not_moved_away_from_them(self):
-        U = typed([(60, 100, "•  Trained new hires"), (60, 114, "•  Maintained a fleet:"), (90, 128, "•  Brakes"),
-                   (90, 142, "•  Engines"), (60, 156, "•  Cut costs")])
+        U = typed(
+            [(60, 100, "•  Trained new hires"), (60, 114, "•  Maintained a fleet:"), (90, 128, "•  Brakes"), (90, 142, "•  Engines"), (60, 156, "•  Cut costs")]
+        )
         for L in U["lists"].values():
             texts = [i["text"] for i in L["items"]]
             self.assertFalse("Maintained a fleet:" in texts and len(texts) > 1, texts)

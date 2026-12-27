@@ -5,6 +5,7 @@
 3. Otherwise the city the ad names: shared/munis.json (Spain) or shared/cities.tsv (GeoNames, CC BY 4.0).
 A city is never shown as an exact office: "precise" is only true for 1 and 2.
 """
+
 import json
 import re
 import unicodedata
@@ -36,19 +37,69 @@ COUNTRY = {norm(n): c for c, n, *_ in COUNTRIES}
 COUNTRY_NAME = {c: n for c, n, *_ in COUNTRIES} | {"NL": "Netherlands"}
 CURRENCY = {c: cur for c, _, _, cur in COUNTRIES}
 # the same city in the languages employers write it in (accents are ignored when matching)
-ALSO = [("vienna", "wien"), ("munich", "munchen", "muenchen"), ("cologne", "koln", "koeln"), ("zurich", "zuerich"), ("geneva", "geneve", "genf"),
-        ("seville", "sevilla"), ("lisbon", "lisboa"), ("milan", "milano"), ("rome", "roma"), ("turin", "torino"), ("florence", "firenze"),
-        ("brussels", "bruxelles", "brussel"), ("antwerp", "antwerpen"), ("the hague", "den haag"), ("copenhagen", "kobenhavn"),
-        ("gothenburg", "goteborg"), ("prague", "praha"), ("warsaw", "warszawa"), ("krakow", "cracow"), ("athens", "athina"),
-        ("bucharest", "bucuresti"), ("frankfurt", "frankfurt am main"), ("nuremberg", "nurnberg"), ("mexico city", "ciudad de mexico"),
-        ("a coruna", "la coruna"), ("porto", "oporto"), ("helsinki", "helsingfors"), ("san sebastian", "donostia"),
-        ("new york city", "new york", "nyc"), ("bengaluru", "bangalore"), ("gurugram", "gurgaon"), ("kyiv", "kiev"),
-        ("ho chi minh city", "saigon"), ("palma", "palma de mallorca"), ("vitoria gasteiz", "vitoria"), ("quebec", "quebec city"),
-        ("washington", "washington dc"), ("ghent", "gent", "gand"), ("bruges", "brugge"), ("basel", "basle", "bale"),
-        ("naples", "napoli"), ("genoa", "genova"), ("venice", "venezia"), ("hanover", "hannover"), ("saragossa", "zaragoza")]
+ALSO = [
+    ("vienna", "wien"),
+    ("munich", "munchen", "muenchen"),
+    ("cologne", "koln", "koeln"),
+    ("zurich", "zuerich"),
+    ("geneva", "geneve", "genf"),
+    ("seville", "sevilla"),
+    ("lisbon", "lisboa"),
+    ("milan", "milano"),
+    ("rome", "roma"),
+    ("turin", "torino"),
+    ("florence", "firenze"),
+    ("brussels", "bruxelles", "brussel"),
+    ("antwerp", "antwerpen"),
+    ("the hague", "den haag"),
+    ("copenhagen", "kobenhavn"),
+    ("gothenburg", "goteborg"),
+    ("prague", "praha"),
+    ("warsaw", "warszawa"),
+    ("krakow", "cracow"),
+    ("athens", "athina"),
+    ("bucharest", "bucuresti"),
+    ("frankfurt", "frankfurt am main"),
+    ("nuremberg", "nurnberg"),
+    ("mexico city", "ciudad de mexico"),
+    ("a coruna", "la coruna"),
+    ("porto", "oporto"),
+    ("helsinki", "helsingfors"),
+    ("san sebastian", "donostia"),
+    ("new york city", "new york", "nyc"),
+    ("bengaluru", "bangalore"),
+    ("gurugram", "gurgaon"),
+    ("kyiv", "kiev"),
+    ("ho chi minh city", "saigon"),
+    ("palma", "palma de mallorca"),
+    ("vitoria gasteiz", "vitoria"),
+    ("quebec", "quebec city"),
+    ("washington", "washington dc"),
+    ("ghent", "gent", "gand"),
+    ("bruges", "brugge"),
+    ("basel", "basle", "bale"),
+    ("naples", "napoli"),
+    ("genoa", "genova"),
+    ("venice", "venezia"),
+    ("hanover", "hannover"),
+    ("saragossa", "zaragoza"),
+]
 COUNTRY |= {"netherlands": "NL", "czech republic": "CZ"}
-NAMES = {**COUNTRY, "espana": "ES", "uk": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "usa": "US",
-         "deutschland": "DE", "italia": "IT", "osterreich": "AT", "schweiz": "CH", "nederland": "NL", "polska": "PL"}
+NAMES = {
+    **COUNTRY,
+    "espana": "ES",
+    "uk": "GB",
+    "england": "GB",
+    "scotland": "GB",
+    "wales": "GB",
+    "usa": "US",
+    "deutschland": "DE",
+    "italia": "IT",
+    "osterreich": "AT",
+    "schweiz": "CH",
+    "nederland": "NL",
+    "polska": "PL",
+}
 
 
 @lru_cache(maxsize=1)
@@ -106,6 +157,7 @@ def city(loc, code=None):
 
 def near(a, b, km=60):
     from math import cos, hypot, radians
+
     return hypot(a["lat"] - b["lat"], (a["lon"] - b["lon"]) * cos(radians(b["lat"]))) * 111 < km
 
 
@@ -126,8 +178,17 @@ def office_of(d, wanted=""):
             continue
         a = {k: v.get("name") if isinstance(v, dict) else v for k, v in a.items()}
         g = l.get("geo") if isinstance(l.get("geo"), dict) else {}
-        found.append(clean_office({"street": a.get("streetAddress"), "city": a.get("addressLocality"), "postcode": a.get("postalCode"),
-                                   "lat": g.get("latitude"), "lon": g.get("longitude")}))
+        found.append(
+            clean_office(
+                {
+                    "street": a.get("streetAddress"),
+                    "city": a.get("addressLocality"),
+                    "postcode": a.get("postalCode"),
+                    "lat": g.get("latitude"),
+                    "lon": g.get("longitude"),
+                }
+            )
+        )
     found = [f for f in found if f]
     here = [f for f in found if f.get("city") and norm(f["city"]) in norm(wanted)]
     return here[0] if here else found[0] if len(locs) == 1 and found else None
@@ -159,8 +220,15 @@ def carto(office, get=None):
     town, numbers = norm(office["city"]), re.findall(r"\d+", street)
     words = {w for w in norm(street).split() if len(w) > 3 and not w.isdigit()} - {"calle", "avenida", "avinguda", "carrer", "paseo", "plaza"}
     for c in rows if isinstance(rows, list) else []:
-        if (c.get("type") == "portal" and town and town in (norm(c.get("muni")), norm(c.get("poblacion")), *(norm(x) for x in (c.get("muni") or "").split("/")))
-                and str(c.get("portalNumber")) in numbers and words & set(norm(c.get("address")).split()) and c.get("lat") and c.get("lng")):
+        if (
+            c.get("type") == "portal"
+            and town
+            and town in (norm(c.get("muni")), norm(c.get("poblacion")), *(norm(x) for x in (c.get("muni") or "").split("/")))
+            and str(c.get("portalNumber")) in numbers
+            and words & set(norm(c.get("address")).split())
+            and c.get("lat")
+            and c.get("lng")
+        ):
             return {"lat": round(c["lat"], 6), "lon": round(c["lng"], 6)}
     return {"miss": True}
 

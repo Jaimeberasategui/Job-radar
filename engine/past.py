@@ -4,6 +4,7 @@ them here:
   people/<slug>/past/<when>/   jobs.json, cv/ and logos/ (what the results page shows), info.json (the list of picks)
                        cvs/    the PDFs under their full names, as they were in output/cv/
 """
+
 import json
 import os
 import re

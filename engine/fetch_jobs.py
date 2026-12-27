@@ -7,6 +7,7 @@ Step 1 of the pipeline:  python fetch_jobs.py --person <slug>
 
 Then the agent classifies unknown companies into data/companies.json and runs build.py.
 """
+
 import json
 import os
 import subprocess
@@ -37,9 +38,10 @@ def search(task):
         path = fh.name
     try:
         proc = subprocess.run(
-            [TREG, "--json", "call", ENDPOINT, "--data", f"@{path}",
-             "--header", f"X-Treg-Route-Max-Cost: {MAX_COST_PER_CALL}"],
-            capture_output=True, timeout=120, env={**os.environ, "TREG_NO_AUTO_UPDATE": "1"},
+            [TREG, "--json", "call", ENDPOINT, "--data", f"@{path}", "--header", f"X-Treg-Route-Max-Cost: {MAX_COST_PER_CALL}"],
+            capture_output=True,
+            timeout=120,
+            env={**os.environ, "TREG_NO_AUTO_UPDATE": "1"},
         )
     except subprocess.TimeoutExpired:
         return task, [], 0, "timeout"

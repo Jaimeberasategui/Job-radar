@@ -14,27 +14,27 @@ When the PDF has no usable text layer (a scan), the older route is used: cv_base
 "tailoring": {objective?, bullets?: {entry_id: [...]}, further_order?: [item ids], skills?: str}.
 Writes site/cv/base.html, site/cv/<bucket>-<rank>-<company>.html and PDFs in output/cv/ (Chrome, Chromium or Edge, headless; set BROWSER_BIN to choose).
 """
+
 import copy
-import shutil
 import html
 import re
+import shutil
 import subprocess
-import tempfile
 import sys
+import tempfile
 import time
 import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA, OUT, PDIR, SITE, load, save  # noqa: E402
 import cvdoc  # noqa: E402
 import past  # noqa: E402
+from common import DATA, OUT, PDIR, SITE, load, save  # noqa: E402
 
 CVDIR, PDFDIR = SITE / "cv", OUT / "cv"
 
 
 from browser import find_browser  # noqa: E402
-
 
 EDGE = find_browser()
 TEXT_SECTIONS = ("objective", "profile", "summary")
@@ -51,12 +51,12 @@ def slug(s):
 
 
 def css(st):
-    return f"""@page{{size:{st.get('page', 'A4')};margin:{st.get('margin', '10mm 13mm')}}}
+    return f"""@page{{size:{st.get("page", "A4")};margin:{st.get("margin", "10mm 13mm")}}}
 *{{box-sizing:border-box}}
-body{{margin:0;font:{st.get('size_pt', 9)}pt/{st.get('line', 1.25)} {st.get('font', 'Cambria, Georgia, serif')};color:#000;background:#fff}}
-h1{{font-size:{st.get('name_pt', 16)}pt;font-weight:700;text-align:center;margin:0;line-height:1.15}}
-.contact{{text-align:center;font-size:{st.get('contact_pt', 10)}pt;margin:1pt 0 12pt}}
-a{{color:{st.get('link', '#0462C1')}}}
+body{{margin:0;font:{st.get("size_pt", 9)}pt/{st.get("line", 1.25)} {st.get("font", "Cambria, Georgia, serif")};color:#000;background:#fff}}
+h1{{font-size:{st.get("name_pt", 16)}pt;font-weight:700;text-align:center;margin:0;line-height:1.15}}
+.contact{{text-align:center;font-size:{st.get("contact_pt", 10)}pt;margin:1pt 0 12pt}}
+a{{color:{st.get("link", "#0462C1")}}}
 h2{{font-size:1em;font-weight:700;margin:9pt 0 4pt;padding-bottom:1pt;border-bottom:.75pt solid #000}}
 p{{margin:0;text-align:justify}}
 .row{{display:flex;justify-content:space-between;gap:12pt;font-weight:700}}
@@ -97,31 +97,33 @@ def apply(base, tail):
 
 def render(cv, title):
     st = cv.get("style", {})
-    contact = " | ".join(f'<a href="{html.escape(c["href"])}">{esc(c["text"])}</a>' if c.get("href") else esc(c["text"])
-                         for c in cv["contact"])
-    out = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
-           f'<style>{css(st)}</style></head><body><div class="screen"><h1>{esc(cv["name"])}</h1><div class="contact">{contact}</div>']
+    contact = " | ".join(f'<a href="{html.escape(c["href"])}">{esc(c["text"])}</a>' if c.get("href") else esc(c["text"]) for c in cv["contact"])
+    out = [
+        f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
+        f'<style>{css(st)}</style></head><body><div class="screen"><h1>{esc(cv["name"])}</h1><div class="contact">{contact}</div>'
+    ]
     for sec in cv["sections"]:
-        out.append(f'<h2>{esc(sec["title"])}</h2>')
+        out.append(f"<h2>{esc(sec['title'])}</h2>")
         if sec["type"] == "text":
-            out.append(f'<p>{esc(sec["text"])}</p>')
+            out.append(f"<p>{esc(sec['text'])}</p>")
         elif sec["type"] == "entries":
             for e in sec["entries"]:
                 out.append(f'<div class="entry"><div class="row"><span>{esc(e["left"])}</span><span>{esc(e.get("right", ""))}</span></div>')
                 if e.get("sub"):
-                    out.append(f'<div class="sub"><span class="{e.get("sub_style", "italic")}">{esc(e["sub"])}</span>'
-                               f'<span>{esc(e.get("sub_right", ""))}</span></div>')
+                    out.append(
+                        f'<div class="sub"><span class="{e.get("sub_style", "italic")}">{esc(e["sub"])}</span><span>{esc(e.get("sub_right", ""))}</span></div>'
+                    )
                 lis = []
                 for b in e.get("bullets", []):
                     if isinstance(b, dict):
                         lis.append(f'<li class="r"><span class="rt">{esc(b.get("right", ""))}</span>{esc(b["text"])}</li>')
                     else:
                         lis.append(f"<li>{esc(b)}</li>")
-                out.append(f'<ul>{"".join(lis)}</ul></div>' if lis else "</div>")
+                out.append(f"<ul>{''.join(lis)}</ul></div>" if lis else "</div>")
         elif sec["type"] == "leads":
-            out.append('<ul class="leads">' + "".join(f'<li><b>{esc(i["lead"])}</b>{esc(i["text"])}</li>' for i in sec["items"]) + "</ul>")
+            out.append('<ul class="leads">' + "".join(f"<li><b>{esc(i['lead'])}</b>{esc(i['text'])}</li>" for i in sec["items"]) + "</ul>")
         elif sec["type"] == "labels":
-            out.append('<ul class="labels">' + "".join(f'<li><b>{esc(i["label"])}</b> {esc(i["text"])}</li>' for i in sec["items"]) + "</ul>")
+            out.append('<ul class="labels">' + "".join(f"<li><b>{esc(i['label'])}</b> {esc(i['text'])}</li>" for i in sec["items"]) + "</ul>")
     out.append("</div></body></html>")
     return "".join(out)
 
@@ -131,9 +133,19 @@ def pdf(page, target):
         return None
     if target.exists():
         target.unlink()
-    subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--user-data-dir={Path(tempfile.gettempdir()) / 'radar-cv-render'}",
-                    f"--print-to-pdf={target}", page.resolve().as_uri()], capture_output=True, timeout=120)
+    subprocess.run(
+        [
+            str(EDGE),
+            "--headless=new",
+            "--disable-gpu",
+            "--no-pdf-header-footer",
+            f"--user-data-dir={Path(tempfile.gettempdir()) / 'radar-cv-render'}",
+            f"--print-to-pdf={target}",
+            page.resolve().as_uri(),
+        ],
+        capture_output=True,
+        timeout=120,
+    )
     for _ in range(40):
         if target.exists() and target.stat().st_size > 1000:
             return target

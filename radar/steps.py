@@ -1,10 +1,11 @@
 """The judgement steps of a radar run, done with the Claude API. Each one validates the model's answer in code.
 
-  extract   cv.pdf          -> data/profile.json, data/cv_base.json   (style measured from the PDF, not guessed)
-  classify  to_classify     -> shared/companies.json                  (startup / scaleup / corporate / public / agency + domain)
-  pick      shortlist       -> data/top15.json                        (N per area, reasons, format-preserving tailoring)
-  contacts  top15           -> data/outreach.json                     (optional; public info only, drafts never sent)
+extract   cv.pdf          -> data/profile.json, data/cv_base.json   (style measured from the PDF, not guessed)
+classify  to_classify     -> shared/companies.json                  (startup / scaleup / corporate / public / agency + domain)
+pick      shortlist       -> data/top15.json                        (N per area, reasons, format-preserving tailoring)
+contacts  top15           -> data/outreach.json                     (optional; public info only, drafts never sent)
 """
+
 import collections
 import difflib
 import json
@@ -12,11 +13,9 @@ import re
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent.parent
 SHARED = ROOT / "shared"
-NO_FACTS = ("Never invent facts about the person. Use only what the CV says. If something is not in the CV, "
-            "leave it out.")
+NO_FACTS = "Never invent facts about the person. Use only what the CV says. If something is not in the CV, leave it out."
 
 
 def load(p, default=None):
@@ -40,16 +39,17 @@ arr = lambda x: {"type": "array", "items": x}  # noqa: E731
 def measure_style(pdf):
     """Page size, fonts, sizes, margins and link colour, read from the PDF itself."""
     import fitz
+
     doc = fitz.open(pdf)
     page = doc[0]
     w, h = page.rect.width, page.rect.height
-    spans = [s for b in page.get_text("dict")["blocks"] for line in b.get("lines", []) for s in line["spans"]
-             if s["text"].strip()]
+    spans = [s for b in page.get_text("dict")["blocks"] for line in b.get("lines", []) for s in line["spans"] if s["text"].strip()]
     sizes = collections.Counter(round(s["size"] * 2) / 2 for s in spans)
     body = sizes.most_common(1)[0][0]
     name = max(sizes)
-    fonts = collections.Counter(re.sub(r"[-,](Bold|Italic|BoldItalic|Regular|Light|Medium|Semibold|It|BoldIt)\b.*", "",
-                                       s["font"]).replace("MT", "").replace("PS", "") for s in spans)
+    fonts = collections.Counter(
+        re.sub(r"[-,](Bold|Italic|BoldItalic|Regular|Light|Medium|Semibold|It|BoldIt)\b.*", "", s["font"]).replace("MT", "").replace("PS", "") for s in spans
+    )
     family = fonts.most_common(1)[0][0]
     serif = any(k in family.lower() for k in ("cambria", "times", "georgia", "garamond", "serif", "book"))
     stack = f'"{family}", ' + ("Caladea, Georgia, serif" if serif else "Carlito, Arial, sans-serif")
@@ -61,24 +61,49 @@ def measure_style(pdf):
     second = sorted({round(s["bbox"][1]) for s in spans})[1:2]
     contact = next((round(s["size"] * 2) / 2 for s in spans if second and round(s["bbox"][1]) == second[0]), body)
     mm = lambda pt: round(pt / 72 * 25.4, 1)  # noqa: E731
-    return {"font": stack, "page": "Letter" if abs(w - 612) < 6 and abs(h - 792) < 6 else "A4",
-            "margin": f"{mm(max(y0 - 4, 14))}mm {mm(w - x1)}mm 8mm {mm(x0)}mm",
-            "size_pt": body, "name_pt": name, "contact_pt": contact, "line": 1.25, "link": link,
-            "pages": len(doc)}
+    return {
+        "font": stack,
+        "page": "Letter" if abs(w - 612) < 6 and abs(h - 792) < 6 else "A4",
+        "margin": f"{mm(max(y0 - 4, 14))}mm {mm(w - x1)}mm 8mm {mm(x0)}mm",
+        "size_pt": body,
+        "name_pt": name,
+        "contact_pt": contact,
+        "line": 1.25,
+        "link": link,
+        "pages": len(doc),
+    }
 
 
-CV_SCHEMA = obj({
-    "name": S,
-    "contact": arr(obj({"text": S, "href": S})),
-    "sections": arr(obj({
-        "id": S, "title": S, "type": {"type": "string", "enum": ["text", "entries", "leads", "labels"]},
-        "text": S,
-        "entries": arr(obj({"id": S, "left": S, "right": S, "sub": S, "sub_right": S,
-                            "sub_style": {"type": "string", "enum": ["bold", "bolditalic", "italic", "plain"]},
-                            "bullets": arr(obj({"text": S, "right": S}))})),
-        "items": arr(obj({"id": S, "lead": S, "label": S, "text": S})),
-    })),
-})
+CV_SCHEMA = obj(
+    {
+        "name": S,
+        "contact": arr(obj({"text": S, "href": S})),
+        "sections": arr(
+            obj(
+                {
+                    "id": S,
+                    "title": S,
+                    "type": {"type": "string", "enum": ["text", "entries", "leads", "labels"]},
+                    "text": S,
+                    "entries": arr(
+                        obj(
+                            {
+                                "id": S,
+                                "left": S,
+                                "right": S,
+                                "sub": S,
+                                "sub_right": S,
+                                "sub_style": {"type": "string", "enum": ["bold", "bolditalic", "italic", "plain"]},
+                                "bullets": arr(obj({"text": S, "right": S})),
+                            }
+                        )
+                    ),
+                    "items": arr(obj({"id": S, "lead": S, "label": S, "text": S})),
+                }
+            )
+        ),
+    }
+)
 CV_SYSTEM = f"""You turn a CV PDF into a structured, word-for-word copy so it can be re-rendered in the same layout.
 Copy every word exactly as written, including the person's spelling, punctuation and capitalisation. Fix nothing,
 except an obvious one-letter typo. {NO_FACTS}
@@ -95,20 +120,42 @@ Section types:
 Use short lowercase ids (pwc, ie, amazon, skills, languages...). The line of skills must have id "skills".
 Empty strings for fields that don't apply. Contact: each part of the contact line in order; href for links and emails."""
 
-PROFILE_SCHEMA = obj({
-    "name": S, "first_name": S,
-    "looking_for": S, "level": S, "years_experience": I,
-    "languages": arr(S), "languages_label": S, "places_label": S,
-    "role_labels": arr(S), "role_families": arr(obj({"name": S, "regex": S})),
-    "queries_core": arr(S), "queries_hubs": arr(S),
-    "home_country": S, "home_country_name": S, "region_label": S, "currency": S,
-    "employer_hint": {"type": "string", "enum": ["early", "scaleup", "startups", "established", "public", "any"]},
-    "locations": arr(obj({"label": S, "linkedin": S, "queries": {"type": "string", "enum": ["core", "hubs"]},
-                          "suffix": S, "bucket": {"type": "string", "enum": ["home", "europe", "remote"]},
-                          "country": S, "boost": I})),
-    "skills_plus": arr(obj({"regex": S, "points": I, "label": S})),
-    "developer_light_only": B,
-})
+PROFILE_SCHEMA = obj(
+    {
+        "name": S,
+        "first_name": S,
+        "looking_for": S,
+        "level": S,
+        "years_experience": I,
+        "languages": arr(S),
+        "languages_label": S,
+        "places_label": S,
+        "role_labels": arr(S),
+        "role_families": arr(obj({"name": S, "regex": S})),
+        "queries_core": arr(S),
+        "queries_hubs": arr(S),
+        "home_country": S,
+        "home_country_name": S,
+        "region_label": S,
+        "currency": S,
+        "employer_hint": {"type": "string", "enum": ["early", "scaleup", "startups", "established", "public", "any"]},
+        "locations": arr(
+            obj(
+                {
+                    "label": S,
+                    "linkedin": S,
+                    "queries": {"type": "string", "enum": ["core", "hubs"]},
+                    "suffix": S,
+                    "bucket": {"type": "string", "enum": ["home", "europe", "remote"]},
+                    "country": S,
+                    "boost": I,
+                }
+            )
+        ),
+        "skills_plus": arr(obj({"regex": S, "points": I, "label": S})),
+        "developer_light_only": B,
+    }
+)
 PROFILE_SYSTEM = f"""You set up a job search from a CV, for any field and any country. {NO_FACTS}
 - looking_for: one line, the kind of roles this person fits (e.g. "Intensive-care nursing roles at hospitals and
   clinics", "Mechanical design engineering roles in automotive"). level: e.g. "About 1 year of experience".
@@ -140,21 +187,21 @@ PROFILE_SYSTEM = f"""You set up a job search from a CV, for any field and any co
 
 def extract(pdir):
     from .llm import ask_json, pdf_block
+
     pdf = pdir / "cv.pdf"
     style = measure_style(pdf)
     if style.pop("pages") > 1:
         print("  note: the CV has more than one page; tailored CVs keep the same length")
     print("  reading the CV...")
-    cv = ask_json(CV_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Make the structured copy of this CV."}],
-                  CV_SCHEMA, effort="high", label="read CV")
+    cv = ask_json(CV_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Make the structured copy of this CV."}], CV_SCHEMA, effort="high", label="read CV")
     cv = _clean_cv(cv)
     _add_pdf_links(pdf, cv)
-    cv = {"_note": "Word-for-word copy of cv.pdf. Check it against the PDF; fix anything here, not in the tailored CVs.",
-          "style": style, **cv}
+    cv = {"_note": "Word-for-word copy of cv.pdf. Check it against the PDF; fix anything here, not in the tailored CVs.", "style": style, **cv}
     save(pdir / "data" / "cv_base.json", cv)
     print("  setting up the search...")
-    p = ask_json(PROFILE_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Set up the job search for this CV."}],
-                 PROFILE_SCHEMA, effort="medium", label="profile")
+    p = ask_json(
+        PROFILE_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Set up the job search for this CV."}], PROFILE_SCHEMA, effort="medium", label="profile"
+    )
     save(pdir / "data" / "profile.json", _clean_profile(p))
 
 
@@ -186,6 +233,7 @@ def _clean_cv(cv):
 def _add_pdf_links(pdf, cv):
     """Links (LinkedIn, email, portfolio) live in the PDF's annotations, not its text: copy them onto the contact line."""
     import fitz
+
     page = fitz.open(pdf)[0]
     links = [(page.get_textbox(l["from"]).strip().lower(), l["uri"]) for l in page.get_links() if l.get("uri")]
     for c in cv["contact"]:
@@ -201,8 +249,10 @@ def _add_pdf_links(pdf, cv):
 
 def _clean_profile(p):
     import sys as _s
+
     _s.path.insert(0, str(ROOT / "engine"))
     from match import CURRENCY_OF, FX
+
     home = (p.pop("home_country", "") or "").upper()
     home_label = (p.pop("home_country_name", "") or "").strip()[:30] or "Home"
     region = (p.pop("region_label", "") or "").strip()[:30] or "Elsewhere"
@@ -210,8 +260,9 @@ def _clean_profile(p):
     p["currency"] = cur if cur in FX else CURRENCY_OF.get(home, "EUR")
     p["home_country"] = home
     p["skills_plus"] = [[s["regex"], s["points"], s["label"]] for s in p["skills_plus"] if _ok_regex(s["regex"])]
-    p["role_families"] = [[f["name"][:40], f["regex"]] for f in p.get("role_families", [])
-                          if f.get("name") and _ok_regex(f.get("regex", "")) and not re.search(f["regex"], "")]
+    p["role_families"] = [
+        [f["name"][:40], f["regex"]] for f in p.get("role_families", []) if f.get("name") and _ok_regex(f.get("regex", "")) and not re.search(f["regex"], "")
+    ]
     hid = re.sub(r"[^a-z]", "", home_label.lower()) or "home"
     if hid in ("europe", "remote"):
         hid = "home"
@@ -223,8 +274,7 @@ def _clean_profile(p):
                 loc.pop(k, None)
         if not loc.get("boost"):
             loc.pop("boost", None)
-    p["buckets"] = [{"id": hid, "label": home_label}, {"id": "europe", "label": region},
-                    {"id": "remote", "label": "Remote or hybrid"}]
+    p["buckets"] = [{"id": hid, "label": home_label}, {"id": "europe", "label": region}, {"id": "remote", "label": "Remote or hybrid"}]
     p["picks_per_bucket"] = 5
     return p
 
@@ -238,22 +288,45 @@ def _ok_regex(rx):
 
 
 # ---------------------------------------------------------------- answers from the app's questions
-STAGE_LABEL = {"early": "early-stage startups", "scaleup": "scale-ups", "startups": "startups or scale-ups",
-               "established": "established companies", "public": "the public sector, health, education or non-profits",
-               "any": "any kind of employer"}
-LEVEL_LABEL = {"internship": "internships welcome", "entry": "entry-level", "experienced": "a few years' experience",
-               "senior": "senior roles", "lead": "leading a team"}
-GOAL_LABEL = {"growth": "career growth", "long_term": "a stable, long-term job", "income": "an income soon",
-              "balance": "a better work-life balance", "first_job": "their first full-time job", "switch": "a change of career"}
+STAGE_LABEL = {
+    "early": "early-stage startups",
+    "scaleup": "scale-ups",
+    "startups": "startups or scale-ups",
+    "established": "established companies",
+    "public": "the public sector, health, education or non-profits",
+    "any": "any kind of employer",
+}
+LEVEL_LABEL = {
+    "internship": "internships welcome",
+    "entry": "entry-level",
+    "experienced": "a few years' experience",
+    "senior": "senior roles",
+    "lead": "leading a team",
+}
+GOAL_LABEL = {
+    "growth": "career growth",
+    "long_term": "a stable, long-term job",
+    "income": "an income soon",
+    "balance": "a better work-life balance",
+    "first_job": "their first full-time job",
+    "switch": "a change of career",
+}
 MONTHS_LABEL = {"0-1": "less than a month", "1-3": "one to three months", "3-6": "three to six months", "6+": "more than six months"}
 PICKS, MAX_ROLES, MAX_PLACES = 15, 8, 8
-PRIORITY_LABEL = {"cv": "fit with my experience", "role": "the right role", "place": "location",
-                  "stage": "company type", "pay": "pay", "growth": "a fast-growing company"}
+PRIORITY_LABEL = {
+    "cv": "fit with my experience",
+    "role": "the right role",
+    "place": "location",
+    "stage": "company type",
+    "pay": "pay",
+    "growth": "a fast-growing company",
+}
 
 
 def _fx(cur):
     sys.path.insert(0, str(ROOT / "engine"))
     from match import FX
+
     return FX.get(cur, 1.0)
 
 
@@ -270,6 +343,7 @@ def _one_of(v, choices, otherwise=""):
 def place_of(text, suggested):
     """A search location for what they chose: "Barcelona, Spain", "Spain", or the name of a place suggested from the CV."""
     import places
+
     if hit := next((l for l in suggested if l["label"] == text and l["bucket"] != "remote"), None):
         code = hit.get("country") or places.country_of(hit["linkedin"])
         return {**hit, "country": code.upper()} if code else None
@@ -286,8 +360,13 @@ def search_places(P, a):
     """Sets P["locations"] and P["buckets"], the areas results are grouped by: the country of their first place, everywhere
     else they chose, and remote. The first place counts most."""
     import places
+
     suggested = P["locations_suggested"]
-    chosen = [p for x in _texts([*_texts(a.get("places"), MAX_PLACES, 90), *_texts(a.get("extra_cities"), MAX_PLACES, 90)], MAX_PLACES, 90) if (p := place_of(x, suggested))]
+    chosen = [
+        p
+        for x in _texts([*_texts(a.get("places"), MAX_PLACES, 90), *_texts(a.get("extra_cities"), MAX_PLACES, 90)], MAX_PLACES, 90)
+        if (p := place_of(x, suggested))
+    ]
     chosen = chosen or [p for l in suggested if l["bucket"] != "remote" and (p := place_of(l["label"], suggested))]
     if not chosen:
         return
@@ -301,31 +380,57 @@ def search_places(P, a):
         if label in labels:
             continue
         labels.add(label)
-        out.append({k: v for k, v in {**l, "label": label, "queries": "core", "bucket": home if l["country"] == first else "europe",
-                                      "boost": 0 if i else 8}.items() if v or k == "whole"})
+        out.append(
+            {
+                k: v
+                for k, v in {**l, "label": label, "queries": "core", "bucket": home if l["country"] == first else "europe", "boost": 0 if i else 8}.items()
+                if v or k == "whole"
+            }
+        )
     elsewhere = list(dict.fromkeys(l["country"] for l in out if l["bucket"] == "europe"))
     continent = {c: where for c, _, where, _ in places.COUNTRIES}
     buckets = [{"id": home, "label": places.COUNTRY_NAME.get(first, "Home")}]
     if elsewhere:
-        buckets.append({"id": "europe", "label": places.COUNTRY_NAME.get(elsewhere[0], "Elsewhere") if len(elsewhere) == 1 else
-                        "Europe" if all(continent.get(c) == "EU" for c in elsewhere) else "Other countries"})
+        buckets.append(
+            {
+                "id": "europe",
+                "label": places.COUNTRY_NAME.get(elsewhere[0], "Elsewhere")
+                if len(elsewhere) == 1
+                else "Europe"
+                if all(continent.get(c) == "EU" for c in elsewhere)
+                else "Other countries",
+            }
+        )
     if mode != "office":
         areas = dict.fromkeys("EU" if l["country"] in places.EU else l["country"] for l in out)
-        remote = [{"label": "Remote EU" if c == "EU" else f"Remote {places.COUNTRY_NAME.get(c, c)}", "whole": True,
-                   "linkedin": "European Union" if c == "EU" else places.COUNTRY_NAME.get(c, c), "queries": "core", "suffix": " remote",
-                   "bucket": "remote", "country": c} for c in areas]
+        remote = [
+            {
+                "label": "Remote EU" if c == "EU" else f"Remote {places.COUNTRY_NAME.get(c, c)}",
+                "whole": True,
+                "linkedin": "European Union" if c == "EU" else places.COUNTRY_NAME.get(c, c),
+                "queries": "core",
+                "suffix": " remote",
+                "bucket": "remote",
+                "country": c,
+            }
+            for c in areas
+        ]
         out, buckets = (remote, []) if mode == "remote" else (out + remote, buckets)
         buckets.append({"id": "remote", "label": "Remote" if mode == "remote" else "Remote or hybrid"})
     P["locations"], P["buckets"] = out, buckets
     P["picks_per_bucket"] = -(-PICKS // len(buckets))
     named = [l["label"] for l in chosen]
-    P["places_label"] = ("Remote, from " + ", ".join(named[:4]) if mode == "remote" else
-                         ", ".join([f"{named[0]} first" if len(named) > 1 else named[0], *named[1:5]]) + (", remote" if mode == "any" else ""))
+    P["places_label"] = (
+        "Remote, from " + ", ".join(named[:4])
+        if mode == "remote"
+        else ", ".join([f"{named[0]} first" if len(named) > 1 else named[0], *named[1:5]]) + (", remote" if mode == "any" else "")
+    )
 
 
 def search_roles(P, chosen):
     """Sets the rules that recognise the roles they chose, and the searches: their own words, then the CV's searches for them."""
     import roles
+
     fam = [f for r in chosen if (f := roles.family(r, P["role_families_suggested"]))]
     from_cv = [q for q in P["queries_core_suggested"] if any(re.search(f[1], roles.plain(q)) for f in fam if f[2] == roles.FROM_CV)]
     P["role_labels"], P["role_families"] = chosen, fam
@@ -351,18 +456,27 @@ def apply_answers(pdir, a):
     pay = int(pay) if isinstance(pay, (int, float)) and 0 < pay < 1e6 else 0
     P["preferences"] = {
         "roles": chosen or P.get("role_labels", []),
-        "goal": _one_of(a.get("goal"), GOAL_LABEL), "months": _one_of(a.get("months"), MONTHS_LABEL),
-        "stage": _one_of(a.get("stage"), STAGE_LABEL, "any"), "salary_min_k": pay,
-        "currency": P.get("currency", "EUR"), "salary_min_eur_k": round(pay * _fx(P.get("currency", "EUR"))),
-        "level": _one_of(a.get("level"), LEVEL_LABEL), "priorities": _texts(a.get("priorities"), 3, 20),
-        "avoid": str(a.get("avoid") or "")[:300], "remote": any(l["bucket"] == "remote" for l in P["locations"]),
+        "goal": _one_of(a.get("goal"), GOAL_LABEL),
+        "months": _one_of(a.get("months"), MONTHS_LABEL),
+        "stage": _one_of(a.get("stage"), STAGE_LABEL, "any"),
+        "salary_min_k": pay,
+        "currency": P.get("currency", "EUR"),
+        "salary_min_eur_k": round(pay * _fx(P.get("currency", "EUR"))),
+        "level": _one_of(a.get("level"), LEVEL_LABEL),
+        "priorities": _texts(a.get("priorities"), 3, 20),
+        "avoid": str(a.get("avoid") or "")[:300],
+        "remote": any(l["bucket"] == "remote" for l in P["locations"]),
     }
     if chosen:
         names = [" ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in r.split()) for r in chosen]
         what = ", ".join(names[:-1]) + (" and " if len(names) > 1 else "") + names[-1]
-        where = {"early": " at early-stage startups", "scaleup": " at scale-ups", "startups": " at growing startups",
-                 "established": " at established companies", "public": " at public-sector, health, education and non-profit employers"
-                 }.get(P["preferences"]["stage"], "")
+        where = {
+            "early": " at early-stage startups",
+            "scaleup": " at scale-ups",
+            "startups": " at growing startups",
+            "established": " at established companies",
+            "public": " at public-sector, health, education and non-profit employers",
+        }.get(P["preferences"]["stage"], "")
         P["looking_for"] = f"{what[0].upper() + what[1:]} roles{where}"
     save(path, P)
     return P
@@ -374,9 +488,11 @@ NAMES_SCHEMA = obj({"roles": arr(obj({"role": S, "names": arr(S)}))})
 def name_roles(pdir):
     """A role typed in one language is advertised in several: ask the small model what employers call it in the countries
     searched ("Nurse" in Spain: "enfermera"). Kept in the profile, so each role is asked about once. Never stops a search."""
-    from .llm import SMALL_MODEL, LLMError, ask_json
     import places
     import roles
+
+    from .llm import SMALL_MODEL, LLMError, ask_json
+
     path = pdir / "data" / "profile.json"
     P = load(path)
     countries = sorted({c for l in P["locations"] if (c := (l.get("country") or "").upper())})
@@ -385,19 +501,26 @@ def name_roles(pdir):
     todo = [f[0] for f in P.get("role_families", []) if len(f) > 2 and f[2] == roles.EXACT and f"{f[0]} | {where}" not in known]
     if todo:
         try:
-            out = ask_json("For each job role, give the 2 to 8 titles employers most use for that same job in job ads in these countries, in the "
-                           "languages used there and in English. Titles of 1 to 4 words, without level words such as junior or senior, both genders "
-                           "where they differ. Only names of the same job, never a neighbouring one or a single generic word such as manager.",
-                           f"Countries: {where}\nRoles: {json.dumps(todo, ensure_ascii=False)}", NAMES_SCHEMA, effort="low", max_tokens=4000,
-                           label="role names", model=SMALL_MODEL)
+            out = ask_json(
+                "For each job role, give the 2 to 8 titles employers most use for that same job in job ads in these countries, in the "
+                "languages used there and in English. Titles of 1 to 4 words, without level words such as junior or senior, both genders "
+                "where they differ. Only names of the same job, never a neighbouring one or a single generic word such as manager.",
+                f"Countries: {where}\nRoles: {json.dumps(todo, ensure_ascii=False)}",
+                NAMES_SCHEMA,
+                effort="low",
+                max_tokens=4000,
+                label="role names",
+                model=SMALL_MODEL,
+            )
         except LLMError as e:
             print(f"  note: searching with the names you typed ({e})")
             return
         for r in out["roles"]:
             if r["role"] in todo:
                 known[f"{r['role']} | {where}"] = _texts(r["names"], 8, 50)
-    P["role_families"] = [roles.family(f[0], terms=known.get(f"{f[0]} | {where}", [])) if len(f) > 2 and f[2] == roles.EXACT else f
-                          for f in P.get("role_families", [])]
+    P["role_families"] = [
+        roles.family(f[0], terms=known.get(f"{f[0]} | {where}", [])) if len(f) > 2 and f[2] == roles.EXACT else f for f in P.get("role_families", [])
+    ]
     save(path, P)
 
 
@@ -405,16 +528,23 @@ def preferences_text(P):
     p = P.get("preferences")
     if not p:
         return ""
-    bits = [f"Roles they want: {', '.join(p['roles'])}.", f"Company type: {STAGE_LABEL.get(p['stage'], p['stage'])}.",
-            f"Level: {LEVEL_LABEL.get(p['level'], 'whatever suits the CV')}."]
+    bits = [
+        f"Roles they want: {', '.join(p['roles'])}.",
+        f"Company type: {STAGE_LABEL.get(p['stage'], p['stage'])}.",
+        f"Level: {LEVEL_LABEL.get(p['level'], 'whatever suits the CV')}.",
+    ]
     if p.get("goal"):
         bits.append(f"They are looking for {GOAL_LABEL[p['goal']]}.")
     if p.get("months"):
-        bits.append(f"They have been looking for {MONTHS_LABEL[p['months']]}"
-                    + ("; favour roles they can realistically get now." if p["months"] in ("3-6", "6+") else "."))
+        bits.append(
+            f"They have been looking for {MONTHS_LABEL[p['months']]}"
+            + ("; favour roles they can realistically get now." if p["months"] in ("3-6", "6+") else ".")
+        )
     if p.get("salary_min_k"):
-        bits.append(f"Minimum pay: {p.get('currency', 'EUR')} {p['salary_min_k']}k a year (about EUR "
-                    f"{p.get('salary_min_eur_k', p['salary_min_k'])}k; prefer roles at or above it; unknown pay is fine).")
+        bits.append(
+            f"Minimum pay: {p.get('currency', 'EUR')} {p['salary_min_k']}k a year (about EUR "
+            f"{p.get('salary_min_eur_k', p['salary_min_k'])}k; prefer roles at or above it; unknown pay is fine)."
+        )
     if p.get("priorities"):
         bits.append("What matters most to them: " + ", ".join(PRIORITY_LABEL.get(x, x) for x in p["priorities"]) + ".")
     if p.get("avoid"):
@@ -424,9 +554,13 @@ def preferences_text(P):
 
 
 # ---------------------------------------------------------------- classify
-CLASSIFY_SCHEMA = obj({"companies": arr(obj({
-    "name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "public", "agency", "other"]},
-    "note": S, "domain": S}))})
+CLASSIFY_SCHEMA = obj(
+    {
+        "companies": arr(
+            obj({"name": S, "type": {"type": "string", "enum": ["startup", "scaleup", "corporate", "public", "agency", "other"]}, "note": S, "domain": S})
+        )
+    }
+)
 CLASSIFY_SYSTEM = """Classify employers from job postings. type, checked in this order:
 - agency: the posting company fills or staffs jobs for others: recruiters, headhunters, staffing and secondment firms,
   IT outsourcing that places its consultants at clients, job boards. Signs: "our client", "on behalf of", a name with
@@ -443,16 +577,20 @@ Use the name exactly as given."""
 
 
 def classify(pdir, limit=120):
-    from .llm import ask_json, SMALL_MODEL
+    from .llm import SMALL_MODEL, ask_json
+
     todo = load(pdir / "data" / "to_classify.json", {})
     if not todo:
         print("  nothing new to classify")
         return
     names = list(todo)[:limit]
-    lines = "\n".join(f"- {n} | guess={todo[n].get('guess')} | industry={todo[n].get('industry')} | "
-                      f"title={todo[n].get('title')} | {todo[n].get('snippet', '')[:220]}" for n in names)
-    out = ask_json(CLASSIFY_SYSTEM, f"Classify these {len(names)} employers:\n{lines}", CLASSIFY_SCHEMA,
-                   effort="medium", label="classify companies", model=SMALL_MODEL)
+    lines = "\n".join(
+        f"- {n} | guess={todo[n].get('guess')} | industry={todo[n].get('industry')} | title={todo[n].get('title')} | {todo[n].get('snippet', '')[:220]}"
+        for n in names
+    )
+    out = ask_json(
+        CLASSIFY_SYSTEM, f"Classify these {len(names)} employers:\n{lines}", CLASSIFY_SCHEMA, effort="medium", label="classify companies", model=SMALL_MODEL
+    )
     cos = load(SHARED / "companies.json", {})
     for c in out["companies"]:
         if c["name"] in todo:
@@ -465,13 +603,44 @@ def classify(pdir, limit=120):
 
 
 # ---------------------------------------------------------------- pick
-PICK_SCHEMA = obj({"picks": arr(obj({
-    "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
-    "edits": arr(obj({"id": S, "text": S, "why": S})), "orders": arr(obj({"list": S, "ids": arr(S)}))}))})
-OLD_PICK_SCHEMA = obj({"picks": arr(obj({
-    "id": S, "bucket": S, "rank": I, "reasons": arr(S), "growth_note": S, "salary_note": S,
-    "objective": S, "bullet_order": arr(obj({"entry_id": S, "order": arr(I)})),
-    "further_order": arr(S), "skills": arr(S)}))})
+PICK_SCHEMA = obj(
+    {
+        "picks": arr(
+            obj(
+                {
+                    "id": S,
+                    "bucket": S,
+                    "rank": I,
+                    "reasons": arr(S),
+                    "growth_note": S,
+                    "salary_note": S,
+                    "edits": arr(obj({"id": S, "text": S, "why": S})),
+                    "orders": arr(obj({"list": S, "ids": arr(S)})),
+                }
+            )
+        )
+    }
+)
+OLD_PICK_SCHEMA = obj(
+    {
+        "picks": arr(
+            obj(
+                {
+                    "id": S,
+                    "bucket": S,
+                    "rank": I,
+                    "reasons": arr(S),
+                    "growth_note": S,
+                    "salary_note": S,
+                    "objective": S,
+                    "bullet_order": arr(obj({"entry_id": S, "order": arr(I)})),
+                    "further_order": arr(S),
+                    "skills": arr(S),
+                }
+            )
+        )
+    }
+)
 
 PDF_TAILORING = """- Tailoring, done on the person's own PDF, so the layout never changes. The CV is given as pieces with ids
   (paragraphs and bullets, with the list each bullet belongs to and the heading it sits under).
@@ -514,6 +683,7 @@ def cv_pieces(pdir):
     """The CV as editable pieces read from the PDF itself, or None if the PDF has no usable text layer."""
     sys.path.insert(0, str(ROOT / "engine"))
     import cvdoc
+
     try:
         U = cvdoc.units(pdir / "cv.pdf")
     except Exception as e:  # noqa: BLE001
@@ -525,6 +695,7 @@ def cv_pieces(pdir):
 
 def pick(pdir):
     from .llm import ask_json
+
     prof, cv = load(pdir / "data" / "profile.json"), load(pdir / "data" / "cv_base.json")
     short = load(pdir / "data" / "shortlist.json", {})
     growth, salary = load(SHARED / "growth.json", {}), load(SHARED / "salary.json", {})
@@ -536,25 +707,43 @@ def pick(pdir):
         for r in rs:
             jobs[r["id"]] = (b, r)
             g = growth.get(r["company"]) or {}
-            lines.append(json.dumps({"id": r["id"], "area": b, "title": r["title"], "company": r["company"],
-                                     "location": r["location"], "stage": r["ctype"], "score": r["score"],
-                                     "headcount": g.get("employees"), "growth_12m_pct": g.get("growth_12m_pct"),
-                                     "match_matrix": r.get("match"),
-                                     "salary_eur_k": r.get("salary_eur_k"), "must_haves": r.get("must_haves"), "posting": r["desc"]}, ensure_ascii=False))
+            lines.append(
+                json.dumps(
+                    {
+                        "id": r["id"],
+                        "area": b,
+                        "title": r["title"],
+                        "company": r["company"],
+                        "location": r["location"],
+                        "stage": r["ctype"],
+                        "score": r["score"],
+                        "headcount": g.get("employees"),
+                        "growth_12m_pct": g.get("growth_12m_pct"),
+                        "match_matrix": r.get("match"),
+                        "salary_eur_k": r.get("salary_eur_k"),
+                        "must_haves": r.get("must_haves"),
+                        "posting": r["desc"],
+                    },
+                    ensure_ascii=False,
+                )
+            )
     if U:
         cvtxt = "CV pieces (id, list, heading, lines, text), one JSON per line:\n" + "\n".join(
-            json.dumps([x["id"], x["list"], x["under"], x["lines"], x["text"]], ensure_ascii=False) for x in rows)
+            json.dumps([x["id"], x["list"], x["under"], x["lines"], x["text"]], ensure_ascii=False) for x in rows
+        )
         lists = {lid: [i["id"] for i in L["items"]] for lid, L in U["lists"].items() if len(L["items"]) > 1}
         cvtxt += "\nLists (in their current order): " + json.dumps(lists)
     else:
         cvtxt = "CV (structured):\n" + json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
-    msg = (f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
-           f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines))
-    out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high",
-                   max_tokens=64000, label="pick 15")
+    msg = (
+        f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
+        f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines)
+    )
+    out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")
     if U:
         import cvdoc
+
         cv_text = " ".join(it["text"] for it in U["all"])
         by_id = {it["id"]: it for it in U["items"]}
     top, used = [], set()
@@ -577,11 +766,22 @@ def pick(pdir):
             tail, notes = tailoring(cv, p)
         for n in notes:
             print(f"  {r['company']}: {n}")
-        top.append({"id": p["id"], "bucket": b, "rank": p["rank"], "company": r["company"], "title": r["title"],
-                    "reasons": p["reasons"][:3], "growth_note": p["growth_note"], "salary_note": p["salary_note"],
-                    "tailor": bool(tail), "tailoring": tail, "check_notes": notes if U else []})
-    top.sort(key=lambda t: ([x["id"] for x in prof["buckets"]].index(t["bucket"]) if t["bucket"] in
-                            [x["id"] for x in prof["buckets"]] else 9, t["rank"]))
+        top.append(
+            {
+                "id": p["id"],
+                "bucket": b,
+                "rank": p["rank"],
+                "company": r["company"],
+                "title": r["title"],
+                "reasons": p["reasons"][:3],
+                "growth_note": p["growth_note"],
+                "salary_note": p["salary_note"],
+                "tailor": bool(tail),
+                "tailoring": tail,
+                "check_notes": notes if U else [],
+            }
+        )
+    top.sort(key=lambda t: ([x["id"] for x in prof["buckets"]].index(t["bucket"]) if t["bucket"] in [x["id"] for x in prof["buckets"]] else 9, t["rank"]))
     top = spread(top, PICKS)
     save(pdir / "data" / "top15.json", top)
     print(f"  {len(top)} picks")
@@ -603,16 +803,23 @@ WHY_SCHEMA = obj({"reasons": arr(obj({"id": S, "why": S}))})
 def explain_changes(pdir, t, post=""):
     """Write the missing reasons for a pick's CV changes (picks made before reasons were kept). Small model, about $0.001."""
     from .llm import SMALL_MODEL, ask_json
+
     tail = t.get("tailoring") or {}
     why, was = tail.get("pdf_why") or {}, tail.get("pdf_before") or {}
     todo = [{"id": i, "before": was.get(i, ""), "after": x} for i, x in (tail.get("pdf_edits") or {}).items() if not why.get(i)]
     if not todo:
         return
-    out = ask_json("A CV line was reworded for one job. For each change, say in one plain sentence of at most 20 words what in the "
-                   "job it brings the line closer to. Use only the texts given. Don't praise the change.",
-                   f"Job: {t['title']} at {t['company']}\nWhat fits: {json.dumps(t.get('reasons', []), ensure_ascii=False)}\n"
-                   f"Post: {post[:3000]}\n\nChanges: {json.dumps(todo, ensure_ascii=False)}",
-                   WHY_SCHEMA, effort="low", max_tokens=4000, label="reasons for CV changes", model=SMALL_MODEL)
+    out = ask_json(
+        "A CV line was reworded for one job. For each change, say in one plain sentence of at most 20 words what in the "
+        "job it brings the line closer to. Use only the texts given. Don't praise the change.",
+        f"Job: {t['title']} at {t['company']}\nWhat fits: {json.dumps(t.get('reasons', []), ensure_ascii=False)}\n"
+        f"Post: {post[:3000]}\n\nChanges: {json.dumps(todo, ensure_ascii=False)}",
+        WHY_SCHEMA,
+        effort="low",
+        max_tokens=4000,
+        label="reasons for CV changes",
+        model=SMALL_MODEL,
+    )
     new = {r["id"]: r["why"].strip()[:160] for r in out["reasons"] if r["id"] in {x["id"] for x in todo}}
     t["tailoring"] = {**tail, "pdf_why": {**why, **new}}
 
@@ -659,10 +866,34 @@ def tailoring(cv, p):
 
 
 # ---------------------------------------------------------------- contacts (optional)
-CONTACT_SCHEMA = obj({"companies": arr(obj({"company": S, "contacts": arr(obj({
-    "name": S, "title": S, "linkedin": S, "owns_hire": {"type": "string", "enum": ["high", "medium", "low"]},
-    "owns_hire_why": S, "recent_kind": {"type": "string", "enum": ["own post", "company news", "none found"]},
-    "recent_date": S, "recent_text": S, "recent_url": S, "draft_subject": S, "draft_body": S}))}))})
+CONTACT_SCHEMA = obj(
+    {
+        "companies": arr(
+            obj(
+                {
+                    "company": S,
+                    "contacts": arr(
+                        obj(
+                            {
+                                "name": S,
+                                "title": S,
+                                "linkedin": S,
+                                "owns_hire": {"type": "string", "enum": ["high", "medium", "low"]},
+                                "owns_hire_why": S,
+                                "recent_kind": {"type": "string", "enum": ["own post", "company news", "none found"]},
+                                "recent_date": S,
+                                "recent_text": S,
+                                "recent_url": S,
+                                "draft_subject": S,
+                                "draft_body": S,
+                            }
+                        )
+                    ),
+                }
+            )
+        )
+    }
+)
 
 
 def contacts(pdir, companies=6, top=None):
@@ -673,7 +904,7 @@ def contacts(pdir, companies=6, top=None):
 {NO_FACTS} For each company: up to 2 people - the likely hiring manager for the role and their manager - with a public
 source (company site, LinkedIn public page, press). Never guess an email address. owns_hire: how likely they decide
 this hire. recent_*: one recent public post or company news item worth mentioning, with its URL, or "none found".
-Draft: 90-140 words, in the language the company works in, in the first person as {prof['first_name']}, linking one
+Draft: 90-140 words, in the language the company works in, in the first person as {prof["first_name"]}, linking one
 real CV fact to the role and the recent item; plain, no flattery, ends asking for a 15-minute chat. Do not send anything."""
     roles = "\n".join(f"- {t['company']}: {t['title']} (job id {t['id']})" for t in best)
     out = _contacts_with_web(system, cv, roles)
@@ -683,28 +914,48 @@ real CV fact to the role and the recent item; plain, no flattery, ends asking fo
         t = by.get(c["company"])
         if not t:
             continue
-        res.append({"company": t["company"], "job_title": t["title"], "bucket": t["bucket"], "rank": t["rank"],
-                    "contacts": [{"name": p["name"], "title": p["title"], "email": "", "email_verified": False,
-                                  "linkedin": p["linkedin"], "owns_hire": p["owns_hire"],
-                                  "owns_hire_why": p["owns_hire_why"],
-                                  "recent": {"date": p["recent_date"], "kind": p["recent_kind"],
-                                             "text": p["recent_text"], "url": p["recent_url"]},
-                                  "do_not_contact": False, "draft_lang": "", "draft_subject": p["draft_subject"],
-                                  "draft_body": p["draft_body"]} for p in c["contacts"]]})
+        res.append(
+            {
+                "company": t["company"],
+                "job_title": t["title"],
+                "bucket": t["bucket"],
+                "rank": t["rank"],
+                "contacts": [
+                    {
+                        "name": p["name"],
+                        "title": p["title"],
+                        "email": "",
+                        "email_verified": False,
+                        "linkedin": p["linkedin"],
+                        "owns_hire": p["owns_hire"],
+                        "owns_hire_why": p["owns_hire_why"],
+                        "recent": {"date": p["recent_date"], "kind": p["recent_kind"], "text": p["recent_text"], "url": p["recent_url"]},
+                        "do_not_contact": False,
+                        "draft_lang": "",
+                        "draft_subject": p["draft_subject"],
+                        "draft_body": p["draft_body"],
+                    }
+                    for p in c["contacts"]
+                ],
+            }
+        )
     save(pdir / "data" / "outreach.json", res)
     print(f"  {sum(len(r['contacts']) for r in res)} people at {len(res)} companies (no emails; find them yourself)")
 
 
 def _contacts_with_web(system, cv, roles):
     """Same request, with Anthropic's web search and fetch tools so the model can read public pages."""
-    from .llm import client, MODEL, LLMError, record
+    from .llm import MODEL, LLMError, client, record
+
     with client().beta.messages.stream(
-        model=MODEL, max_tokens=64000, system=system,
+        model=MODEL,
+        max_tokens=64000,
+        system=system,
         messages=[{"role": "user", "content": f"CV:\n{json.dumps(cv['sections'], ensure_ascii=False)}\n\nRoles:\n{roles}"}],
-        tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": 20},
-               {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 10}],
+        tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": 20}, {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 10}],
         output_config={"effort": "high", "format": {"type": "json_schema", "schema": CONTACT_SCHEMA}},
-        betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
     ) as stream:
         msg = stream.get_final_message()
     record(msg, "find contacts")

@@ -1,5 +1,6 @@
 """What each paid step cost, one line per step in people/<name>/data/costs.jsonl. Estimates from list prices;
 the bills in your Claude, treg and Firecrawl accounts are the exact figures."""
+
 import json
 from datetime import datetime
 from pathlib import Path

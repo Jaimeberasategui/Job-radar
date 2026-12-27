@@ -8,6 +8,7 @@
 - Adds to site/jobs.json: job.geo {lat, lon, address, precise, src, country, region, muni}, job.logo, "agent" (pipeline
   counters) and, only with RADAR_CONTACTS=1, "outreach" and "people".
 """
+
 import json
 import re
 import sys
@@ -45,7 +46,9 @@ def load(name, default):
 def icon(dom):
     """The company's own website icon, or None."""
     import urllib.request
+
     from radar.open_jobs import OPENER, public
+
     for path in ("apple-touch-icon.png", "favicon.ico"):
         try:
             req = urllib.request.Request(public(f"https://{dom}/{path}"), headers={"User-Agent": "Mozilla/5.0 (compatible; job-radar)"})
@@ -60,11 +63,13 @@ def icon(dom):
 
 def look_up(wanted, known):
     """Spanish street addresses that aren't known yet, three at a time. A failed request is not remembered, so it is tried again."""
+
     def one(office):
         try:
             return places.key_of(office), places.carto(office)
         except Exception:  # noqa: BLE001
             return None
+
     new = {places.key_of(o): o for o in wanted if places.key_of(o) not in known}
     with ThreadPoolExecutor(max_workers=3) as pool:
         known.update(dict(r for r in pool.map(one, new.values()) if r))
@@ -80,14 +85,25 @@ def main():
     raw = {requirements.job_key(j): j for j in load("raw.json", {"jobs": []})["jobs"]}
     jobs = site["jobs"]
     have = {j["company"] for j in jobs}
-    jobs.extend({"id": "o-" + slug(o["company"]), "company": o["company"], "title": o["job_title"],
-                 "location": o.get("location", ""), "url": o.get("job_url", ""),
-                 "bucket": o.get("bucket", "spain"), "category": "Found by Firecrawl", "source": "firecrawl"}
-                for o in outreach if o["company"] not in have)
+    jobs.extend(
+        {
+            "id": "o-" + slug(o["company"]),
+            "company": o["company"],
+            "title": o["job_title"],
+            "location": o.get("location", ""),
+            "url": o.get("job_url", ""),
+            "bucket": o.get("bucket", "spain"),
+            "category": "Found by Firecrawl",
+            "source": "firecrawl",
+        }
+        for o in outreach
+        if o["company"] not in have
+    )
 
     def facts(j):
         r = raw.get(str(j["id"])) or {}
         return j.get("location") or "", r.get("country"), r.get("office")
+
     asked = look_up([o for loc, cc, o in map(facts, jobs) if places.needs_lookup(o, loc, cc)], known)
     if asked:
         (SHARED / "addresses.json").write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -129,19 +145,24 @@ def main():
     site["outreach"] = outreach
     site["people"] = {t["id"]: people[t["id"]] for t in top if t["id"] in people}  # radar/people.py
     site["agent"] = {
-        "scanned": site.get("scanned", 0), "kept": sum(1 for j in jobs if j.get("source") != "firecrawl"),
+        "scanned": site.get("scanned", 0),
+        "kept": sum(1 for j in jobs if j.get("source") != "firecrawl"),
         "companies": len({j["company"] for j in jobs}),
         "growing": sum(1 for g in growth.values() if (g.get("growth_12m_pct") or 0) > 0),
-        "researched": len(growth), "top15": len(top),
+        "researched": len(growth),
+        "top15": len(top),
         "tailored": sum(1 for t in top if t.get("cv")),
-        "contacts": len(contacts), "verified": sum(1 for c in contacts if c.get("email_verified")),
+        "contacts": len(contacts),
+        "verified": sum(1 for c in contacts if c.get("email_verified")),
         "drafts": sum(1 for c in contacts if c.get("draft_body")),
         "located": sum(1 for j in jobs if (j.get("geo") or {}).get("precise")),
         "treg_usd": round(site.get("cost_usd") or 0, 4),
     }
     (SITE / "jobs.json").write_text(json.dumps(site, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"On the map: {site['agent']['located']} jobs at their street address, {sum(1 for j in jobs if 'lat' in (j['geo'] or {}))} in all "
-          f"(of {len(jobs)}); logos {sum(1 for j in jobs if j.get('logo'))}")
+    print(
+        f"On the map: {site['agent']['located']} jobs at their street address, {sum(1 for j in jobs if 'lat' in (j['geo'] or {}))} in all "
+        f"(of {len(jobs)}); logos {sum(1 for j in jobs if j.get('logo'))}"
+    )
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 """Earlier searches are kept, listed and shown. No network, no Claude: python tests/test_past.py"""
+
 import contextlib
 import http.client
 import io
@@ -16,6 +17,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "engine")]
 argv, sys.argv = sys.argv, [sys.argv[0], "--person", "example"]  # cv_render reads whose folder to use on import
 import cv_render  # noqa: E402
 import past  # noqa: E402
+
 sys.argv = argv
 from radar import app  # noqa: E402
 
@@ -75,8 +77,12 @@ class Printing(unittest.TestCase):
         (d / "cv.pdf").write_bytes(b"%PDF new")
         (d / "data/cv_base.json").write_text('{"name": "Zed"}', encoding="utf-8")
         (d / "data/top15.json").write_text("[]", encoding="utf-8")
-        with mock.patch.multiple(cv_render, PDIR=d, DATA=d / "data", CVDIR=d / "site/cv", PDFDIR=d / "output/cv", EDGE=None), \
-                mock.patch.object(sys, "argv", ["x"]), contextlib.redirect_stdout(io.StringIO()), contextlib.ExitStack() as s:
+        with (
+            mock.patch.multiple(cv_render, PDIR=d, DATA=d / "data", CVDIR=d / "site/cv", PDFDIR=d / "output/cv", EDGE=None),
+            mock.patch.object(sys, "argv", ["x"]),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.ExitStack() as s,
+        ):
             for k, v in more.items():
                 s.enter_context(mock.patch.object(past, k, v))
             cv_render.main()
@@ -129,8 +135,14 @@ class Showing(unittest.TestCase):
         self.assertEqual(([s["id"] for s in listed["past"]], listed["latest"]["picks"][0]["company"]), ([self.id], "Later"))
 
     def test_nothing_else_can_be_read_through_it(self):
-        for p in (f"/p/zed/past/{self.id}/../../data/x", f"/p/zed/past/{self.id}/%2e%2e/%2e%2e/output/cv/{NAMED.replace(' ', '%20')}",
-                  f"/p/zed/past/{self.id}/geo/../../output/cv/{NAMED.replace(' ', '%20')}", "/p/zed/past/2020-01-01-000000/", "/p/zed/past/info.json", "/api/past/nobody"):
+        for p in (
+            f"/p/zed/past/{self.id}/../../data/x",
+            f"/p/zed/past/{self.id}/%2e%2e/%2e%2e/output/cv/{NAMED.replace(' ', '%20')}",
+            f"/p/zed/past/{self.id}/geo/../../output/cv/{NAMED.replace(' ', '%20')}",
+            "/p/zed/past/2020-01-01-000000/",
+            "/p/zed/past/info.json",
+            "/api/past/nobody",
+        ):
             self.assertEqual(self.get(p)[0], 404, p)
 
 

@@ -10,12 +10,13 @@ What can change, and only this:
   * the order of bullets within one list, and of items within a skills line.
 Everything else on the page is untouched. Anything that fails a rule is left as in the original.
 """
+
 import collections
 import difflib
 import os
 import re
-import unicodedata
 import sys
+import unicodedata
 from pathlib import Path
 
 import fitz
@@ -23,11 +24,26 @@ import fitz
 BULLETS = "•●○◦▪■□▫◾◽►▸▶➢➤✓✔-–—*·›»‣⁃◆◇❖→・\uf0b7\uf0a7\uf0d8\uf0fc\uf076\uf0a8"
 RTL_RX = r"[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]"  # Arabic, Hebrew: read, never edited
 SEP_RX = r"\s*(?:\||·|•|(?<!\d),|,(?!\d)|;)\s*"  # not the comma inside 12,000
-FONT_DIRS = [Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts", Path.home() / "AppData/Local/Microsoft/Windows/Fonts",
-             Path("/Library/Fonts"), Path("/System/Library/Fonts"), Path.home() / "Library/Fonts",
-             Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), Path.home() / ".fonts", Path.home() / ".local/share/fonts"]
-METRIC_TWINS = {"calibri": "carlito", "cambria": "caladea", "arial": "liberationsans", "helvetica": "liberationsans",
-                "timesnewroman": "liberationserif", "times": "liberationserif", "couriernew": "liberationmono"}
+FONT_DIRS = [
+    Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
+    Path.home() / "AppData/Local/Microsoft/Windows/Fonts",
+    Path("/Library/Fonts"),
+    Path("/System/Library/Fonts"),
+    Path.home() / "Library/Fonts",
+    Path("/usr/share/fonts"),
+    Path("/usr/local/share/fonts"),
+    Path.home() / ".fonts",
+    Path.home() / ".local/share/fonts",
+]
+METRIC_TWINS = {
+    "calibri": "carlito",
+    "cambria": "caladea",
+    "arial": "liberationsans",
+    "helvetica": "liberationsans",
+    "timesnewroman": "liberationserif",
+    "times": "liberationserif",
+    "couriernew": "liberationmono",
+}
 
 
 # ---------------------------------------------------------------- fonts
@@ -83,7 +99,7 @@ class Fonts:
             cands.append(("e", self.embedded[key], None))
         sysf = _system_fonts()
         base = re.sub(r"(bold|italic)+$", "", key)
-        style = key[len(base):]
+        style = key[len(base) :]
         for k in (key, METRIC_TWINS.get(base, "") + style if base in METRIC_TWINS else ""):
             if k and k in sysf:
                 cands.append(("s", None, sysf[k]))
@@ -147,9 +163,18 @@ def _segments(page):
                 chars = [{**c, "c": " "} if c["c"] in "\u00a0\u202f" else c for c in s["chars"]]
                 if not "".join(c["c"] for c in chars).strip():
                     continue
-                spans.append({"font": s["font"], "size": round(s["size"], 2), "color": s["color"], "flags": s["flags"],
-                              "y": round(s["origin"][1], 1), "chars": chars,
-                              "x0": chars[0]["bbox"][0], "x1": chars[-1]["bbox"][2]})
+                spans.append(
+                    {
+                        "font": s["font"],
+                        "size": round(s["size"], 2),
+                        "color": s["color"],
+                        "flags": s["flags"],
+                        "y": round(s["origin"][1], 1),
+                        "chars": chars,
+                        "x0": chars[0]["bbox"][0],
+                        "x1": chars[-1]["bbox"][2],
+                    }
+                )
     spans.sort(key=lambda s: (s["y"], s["x0"]))
     rows = []
     for s in spans:
@@ -187,8 +212,12 @@ def _marker(seg, drawings):
     while i < len(chars) and chars[i][0]["c"].isspace():
         i += 1
     # Word's second-level bullet is the letter "o" in Courier New
-    word_o = (i + 1 < len(chars) and chars[i][0]["c"] == "o" and "courier" in chars[i][1]["font"].lower()
-              and next((s["font"] for c, s in chars[i + 1:] if not c["c"].isspace()), "") != chars[i][1]["font"])
+    word_o = (
+        i + 1 < len(chars)
+        and chars[i][0]["c"] == "o"
+        and "courier" in chars[i][1]["font"].lower()
+        and next((s["font"] for c, s in chars[i + 1 :] if not c["c"].isspace()), "") != chars[i][1]["font"]
+    )
     if i < len(chars) and (chars[i][0]["c"] in BULLETS or word_o):
         j = i + 1
         while j < len(chars) and chars[j][0]["c"].isspace():
@@ -196,12 +225,26 @@ def _marker(seg, drawings):
         bullet_only = j > i + 1 or (j < len(chars) and chars[j][0]["bbox"][0] - chars[i][0]["bbox"][2] > seg["size"] * 0.25)
         if j < len(chars) and (bullet_only or chars[i][0]["c"] == "・") and (chars[i][0]["c"] not in "-–—*·" or j > i + 1):
             c, s = chars[i]
-            return {"kind": "text", "c": c["c"], "font": s["font"], "size": s["size"], "color": s["color"],
-                    "x": c["origin"][0], "dy": c["origin"][1] - seg["y"], "base": c["origin"][1], "rect": fitz.Rect(c["bbox"])}, j
+            return {
+                "kind": "text",
+                "c": c["c"],
+                "font": s["font"],
+                "size": s["size"],
+                "color": s["color"],
+                "x": c["origin"][0],
+                "dy": c["origin"][1] - seg["y"],
+                "base": c["origin"][1],
+                "rect": fitz.Rect(c["bbox"]),
+            }, j
     for d in drawings:
         r = d["rect"]
-        if (r.width <= seg["size"] * 0.9 and r.height <= seg["size"] * 0.9 and r.x1 <= seg["x0"] + 0.5
-                and r.x0 >= seg["x0"] - 3.2 * seg["size"] and seg["y"] - seg["size"] * 0.9 <= (r.y0 + r.y1) / 2 <= seg["y"] + 0.5):
+        if (
+            r.width <= seg["size"] * 0.9
+            and r.height <= seg["size"] * 0.9
+            and r.x1 <= seg["x0"] + 0.5
+            and r.x0 >= seg["x0"] - 3.2 * seg["size"]
+            and seg["y"] - seg["size"] * 0.9 <= (r.y0 + r.y1) / 2 <= seg["y"] + 0.5
+        ):
             return {"kind": "draw", "d": d, "x": r.x0, "dy": r.y0 - seg["y"], "rect": fitz.Rect(r)}, 0
     return None, 0
 
@@ -236,8 +279,15 @@ def units(pdf):
             if not chars:
                 continue
             first_x = chars[0][0]["bbox"][0]
-            line = {"y": seg["y"], "x0": first_x, "x1": seg["x1"], "size": seg["size"], "chars": chars,
-                    "text": "".join(c["c"] for c, _ in chars).strip(), "seg": seg}
+            line = {
+                "y": seg["y"],
+                "x0": first_x,
+                "x1": seg["x1"],
+                "size": seg["size"],
+                "chars": chars,
+                "text": "".join(c["c"] for c, _ in chars).strip(),
+                "seg": seg,
+            }
             target = None
             if not mk:
                 for it in reversed(open_items):
@@ -245,10 +295,13 @@ def units(pdf):
                     dy = seg["y"] - last["y"]
                     xs = [it["cont_x"]] if it.get("cont_x") is not None else [it["text_x"], it["marker"]["x"] if it["marker"] else -99]
                     hanging = it["marker"] is not None and abs(first_x - it["text_x"]) <= 2.5
-                    if (0 < dy <= 1.75 * seg["size"] and abs(seg["size"] - it["size"]) < 0.6
-                            and any(abs(first_x - x) <= 2.5 for x in xs)
-                            and (hanging or chars[0][1]["font"] == last["chars"][-1][1]["font"])
-                            and not _new_paragraph(last, line, edge[id(seg)])):
+                    if (
+                        0 < dy <= 1.75 * seg["size"]
+                        and abs(seg["size"] - it["size"]) < 0.6
+                        and any(abs(first_x - x) <= 2.5 for x in xs)
+                        and (hanging or chars[0][1]["font"] == last["chars"][-1][1]["font"])
+                        and not _new_paragraph(last, line, edge[id(seg)])
+                    ):
                         target = it
                         break
             if target:
@@ -260,8 +313,9 @@ def units(pdf):
                 open_items = [o for o in open_items if seg["y"] - o["lines"][-1]["y"] <= 2 * seg["size"]] + [it]
         for it in [i for i in items if i["page"] == pno]:
             lo = it["text_x"]
-            it["right"] = max([s["x1"] for s in segs if abs(s["x0"] - lo) < 40 or (it["marker"] and abs(s["x0"] - it["marker"]["x"]) < 40)]
-                              + [l["x1"] for l in it["lines"]])
+            it["right"] = max(
+                [s["x1"] for s in segs if abs(s["x0"] - lo) < 40 or (it["marker"] and abs(s["x0"] - it["marker"]["x"]) < 40)] + [l["x1"] for l in it["lines"]]
+            )
             # links and underlines that sit on the item's words, and have to move with them
             it["links"], it["rules"] = [], []
             for l in it["lines"]:
@@ -289,6 +343,7 @@ def units(pdf):
         it["editable"] = bool(it["marker"]) or ((words >= 8 or skills) and not bold and not contact and not dated)
         if re.search(RTL_RX, it["text"]):
             it["marker"], it["editable"] = None, False
+
     # lists: neighbouring bullet items with the same marker position. Text in another column doesn't interrupt a list.
     def span(i):
         return min([l["x0"] for l in i["lines"]] + ([i["marker"]["x"]] if i["marker"] else [])), max(l["x1"] for l in i["lines"])
@@ -315,9 +370,13 @@ def units(pdf):
                 lists[prev["list"]] = {"id": prev["list"], "items": [prev]}
         if not it["marker"]:
             continue
-        if (prev and prev["marker"] and abs(prev["marker"]["x"] - it["marker"]["x"]) < 2
-                and 0 < it["lines"][0]["y"] - prev["lines"][-1]["y"] <= 2.8 * it["size"]
-                and prev["marker"]["kind"] == it["marker"]["kind"]):
+        if (
+            prev
+            and prev["marker"]
+            and abs(prev["marker"]["x"] - it["marker"]["x"]) < 2
+            and 0 < it["lines"][0]["y"] - prev["lines"][-1]["y"] <= 2.8 * it["size"]
+            and prev["marker"]["kind"] == it["marker"]["kind"]
+        ):
             it["list"] = prev["list"]
             lists[it["list"]]["items"].append(it)
         else:
@@ -339,8 +398,7 @@ def summary(U):
             if 2 < len(t) < 60 and (t.isupper() or it["size"] > 10.5):
                 heading = t
             continue
-        rows.append({"id": it["id"], "list": it.get("list", ""), "under": heading, "lines": len(it["lines"]),
-                     "text": it["text"]})
+        rows.append({"id": it["id"], "list": it.get("list", ""), "under": heading, "lines": len(it["lines"]), "text": it["text"]})
     return rows
 
 
@@ -373,14 +431,11 @@ def describe(U, edits, orders, why=None, notes=(), off=()):
     def section(i):
         return (rows.get(i) or {}).get("under", "")
 
-    reworded = [{"id": i, "section": section(i), "before": text[i], "after": new, "why": why.get(i, ""),
-                 "on": i not in off}
-                for i, new in edits.items()]
+    reworded = [{"id": i, "section": section(i), "before": text[i], "after": new, "why": why.get(i, ""), "on": i not in off} for i, new in edits.items()]
     reordered = []
     for lid, ids in orders.items():
         old = [it["id"] for it in U["lists"][lid]["items"]]
-        reordered.append({"id": lid, "section": section(old[0]), "before": [text[i] for i in old], "after": [text[i] for i in ids],
-                          "on": lid not in off})
+        reordered.append({"id": lid, "section": section(old[0]), "before": [text[i] for i in old], "after": [text[i] for i in ids], "on": lid not in off})
     left, seen = [], set()
     for n in notes:
         m = NOTE_RX.match(n)
@@ -420,12 +475,12 @@ def mark(pdf, out, U, edits, orders):
         keep = [(w, j in hot) for j, w in enumerate(words) if w]
         want = [w for w, _ in keep]
         for page, ws in zip(doc, pages):
-            at = next((k for k in range(len(ws) - len(want) + 1) if want and [w for w, _ in ws[k:k + len(want)]] == want), None)
+            at = next((k for k in range(len(ws) - len(want) + 1) if want and [w for w, _ in ws[k : k + len(want)]] == want), None)
             if at is None:
                 continue
-            for (_, on), (_, box) in zip(keep, ws[at:at + len(want)]):
+            for (_, on), (_, box) in zip(keep, ws[at : at + len(want)]):
                 if on:
-                    page.draw_rect(box + (-1, 0, 1, 0), color=None, fill=(1, .86, .2), fill_opacity=.45, overlay=True)
+                    page.draw_rect(box + (-1, 0, 1, 0), color=None, fill=(1, 0.86, 0.2), fill_opacity=0.45, overlay=True)
             n += 1
             break
     doc.save(out)
@@ -469,7 +524,7 @@ def _words(t):
 
 def _sep_items(t):
     lead = re.match(r"^[^:|·•,;]{1,30}:\s*", t)
-    body = t[lead.end():] if lead else t
+    body = t[lead.end() :] if lead else t
     return [lead.group(0).strip() if lead else ""] + sorted(x.strip(" .") for x in re.split(SEP_RX, body) if x.strip(" ."))
 
 
@@ -501,10 +556,12 @@ def check(U, edits, orders, cv_text, max_edits=8):
         elif sorted(re.findall(NUM_RX, new)) != sorted(re.findall(NUM_RX, old)):
             why = "numbers changed"
         elif not (_is_item_line(old) and _sep_items(new) == _sep_items(old)):  # a reordered skills line is fine as it is
-            new_names = [w for w in _words(new) if (any(ch.isupper() for ch in w[1:]) or re.search(r"\d", w))
-                         and w not in exact]
-            cap_new = [w for i, w in enumerate(_words(new)) if w[:1].isupper() and w.lower() not in vocab
-                       and i > 0 and not re.search(r"[.!?:]\s*$", new[:new.find(w)])]
+            new_names = [w for w in _words(new) if (any(ch.isupper() for ch in w[1:]) or re.search(r"\d", w)) and w not in exact]
+            cap_new = [
+                w
+                for i, w in enumerate(_words(new))
+                if w[:1].isupper() and w.lower() not in vocab and i > 0 and not re.search(r"[.!?:]\s*$", new[: new.find(w)])
+            ]
             if new_names or cap_new:
                 why = f"new name or term: {', '.join((new_names + cap_new)[:3])}"
             elif difflib.SequenceMatcher(a=_words(old.lower()), b=_words(new.lower())).ratio() < 0.55:
@@ -665,8 +722,7 @@ def apply(pdf, U, edits, orders, out, justify=None):
                     r = fonts.get(f, txt)
                     if not r:
                         doc.close()
-                        return False, (f"font {re.sub(r'^[A-Z]{6}[+]', '', f)} lacks a character",
-                                       _culprit(it, seq, edits, orders))
+                        return False, (f"font {re.sub(r'^[A-Z]{6}[+]', '', f)} lacks a character", _culprit(it, seq, edits, orders))
                     res[f] = r
                 placed.append((it, y, None, res, it["size"], 0, 0, 0, 0))
                 y += it["lines"][-1]["y"] - it["lines"][0]["y"] + gap
@@ -690,8 +746,7 @@ def apply(pdf, U, edits, orders, out, justify=None):
             widths = [sum(res[f][1].text_length(p, fsize) for p, f in wd) for wd in words]
             space = res[body][1].text_length(" ", fsize)
             x_first = it["text_x"]
-            x_cont = it["cont_x"] if it["cont_x"] is not None else (
-                next((o["cont_x"] for o in orig if o["cont_x"] is not None), None) or x_first)
+            x_cont = it["cont_x"] if it["cont_x"] is not None else (next((o["cont_x"] for o in orig if o["cont_x"] is not None), None) or x_first)
             lines = _wrap(words, widths, space, right - x_first, right - x_cont)
             if any(w > right - (x_cont if n else x_first) + 0.5 for n, (_, w) in enumerate(lines)):
                 doc.close()
@@ -705,16 +760,32 @@ def apply(pdf, U, edits, orders, out, justify=None):
         last = placed[-1]
         bottom = last[1] + (last[0]["lines"][-1]["y"] - last[0]["lines"][0]["y"] if last[2] is None else pitch * (len(last[2]) - 1))
         if os.environ.get("CVDOC_DEBUG"):
-            print("group", [i["id"] for i in seq], "ys", ys, "pitch", round(pitch, 2), "gap", round(gap, 2),
-                  "right", round(right, 1), "just", just, [(p[0]["id"], len(p[0]["lines"]), len(p[2]) if p[2] else "same") for p in placed])
+            print(
+                "group",
+                [i["id"] for i in seq],
+                "ys",
+                ys,
+                "pitch",
+                round(pitch, 2),
+                "gap",
+                round(gap, 2),
+                "right",
+                round(right, 1),
+                "just",
+                just,
+                [(p[0]["id"], len(p[0]["lines"]), len(p[2]) if p[2] else "same") for p in placed],
+            )
         if bottom > max(ys) + 1.0:
             doc.close()
             return False, ("it would run longer than the original block", _culprit(seq[0], seq, edits, orders))
         plans.append((page, orig, placed, right, just, pitch))
     still = set()  # lists whose bullets end up exactly where they were: leave the bullets alone
     for n, (page, orig, placed, *_r) in enumerate(plans):
-        same_kind = all(i["marker"] and i["marker"]["kind"] == orig[0]["marker"]["kind"] and
-                        i["marker"].get("c") == orig[0]["marker"].get("c") for i in orig) if orig[0]["marker"] else True
+        same_kind = (
+            all(i["marker"] and i["marker"]["kind"] == orig[0]["marker"]["kind"] and i["marker"].get("c") == orig[0]["marker"].get("c") for i in orig)
+            if orig[0]["marker"]
+            else True
+        )
         if same_kind and all(abs(a["lines"][0]["y"] - p[1]) < 0.3 for a, p in zip(orig, placed)):
             still.add(n)
     bullets = {}
@@ -767,8 +838,7 @@ def apply(pdf, U, edits, orders, out, justify=None):
                 r, bsize, bx, bdy = bullets[it["id"]]
                 _ins(page, inserted, used, r, mk["c"])
                 mc = mk["color"]
-                page.insert_text((bx, y0 + bdy), mk["c"], fontname=r[0], fontsize=bsize,
-                                 color=tuple(((mc >> k) & 255) / 255 for k in (16, 8, 0)))
+                page.insert_text((bx, y0 + bdy), mk["c"], fontname=r[0], fontsize=bsize, color=tuple(((mc >> k) & 255) / 255 for k in (16, 8, 0)))
             elif mk:
                 _redraw(page, mk["d"], y0 + mk["dy"] - mk["d"]["rect"].y0)
             if lines is None:  # unchanged words: same line breaks, same word positions, moved to the new slot
@@ -784,8 +854,13 @@ def apply(pdf, U, edits, orders, out, justify=None):
                                 alias, F, buf = res[rs["font"]]
                                 _ins(page, inserted, used, res[rs["font"]], run)
                                 rc = rs["color"]
-                                page.insert_text((rx, y + (rs["y"] - l["y"])), run, fontname=alias, fontsize=rs["size"],
-                                                 color=tuple(((rc >> k) & 255) / 255 for k in (16, 8, 0)))
+                                page.insert_text(
+                                    (rx, y + (rs["y"] - l["y"])),
+                                    run,
+                                    fontname=alias,
+                                    fontsize=rs["size"],
+                                    color=tuple(((rc >> k) & 255) / 255 for k in (16, 8, 0)),
+                                )
                             run, rx, rs = "", None, None
                             if c["c"].isspace() or s is None:
                                 continue
@@ -827,8 +902,11 @@ def _justified(items, fonts):
     for it in items:
         for l in it["lines"][:-1]:
             ch = l["chars"]
-            gaps = [ch[i + 1][0]["bbox"][0] - ch[i - 1][0]["bbox"][2] for i in range(1, len(ch) - 1)
-                    if ch[i][0]["c"] == " " and not ch[i - 1][0]["c"].isspace() and not ch[i + 1][0]["c"].isspace()]
+            gaps = [
+                ch[i + 1][0]["bbox"][0] - ch[i - 1][0]["bbox"][2]
+                for i in range(1, len(ch) - 1)
+                if ch[i][0]["c"] == " " and not ch[i - 1][0]["c"].isspace() and not ch[i + 1][0]["c"].isspace()
+            ]
             r = fonts.get(ch[0][1]["font"], " ")
             if gaps and r:
                 natural = r[1].text_length(" ", ch[0][1]["size"])
@@ -860,11 +938,13 @@ def _readable(doc, used):
             if F.has_glyph(ord(c)):
                 pairs[F.has_glyph(ord(c))] = c
         rows = [f"<{g:04x}> <{c.encode('utf-16-be').hex()}>" for g, c in sorted(pairs.items())]
-        body = "".join(f"{len(rows[i:i + 100])} beginbfchar\n" + "\n".join(rows[i:i + 100]) + "\nendbfchar\n"
-                       for i in range(0, len(rows), 100))
-        cmap = ("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Adobe-Identity-UCS def\n"
-                "/CMapType 2 def\n1 begincodespacerange\n<0000> <ffff>\nendcodespacerange\n" + body +
-                "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+        body = "".join(f"{len(rows[i : i + 100])} beginbfchar\n" + "\n".join(rows[i : i + 100]) + "\nendbfchar\n" for i in range(0, len(rows), 100))
+        cmap = (
+            "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Adobe-Identity-UCS def\n"
+            "/CMapType 2 def\n1 begincodespacerange\n<0000> <ffff>\nendcodespacerange\n"
+            + body
+            + "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"
+        )
         new = doc.get_new_xref()
         doc.update_object(new, "<<>>")
         doc.update_stream(new, cmap.encode("ascii"), new=True)
@@ -884,8 +964,14 @@ def _redraw(page, d, dy):
             sh.draw_line(item[1] + (0, dy), item[2] + (0, dy))
         elif op == "c":
             sh.draw_bezier(item[1] + (0, dy), item[2] + (0, dy), item[3] + (0, dy), item[4] + (0, dy))
-    sh.finish(fill=d.get("fill"), color=d.get("color"), width=d.get("width") or 0, closePath=d.get("closePath", True),
-              even_odd=d.get("even_odd", False), fill_opacity=d.get("fill_opacity", 1) or 1)
+    sh.finish(
+        fill=d.get("fill"),
+        color=d.get("color"),
+        width=d.get("width") or 0,
+        closePath=d.get("closePath", True),
+        even_odd=d.get("even_odd", False),
+        fill_opacity=d.get("fill_opacity", 1) or 1,
+    )
     sh.commit()
 
 

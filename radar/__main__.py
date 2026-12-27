@@ -10,6 +10,7 @@
 
 <name> is a short folder name for the person, e.g. "alex". Everything for them lives in people/<name>/.
 """
+
 import argparse
 import http.server
 import json
@@ -72,10 +73,17 @@ def cmd_check(_):
         ok = False
     has_ant = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or shutil.which("ant"))
     ok &= has_ant
-    print(("ok  " if has_ant else "!!  ") + "Claude API: " +
-          ("ANTHROPIC_API_KEY set" if os.environ.get("ANTHROPIC_API_KEY") else
-           "`ant` CLI found (run `ant auth login` once)" if shutil.which("ant") else
-           "no key found. Run `ant auth login` or put ANTHROPIC_API_KEY in .env"))
+    print(
+        ("ok  " if has_ant else "!!  ")
+        + "Claude API: "
+        + (
+            "ANTHROPIC_API_KEY set"
+            if os.environ.get("ANTHROPIC_API_KEY")
+            else "`ant` CLI found (run `ant auth login` once)"
+            if shutil.which("ant")
+            else "no key found. Run `ant auth login` or put ANTHROPIC_API_KEY in .env"
+        )
+    )
     treg = switches.treg()
     print(("ok  " if treg else "--  ") + "treg (optional, company growth): " + (treg or "not found; growth is left out"))
     print("--  LinkedIn search: " + ("ON. For your own use only: LinkedIn's terms forbid it" if switches.linkedin() else "off"))
@@ -83,11 +91,16 @@ def cmd_check(_):
     fc = bool(os.environ.get("FIRECRAWL_API_KEY"))
     print(("ok  " if fc else "--  ") + "Firecrawl (optional): " + ("key set" if fc else "no FIRECRAWL_API_KEY in .env"))
     from . import open_jobs
-    print(("ok  " if open_jobs.enabled() else "--  ") + "employers' hiring systems (free): " +
-          ("on" if open_jobs.enabled() else "off. Run: pip install -r requirements.txt"))
+
+    print(
+        ("ok  " if open_jobs.enabled() else "--  ")
+        + "employers' hiring systems (free): "
+        + ("on" if open_jobs.enabled() else "off. Run: pip install -r requirements.txt")
+    )
     sys.path.insert(0, str(ENGINE))
     os.environ.setdefault("RADAR_PERSON", "_check")
     from browser import find_browser  # noqa: E402
+
     b = find_browser()
     print(("ok  " if b else "??  ") + "browser for PDFs: " + (str(b) if b else "none; CVs will be HTML only"))
     shutil.rmtree(ROOT / "people" / "_check", ignore_errors=True)
@@ -96,8 +109,9 @@ def cmd_check(_):
 
 def cmd_init(a):
     from . import llm
-    from .steps import extract
     from .llm import LLMError
+    from .steps import extract
+
     pdir = pdir_of(a.name)
     (pdir / "data").mkdir(parents=True, exist_ok=True)
     src = Path(a.cv).expanduser()
@@ -118,7 +132,7 @@ def cmd_init(a):
     engine("cv_render.py", a.name)
     prof = json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8"))
     print(f"""
-Set up {prof.get('name')}: {prof.get('looking_for')}
+Set up {prof.get("name")}: {prof.get("looking_for")}
 Check two things before the paid scan:
   1. people/{a.name}/site/cv/base.html (or output/cv/*standard.pdf) looks like your CV. If a word is off,
      fix it in people/{a.name}/data/cv_base.json and run `python -m radar render {a.name}`.
@@ -133,8 +147,9 @@ def cmd_render(a):
 
 def cmd_run(a):
     from . import llm
-    from .steps import classify, contacts, pick
     from .llm import LLMError
+    from .steps import classify, contacts, pick
+
     pdir = pdir_of(a.name)
     if not (pdir / "data" / "profile.json").exists():
         sys.exit(f"Run `python -m radar init {a.name} --cv your_cv.pdf` first.")
@@ -144,6 +159,7 @@ def cmd_run(a):
         if not a.skip_scan:
             from . import open_jobs, web_jobs
             from .steps import name_roles
+
             name_roles(pdir)
             use_web = web_jobs.enabled() and not a.no_web
             prof = json.loads((pdir / "data" / "profile.json").read_text(encoding="utf-8"))
@@ -163,6 +179,7 @@ def cmd_run(a):
                 found = open_jobs.fetch(prof)
                 print("[done] employers' hiring systems (free)")
                 return found
+
             use_open, use_linkedin = open_jobs.enabled(), switches.linkedin()
             if not (use_open or use_web or use_linkedin):
                 sys.exit("No job source is on. Run: pip install -r requirements.txt")
@@ -173,12 +190,22 @@ def cmd_run(a):
                 if use_open and not found[0]["jobs"] and not use_web:  # the last search is kept
                     errors = found[0]["errors"]
                     if errors:
-                        sys.exit("The job lists couldn't be reached. Search again in a few minutes. "
-                                 f"Your last results are still here. ({'; '.join(errors)[:200]})")
+                        sys.exit(
+                            f"The job lists couldn't be reached. Search again in a few minutes. Your last results are still here. ({'; '.join(errors)[:200]})"
+                        )
                     sys.exit("No open jobs match yet. Add more roles or cities.")
-                (pdir / "data" / "raw.json").write_text(json.dumps({
-                    "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "searches": len(prof.get("locations") or []),
-                    "cost_usd": 0, "errors": [], "jobs": []}), encoding="utf-8")
+                (pdir / "data" / "raw.json").write_text(
+                    json.dumps(
+                        {
+                            "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                            "searches": len(prof.get("locations") or []),
+                            "cost_usd": 0,
+                            "errors": [],
+                            "jobs": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
             if use_open:
                 open_jobs.add_open_jobs(pdir, found.pop(0))
             if use_web:
@@ -189,13 +216,15 @@ def cmd_run(a):
         engine("build.py", a.name, "--shortlist")
         short = json.loads((pdir / "data" / "shortlist.json").read_text(encoding="utf-8"))
         cos = json.loads((ROOT / "shared" / "companies.json").read_text(encoding="utf-8"))
-        pairs = sorted({f"{r['company']}={cos[r['company']]['domain']}" for rows in short.values() for r in rows
-                        if (cos.get(r["company"]) or {}).get("domain")})
+        pairs = sorted(
+            {f"{r['company']}={cos[r['company']]['domain']}" for rows in short.values() for r in rows if (cos.get(r["company"]) or {}).get("domain")}
+        )
         if pairs and switches.treg():
             engine("research_growth.py", a.name, *pairs)
             engine("build.py", a.name, "--shortlist")
         print("\n> pick the 15 and tailor (Claude)")
         pick(pdir)
+
         # each of these only needs the picks and writes its own file
         def cvs():
             engine("cv_render.py", a.name)
@@ -204,6 +233,7 @@ def cmd_run(a):
         def people():
             print("\n> people who joined recently (treg)")
             from .people import PeopleError, find
+
             try:
                 find(pdir, picks=picks)
             except PeopleError as e:  # everything else is ready: finish without them, they can be looked up later
@@ -216,6 +246,7 @@ def cmd_run(a):
             print("[done] people to write to")
 
         from .people import picks_of
+
         top, picks = json.loads((pdir / "data" / "top15.json").read_text(encoding="utf-8")), picks_of(pdir)  # read before cv_render rewrites it
         with_people = switches.contacts()
         together(cvs, *([people] if with_people and not a.no_people else []), *([hiring] if with_people and a.contacts else []))
@@ -237,6 +268,7 @@ MORE = 50  # roles added to the page each time
 def cmd_more(a):
     """More roles from the last search: the ones already scored first, then the matches nobody has read yet. Claude isn't asked."""
     from .open_jobs import read_more
+
     pdir = pdir_of(a.name)
     path = pdir / "site" / "jobs.json"
     if not path.exists() or not (pdir / "data" / "raw.json").exists():
@@ -255,6 +287,7 @@ def cmd_people(a):
         sys.exit("Looking up people is off. RADAR_CONTACTS=1 in .env turns it on, for your own use.")
     from . import llm
     from .people import PeopleError, find
+
     pdir = pdir_of(a.name)
     if not (pdir / "data" / "top15.json").exists():
         sys.exit(f"No picks yet. Run `python -m radar run {a.name}` first.")
@@ -267,16 +300,19 @@ def cmd_people(a):
     finally:
         llm.costs.report(llm.DATA_DIR, before)
     from .app import sync_site
+
     sync_site(pdir)
 
 
 def cmd_app(a):
     from .app import serve
+
     serve(a.port, not a.no_browser)
 
 
 def cmd_outcomes(a):
     from .outcomes import report
+
     report(pdir_of(a.name))
 
 

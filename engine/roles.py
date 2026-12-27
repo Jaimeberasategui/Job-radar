@@ -4,6 +4,7 @@ A family is [name, regex, strength]: the regex is matched against the title in l
 Python and DuckDB understand (no lookaheads). strength 1 means a title that matches is exactly the role asked for; a broad
 family such as "Sales" is less.
 """
+
 import re
 import unicodedata
 from functools import lru_cache
@@ -14,28 +15,76 @@ SHARED = Path(__file__).resolve().parent.parent / "shared"
 
 # The seven offered to everyone first, whatever the CV says. In the main languages employers write titles in.
 CLASSIC = [
-    ("Sales", r"\b(sales|account (executive|manager)|business development|vendedor|vendedora|ventas|comercial|commercial|vente|vendeur|"
-              r"vendeuse|vertrieb|vertriebs\w*|verkauf\w*|verkaufer\w*|venditore|vendite|commerciale|vendas|verkoop\w*|verkoper)\b"),
-    ("Marketing", r"\b(marketing|\w*marketing|brand|content|seo|sem|social media|growth (marketing|manager|hacker|lead|strategist)|copywriter|community manager|mercadotecnia|"
-                  r"communications?|comunicacion|comunicazione|kommunikation)\b"),
-    ("Customer service", r"\b(customer (service|support|success|care|experience)|client (service|services|support|success|advisor)|support agent|"
-                         r"call cent(er|re)|atencion al cliente|servicio al cliente|service client|conseiller client\w*|kundenservice|"
-                         r"kundenbetreu\w*|kundenberat\w*|assistenza clienti|servizio clienti|apoio ao cliente|klantenservice)\b"),
-    ("Finance and accounting", r"\b(account(ant|ing|s payable|s receivable)|financ\w*|controller|controlling|audit\w*|bookkeep\w*|payroll|"
-                               r"treasury|tax|contab\w*|tesorer\w*|comptab\w*|buchhalt\w*|\w*buchhalter\w*|steuer\w*|boekhoud\w*|auditor\w*)\b"),
-    ("Software development", r"\b(software|developer|full.?stack|front.?end|back.?end|devops|programmer|web development|desarrollador\w*|"
-                             r"programador\w*|developpeu\w*|\w*entwickler\w*|sviluppator\w*|ontwikkelaar|(cloud|platform|mobile|ios|android|"
-                             r"python|java) engineer)\b"),
-    ("Healthcare", r"\b(nurs\w*|registered nurse|rn|healthcare|care (assistant|worker)|caregiver|clinical|physician|doctor|therapist|"
-                   r"physiotherap\w*|pharmac\w*|enfermer\w*|medic[oa]s?|auxiliar de geriatria|sanitari\w*|infirmi\w*|aide.soignant\w*|"
-                   r"pflege\w*|\w*pfleger\w*|arzt|arztin|infermier\w*|fisioterap\w*|enfermeir\w*|verpleegkundig\w*)\b"),
-    ("Operations and logistics", r"\b(operations?|logisti\w*|warehouse|supply chain|procurement|purchasing|buyer|driver|fulfil?ment|"
-                                 r"operaciones|almacen|compras|mozo|conductor\w*|exploitation|entrepot|magasinier\w*|chauffeur\w*|lager\w*|"
-                                 r"einkauf\w*|fahrer\w*|magazzin\w*|operazioni|armazem|operacoes|inkoop\w*)\b"),
+    (
+        "Sales",
+        r"\b(sales|account (executive|manager)|business development|vendedor|vendedora|ventas|comercial|commercial|vente|vendeur|"
+        r"vendeuse|vertrieb|vertriebs\w*|verkauf\w*|verkaufer\w*|venditore|vendite|commerciale|vendas|verkoop\w*|verkoper)\b",
+    ),
+    (
+        "Marketing",
+        r"\b(marketing|\w*marketing|brand|content|seo|sem|social media|growth (marketing|manager|hacker|lead|strategist)|copywriter|community manager|mercadotecnia|"
+        r"communications?|comunicacion|comunicazione|kommunikation)\b",
+    ),
+    (
+        "Customer service",
+        r"\b(customer (service|support|success|care|experience)|client (service|services|support|success|advisor)|support agent|"
+        r"call cent(er|re)|atencion al cliente|servicio al cliente|service client|conseiller client\w*|kundenservice|"
+        r"kundenbetreu\w*|kundenberat\w*|assistenza clienti|servizio clienti|apoio ao cliente|klantenservice)\b",
+    ),
+    (
+        "Finance and accounting",
+        r"\b(account(ant|ing|s payable|s receivable)|financ\w*|controller|controlling|audit\w*|bookkeep\w*|payroll|"
+        r"treasury|tax|contab\w*|tesorer\w*|comptab\w*|buchhalt\w*|\w*buchhalter\w*|steuer\w*|boekhoud\w*|auditor\w*)\b",
+    ),
+    (
+        "Software development",
+        r"\b(software|developer|full.?stack|front.?end|back.?end|devops|programmer|web development|desarrollador\w*|"
+        r"programador\w*|developpeu\w*|\w*entwickler\w*|sviluppator\w*|ontwikkelaar|(cloud|platform|mobile|ios|android|"
+        r"python|java) engineer)\b",
+    ),
+    (
+        "Healthcare",
+        r"\b(nurs\w*|registered nurse|rn|healthcare|care (assistant|worker)|caregiver|clinical|physician|doctor|therapist|"
+        r"physiotherap\w*|pharmac\w*|enfermer\w*|medic[oa]s?|auxiliar de geriatria|sanitari\w*|infirmi\w*|aide.soignant\w*|"
+        r"pflege\w*|\w*pfleger\w*|arzt|arztin|infermier\w*|fisioterap\w*|enfermeir\w*|verpleegkundig\w*)\b",
+    ),
+    (
+        "Operations and logistics",
+        r"\b(operations?|logisti\w*|warehouse|supply chain|procurement|purchasing|buyer|driver|fulfil?ment|"
+        r"operaciones|almacen|compras|mozo|conductor\w*|exploitation|entrepot|magasinier\w*|chauffeur\w*|lager\w*|"
+        r"einkauf\w*|fahrer\w*|magazzin\w*|operazioni|armazem|operacoes|inkoop\w*)\b",
+    ),
 ]
 EXACT, FROM_CV, BROAD = 1, 0.8, 0.7  # how closely a rule describes the role
-SMALL = {"the", "and", "of", "to", "in", "for", "de", "del", "la", "el", "en", "y", "et", "und", "du", "des", "le", "e", "di", "da", "do",
-         "a", "or", "role", "roles", "job", "jobs"}
+SMALL = {
+    "the",
+    "and",
+    "of",
+    "to",
+    "in",
+    "for",
+    "de",
+    "del",
+    "la",
+    "el",
+    "en",
+    "y",
+    "et",
+    "und",
+    "du",
+    "des",
+    "le",
+    "e",
+    "di",
+    "da",
+    "do",
+    "a",
+    "or",
+    "role",
+    "roles",
+    "job",
+    "jobs",
+}
 
 
 def plain(s):

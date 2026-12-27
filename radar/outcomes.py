@@ -4,6 +4,7 @@
 
 The page saves the tracker to people/<name>/data/tracker.json (in the app). Same counting rules as the page.
 """
+
 import json
 from pathlib import Path
 
@@ -13,8 +14,7 @@ RANK = {"applied": 1, "replied": 2, "interview": 3, "offer": 4}
 
 def reached(t, stage):
     """A stage counts once it was ever set, or a later one is set now. Rejected means it was applied to."""
-    return bool((t.get("hist") or {}).get(stage)) or RANK.get(t.get("status"), 0) >= RANK[stage] \
-        or (stage == "applied" and t.get("status") == "rejected")
+    return bool((t.get("hist") or {}).get(stage)) or RANK.get(t.get("status"), 0) >= RANK[stage] or (stage == "applied" and t.get("status") == "rejected")
 
 
 def summary(tracker, top15=()):
@@ -57,11 +57,12 @@ def report(pdir):
     s = summary(tracker, top15)
     n = s["all"]["applied"]
     if not n:
-        print("No applications tracked yet. On your results page, set a role's status to Applied, then Got a reply,\n"
-              "Interviewing or Offer as things happen. (The page saves it here when opened from `python -m radar app`.)")
+        print(
+            "No applications tracked yet. On your results page, set a role's status to Applied, then Got a reply,\n"
+            "Interviewing or Offer as things happen. (The page saves it here when opened from `python -m radar app`.)"
+        )
         return s
-    print("  ".join(f"{label}: {s['all'][k]}" + (f" ({pct(s['all'][k], n)})" if k != "applied" else "")
-                    for k, label in STAGES))
+    print("  ".join(f"{label}: {s['all'][k]}" + (f" ({pct(s['all'][k], n)})" if k != "applied" else "") for k, label in STAGES))
     print(f"\n{'':14}{'sent':>6}{'reply':>8}{'interview':>11}")
     for g, c in s["groups"].items():
         print(f"{g:14}{c['applied']:>6}{pct(c['replied'], c['applied']):>8}{pct(c['interview'], c['applied']):>11}")

@@ -14,6 +14,7 @@ Start dates come from Crustdata (through treg): $0.009 per person returned, noth
 and recruiters come from QuickEnrich (through treg), which is free, so people are still found with an empty balance. A work email is looked up only when the person asks for it, one at a time.
 Nothing is ever sent.
 """
+
 import json
 import os
 import re
@@ -25,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
-from .steps import S, NO_FACTS, arr, load, obj, save
+from .steps import NO_FACTS, S, arr, load, obj, save
 
 ROOT = Path(__file__).resolve().parent.parent
 SEARCH = "crustdata.people.search"
@@ -51,8 +52,7 @@ class NoCredit(PeopleError):
 # ---------------------------------------------------------------- treg
 def _treg_bin():
     here = Path.home() / ".local" / "bin"
-    return os.environ.get("TREG_BIN") or shutil.which("treg") or next(
-        (str(p) for p in (here / "treg.exe", here / "treg") if p.exists()), None)
+    return os.environ.get("TREG_BIN") or shutil.which("treg") or next((str(p) for p in (here / "treg.exe", here / "treg") if p.exists()), None)
 
 
 def treg(endpoint, body, max_usd=None, skip=None):
@@ -119,10 +119,17 @@ def person_of(p, since, domain=None, name=""):
     if not b.get("name") or not url.startswith("https://"):
         return None
     prev = max(past, key=lambda j: j.get("end_date") or j.get("start_date") or "", default=None)
-    return {"id": str(p.get("crustdata_person_id") or url), "name": b["name"], "title": job.get("title") or b.get("current_title") or "",
-            "company": co, "domain": dom, "since": job["start_date"][:7],
-            "before": f"{prev['title']} at {prev['name']}" if prev and prev.get("title") and prev.get("name") else "",
-            "country": (b.get("location") or {}).get("country") or "", "linkedin": url}
+    return {
+        "id": str(p.get("crustdata_person_id") or url),
+        "name": b["name"],
+        "title": job.get("title") or b.get("current_title") or "",
+        "company": co,
+        "domain": dom,
+        "since": job["start_date"][:7],
+        "before": f"{prev['title']} at {prev['name']}" if prev and prev.get("title") and prev.get("name") else "",
+        "country": (b.get("location") or {}).get("country") or "",
+        "linkedin": url,
+    }
 
 
 PAST = re.compile(r"\b(former|ex|retired|advisor|adviser|investor|board member)\b", re.I)
@@ -146,9 +153,17 @@ def colleague_of(p, pick, kind="colleague"):
     if title == title.lower():
         title = " ".join(w if w in ("and", "of", "the", "for", "to", "in", "at") else w[:1].upper() + w[1:] for w in title.split())
     where = (p.get("locality") or "").split(",")[-1].strip()
-    return {"id": f"qe{p.get('emp_id') or link}", "name": name.title() if name in (name.lower(), name.upper()) else name, "title": title,
-            "company": (p.get("company_name") or host) if kind == "similar" else pick["company"], "domain": host, "since": "", "before": "",
-            "country": where.title() if where not in ("", "N/A") else "", "linkedin": link}
+    return {
+        "id": f"qe{p.get('emp_id') or link}",
+        "name": name.title() if name in (name.lower(), name.upper()) else name,
+        "title": title,
+        "company": (p.get("company_name") or host) if kind == "similar" else pick["company"],
+        "domain": host,
+        "since": "",
+        "before": "",
+        "country": where.title() if where not in ("", "N/A") else "",
+        "linkedin": link,
+    }
 
 
 # ---------------------------------------------------------------- searching
@@ -217,8 +232,11 @@ def find_for(pick, today, call, budget):
             problems.append(e)
             return "none", []
 
-    steps = [(_paid, pick, [s for s in paid if s[0] == "joined"], call, budget), (_free, pick, call),
-             (_paid, pick, [s for s in paid if s[0] != "joined"], call, budget)]
+    steps = [
+        (_paid, pick, [s for s in paid if s[0] == "joined"], call, budget),
+        (_free, pick, call),
+        (_paid, pick, [s for s in paid if s[0] != "joined"], call, budget),
+    ]
     stopped = False
     for step in steps:
         kind, people = attempt(*step)
@@ -237,8 +255,7 @@ def _free(pick, call):
     for kind, titles, at in (("colleague", pick["titles"], own), ("hiring", RECRUITERS, own), ("similar", pick["titles"], pick["peers"])):
         if not titles or not at:
             continue
-        res, _, _ = call(FREE_SEARCH, {"company_url": {"include": at, "exclude": []},
-                                       "title": {"include": titles, "exclude": []}, "per_page": 25})
+        res, _, _ = call(FREE_SEARCH, {"company_url": {"include": at, "exclude": []}, "title": {"include": titles, "exclude": []}, "per_page": 25})
         got = {}
         for row in res.get("data") or []:
             p = colleague_of(row, pick, kind)
@@ -287,13 +304,13 @@ NOTES_SCHEMA = obj({"notes": arr(obj({"key": S, "note": S}))})
 
 def _titles(picks):
     from .llm import SMALL_MODEL, ask_json
+
     system = """For each job, say how to find people doing the same kind of work.
 titles: 2 or 3 short phrases that appear inside the job titles of people in that function, without seniority, contract
 type or place ("Data Analyst", "Analytics"; "Registered Nurse", "Nursing"). If people in that country often write the
 title in the local language, make one of them that. Never a single vague word like "Manager", "Associate" or "Intern".
 country: the job's country as an English name ("Spain", "United Kingdom"), or "" if it is remote or unclear."""
-    msg = "\n".join(json.dumps({"id": p["id"], "title": p["title"], "company": p["company"], "location": p["location"]},
-                               ensure_ascii=False) for p in picks)
+    msg = "\n".join(json.dumps({"id": p["id"], "title": p["title"], "company": p["company"], "location": p["location"]}, ensure_ascii=False) for p in picks)
     out = ask_json(system, msg, TITLES_SCHEMA, effort="low", max_tokens=8000, label="who to look for", model=SMALL_MODEL)
     return {x["id"]: x for x in out["picks"]}
 
@@ -301,8 +318,9 @@ country: the job's country as an English name ("Spain", "United Kingdom"), or ""
 def _notes(pdir, rows):
     """A short LinkedIn note per person, from the CV and what the search returned. rows: [(key, pick, kind, person)]"""
     from .llm import SMALL_MODEL, ask_json
+
     prof, cv = load(pdir / "data" / "profile.json", {}), load(pdir / "data" / "cv_base.json", {})
-    system = f"""Write the first LinkedIn note {prof.get('first_name') or 'the candidate'} could send to each person. {NO_FACTS}
+    system = f"""Write the first LinkedIn note {prof.get("first_name") or "the candidate"} could send to each person. {NO_FACTS}
 At most 280 characters, first person, plain and friendly, no flattery, no exclamation marks. Never ask for a job or a referral.
 kind "joined": they started recently at the company the candidate is applying to; say you're applying there and ask one
 question about how they found joining or the team. kind "colleague": they work there in a similar role, start date unknown;
@@ -310,10 +328,23 @@ say you're applying there and ask one question about the work or the team. kind 
 the role in "applying_for" and ask one question about the team or what matters most in it. kind "similar" or "role": they do a similar job elsewhere; ask one question about the work or how they
 got into it, and don't say the candidate is applying to their company. Mention one CV fact that fits. Use the person's first
 name. Write in English unless the job title is clearly in another language. Say nothing about the person beyond the data given."""
-    people = [{"key": k, "kind": kind, "candidate_applies_to": pick["company"], "applying_for": pick["title"], "name": p["name"], "title": p["title"],
-               "company": p["company"], "started": p["since"], "before": p["before"]} for k, pick, kind, p in rows]
-    msg = f"CV:\n{json.dumps(cv.get('sections', []), ensure_ascii=False)}\n\nPeople, one JSON per line:\n" + \
-        "\n".join(json.dumps(x, ensure_ascii=False) for x in people)
+    people = [
+        {
+            "key": k,
+            "kind": kind,
+            "candidate_applies_to": pick["company"],
+            "applying_for": pick["title"],
+            "name": p["name"],
+            "title": p["title"],
+            "company": p["company"],
+            "started": p["since"],
+            "before": p["before"],
+        }
+        for k, pick, kind, p in rows
+    ]
+    msg = f"CV:\n{json.dumps(cv.get('sections', []), ensure_ascii=False)}\n\nPeople, one JSON per line:\n" + "\n".join(
+        json.dumps(x, ensure_ascii=False) for x in people
+    )
     out = ask_json(system, msg, NOTES_SCHEMA, effort="medium", max_tokens=16000, label="first notes", model=SMALL_MODEL)
     return {x["key"]: x["note"].strip() for x in out["notes"] if len(x["note"].strip()) <= 300}
 
@@ -349,16 +380,28 @@ def picks_of(pdir, ids=None):
     for co in dict.fromkeys([t["company"] for t in top] + [r["company"] for r in listed]):
         if domain(co):
             same.setdefault(kind(co), []).append(co)
-    out = [{"id": t["id"], "company": t["company"], "title": t["title"], "rank": t.get("rank", 9), "location": where.get(t["id"], ""),
-            "domain": domain(t["company"]), "titles": [], "country": "",
-            "peers": list(dict.fromkeys(domain(c) for c in same.get(kind(t["company"]), []) if c != t["company"]))[:40]}
-           for t in top if ids is None or t["id"] in ids]
+    out = [
+        {
+            "id": t["id"],
+            "company": t["company"],
+            "title": t["title"],
+            "rank": t.get("rank", 9),
+            "location": where.get(t["id"], ""),
+            "domain": domain(t["company"]),
+            "titles": [],
+            "country": "",
+            "peers": list(dict.fromkeys(domain(c) for c in same.get(kind(t["company"]), []) if c != t["company"]))[:40],
+        }
+        for t in top
+        if ids is None or t["id"] in ids
+    ]
     return sorted(out, key=lambda p: p["rank"])
 
 
 def find(pdir, ids=None, today=None, call=treg, picks=None):
     """Fill data/people.json for the picks (all, or just `ids`) not looked up in the last month. Returns what it added."""
     from . import llm
+
     today = today or date.today()
     path = pdir / "data" / "people.json"
     known = load(path, {})
@@ -384,7 +427,13 @@ def find(pdir, ids=None, today=None, call=treg, picks=None):
         except PeopleError as e:
             return p, None, [], str(e)
 
-    how = {"joined": "joined recently", "colleague": "in a similar role there", "hiring": "recruiting there", "similar": "at similar companies", "role": "in the same role elsewhere"}
+    how = {
+        "joined": "joined recently",
+        "colleague": "in a similar role there",
+        "hiring": "recruiting there",
+        "similar": "at similar companies",
+        "role": "in the same role elsewhere",
+    }
     with ThreadPoolExecutor(max_workers=5) as pool:
         for p, kind, people, err in pool.map(one, todo):
             if kind is None:
@@ -417,6 +466,7 @@ def find_email(pdir, job_id, person_id, paid=False, call=treg):
     """Look up one person's work email. The free sources come first; when they have nothing, `email_paid` says what the
     paid ones would cost, and they are asked only with paid=True. Returns the updated person."""
     from . import llm
+
     path = pdir / "data" / "people.json"
     p = _person(load(path, {}), job_id, person_id)
     if p.get("email_checked") and not (paid and p.get("email_paid")):

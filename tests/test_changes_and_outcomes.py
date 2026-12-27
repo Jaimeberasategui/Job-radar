@@ -1,4 +1,5 @@
 """The "what changed" record and the application tracker.  Run: python tests/test_changes_and_outcomes.py"""
+
 import json
 import sys
 import tempfile
@@ -12,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "engine"))
 sys.path.insert(0, str(HERE.parent))
 import cvdoc  # noqa: E402
+
 from radar import app, outcomes  # noqa: E402
 
 
@@ -42,12 +44,17 @@ class WhatChanged(unittest.TestCase):
 
     def test_suggestions_not_made_are_listed_in_plain_words(self):
         i, j = self.ids[0], self.ids[1]
-        notes = [f"{i}: kept original (numbers changed: 30%)", f"{j}: kept as in the original (something odd)",
-                 f"{self.lid}: order kept (not a reordering of the same bullets)", f"{i}: kept original (dup)"]
+        notes = [
+            f"{i}: kept original (numbers changed: 30%)",
+            f"{j}: kept as in the original (something odd)",
+            f"{self.lid}: order kept (not a reordering of the same bullets)",
+            f"{i}: kept original (dup)",
+        ]
         lo = cvdoc.describe(self.U, {}, {}, notes=notes)["left_out"]
-        self.assertEqual([x["reason"] for x in lo], ["it would have changed a number",
-                                                     "the result didn't match your CV exactly",
-                                                     "it wasn't a reordering of the same points"])
+        self.assertEqual(
+            [x["reason"] for x in lo],
+            ["it would have changed a number", "the result didn't match your CV exactly", "it wasn't a reordering of the same points"],
+        )
         self.assertEqual(lo[0]["before"], self.text[i])
         self.assertTrue(lo[2]["list"], "a list left as it was is named by its heading or first point")
 
@@ -93,8 +100,12 @@ class SavedChanges(unittest.TestCase):
 
 class Outcomes(unittest.TestCase):
     def test_later_stages_count_the_earlier_ones(self):
-        tr = {"a": {"status": "interview"}, "b": {"status": "rejected"}, "c": {"status": "interested"},
-              "d": {"status": "rejected", "hist": {"applied": "2026-12-01", "replied": "2026-12-03"}}}
+        tr = {
+            "a": {"status": "interview"},
+            "b": {"status": "rejected"},
+            "c": {"status": "interested"},
+            "d": {"status": "rejected", "hist": {"applied": "2026-12-01", "replied": "2026-12-03"}},
+        }
         s = outcomes.summary(tr)["all"]
         self.assertEqual(s, {"applied": 3, "replied": 2, "interview": 1, "offer": 0})
 
@@ -127,8 +138,9 @@ class TrackerApi(unittest.TestCase):
         app.PEOPLE = cls.old
 
     def call(self, slug, data=None, ctype="application/json"):
-        req = urllib.request.Request(self.url + slug, data=None if data is None else json.dumps(data).encode(),
-                                     headers={"Content-Type": ctype} if data is not None else {})
+        req = urllib.request.Request(
+            self.url + slug, data=None if data is None else json.dumps(data).encode(), headers={"Content-Type": ctype} if data is not None else {}
+        )
         try:
             with urllib.request.urlopen(req) as r:
                 return r.status, json.loads(r.read())

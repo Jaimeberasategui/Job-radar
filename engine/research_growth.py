@@ -5,9 +5,9 @@
 Writes/merges data/growth.json {company: {employees, employees_12m_ago, growth_12m_pct, as_of, domain, source}}.
 Skips companies researched in the last 60 days. Also stores the domain in data/companies.json.
 """
+
 import json
 import os
-import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -17,14 +17,21 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs  # noqa: E402
-from common import DATA as PERSON, SHARED as DATA, treg_bin  # noqa: E402  (growth and companies are shared by everyone)
+from common import DATA as PERSON  # noqa: E402  (growth and companies are shared by everyone)
+from common import SHARED as DATA  # noqa: E402
+from common import treg_bin  # noqa: E402
+
 TREG = treg_bin()
 
 
 def lookup(pair):
     name, domain = pair
-    proc = subprocess.run([TREG, "--json", "call", "companyenrich.companies.workforce", "--query", f"domain={domain}"],
-                          capture_output=True, timeout=90, env={**os.environ, "TREG_NO_AUTO_UPDATE": "1"})
+    proc = subprocess.run(
+        [TREG, "--json", "call", "companyenrich.companies.workforce", "--query", f"domain={domain}"],
+        capture_output=True,
+        timeout=90,
+        env={**os.environ, "TREG_NO_AUTO_UPDATE": "1"},
+    )
     out = proc.stdout.decode("utf-8", errors="replace").strip()
     try:
         doc = json.loads(out.splitlines()[-1])
@@ -38,12 +45,29 @@ def lookup(pair):
     hist.sort(key=lambda h: h["date"])
     now, old = hist[-1], hist[0]
     n, o = now["observedEmployeeCount"], old["observedEmployeeCount"]
-    months = max(1, (date.fromisoformat(now["date"]).year - date.fromisoformat(old["date"]).year) * 12
-                 + date.fromisoformat(now["date"]).month - date.fromisoformat(old["date"]).month)
+    months = max(
+        1,
+        (date.fromisoformat(now["date"]).year - date.fromisoformat(old["date"]).year) * 12
+        + date.fromisoformat(now["date"]).month
+        - date.fromisoformat(old["date"]).month,
+    )
     pct = round((n - o) / o * 100 * (12 / months), 1) if o else None
-    return name, domain, {"employees": n, "employees_12m_ago": o, "months_compared": months, "growth_12m_pct": pct,
-                          "as_of": now["date"], "domain": domain, "source": "companyenrich via treg",
-                          "checked": date.today().isoformat()}, cost, None
+    return (
+        name,
+        domain,
+        {
+            "employees": n,
+            "employees_12m_ago": o,
+            "months_compared": months,
+            "growth_12m_pct": pct,
+            "as_of": now["date"],
+            "domain": domain,
+            "source": "companyenrich via treg",
+            "checked": date.today().isoformat(),
+        },
+        cost,
+        None,
+    )
 
 
 def main():
