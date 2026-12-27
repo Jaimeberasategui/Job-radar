@@ -17,7 +17,7 @@ html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-font-smoothing:antia
 body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpass,system-ui,sans-serif;overflow-x:clip}
 .wrap{width:min(1180px,100% - 40px);margin:0 auto}
 h1,h2,h3{margin:0}
-.big{font-weight:900;font-size:min(clamp(40px,6.7vw,104px),13.5vh);line-height:.94;letter-spacing:-.045em;text-wrap:balance}
+.big{font-weight:900;font-size:min(clamp(40px,6.7vw,104px),10.5vh);line-height:.94;letter-spacing:-.045em;text-wrap:balance}
 
 /* header: one bar that reads on every ground it passes over */
 .top{position:sticky;top:12px;z-index:10;height:0}
@@ -28,35 +28,39 @@ h1,h2,h3{margin:0}
 .nav .try{margin-left:8px;padding:0 20px;border-radius:22px;background:var(--pink);color:#000;font-weight:800;transition:background-color .15s,transform .15s}
 .nav .try:hover{background:#ff86c3;color:#000}.nav .try:active{transform:scale(.97)}
 
-/* first screen: the offers go by, get read, and the ones that fit line up */
+/* first screen: one row of offers moves left as you scroll, stops, drops the ones that don't fit and closes up */
 .scene{position:relative;background:var(--sky);color:#000}
-.js .scene.live{height:360vh}
-.pin{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden}
+.js .scene.live{height:270vh}
+.pin{position:relative;height:100vh;height:100svh;min-height:600px;overflow:hidden}
 .js .live .pin{position:sticky;top:0}
 .sonar{position:absolute;inset:0;width:100%;height:100%}
-.say{position:absolute;left:0;right:0;top:clamp(92px,14vh,132px)}
-.say p{margin:18px 0 0;font-size:clamp(17px,1.5vw,21px);line-height:1.45;max-width:46ch;color:#16323c;text-wrap:pretty}
+.say{position:absolute;left:0;right:0;top:clamp(92px,13vh,124px)}
+.say .ln{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-top:18px}
+.say p{margin:0;font-size:clamp(17px,1.5vw,21px);line-height:1.45;max-width:46ch;color:#16323c;text-wrap:pretty}
+.live .say{will-change:transform,opacity}
 .live .say:not(:first-of-type){visibility:hidden}
 .scene:not(.live) .say:not(:first-of-type){display:none}
-.act{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
-.live .say:first-of-type .act{display:none}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:28px;background:#000;color:#fff;font-weight:800;font-size:18px;text-decoration:none;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s}
+.act{display:flex;gap:12px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:28px;background:#000;color:#fff;font-weight:800;font-size:18px;text-decoration:none;white-space:nowrap;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s}
 .btn:hover{background:#1b252c}.btn:active{transform:scale(.97)}
 .btn.line{background:none;color:#000;box-shadow:inset 0 0 0 2px #000}.btn.line:hover{background:#0001}
 .deck{position:absolute;inset:0;pointer-events:none}
-.slip{position:absolute;left:0;top:0;width:264px;height:88px;padding:14px 18px;border-radius:10px;background:#fff;color:#000;overflow:hidden;will-change:transform;line-height:1.25;box-shadow:0 1px 0 #0a3a4a22}
-.slip b{display:block;width:fit-content;max-width:100%;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(#b0175a,#b0175a) no-repeat 0 55%/0 2px;transition:background-size .3s ease-out,color .3s}
-.slip span{display:block;margin-top:5px;font-size:14px;color:#46545e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slip em{position:absolute;right:10px;bottom:10px;padding:4px 11px;border-radius:13px;background:#000;color:#fff;font-style:normal;font-weight:700;font-size:13px;opacity:0;transform:scale(.9);transition:opacity .2s,transform .25s var(--out)}
-.slip.no b{background-size:100% 2px;color:#56636c}.slip.no em{opacity:1;transform:none}
-.slip.yes{box-shadow:0 0 0 3px var(--pink);z-index:2}
-.slip .rk{position:absolute;right:18px;top:12px;margin:0;font-weight:900;font-size:30px;line-height:1;color:#b0175a;opacity:0}
-.slip.yes b{white-space:normal;padding-right:44px}
-.slip .xt{opacity:0;margin-top:14px;padding-top:14px;border-top:1px solid #d3dbe0}
-.slip .xt i{display:block;font-style:normal;font-size:15px;line-height:1.4;color:#16212a}
-.slip .xt u{display:inline-block;margin-top:14px;padding:5px 12px;border-radius:14px;background:var(--sky);font-size:13px;font-weight:700;text-decoration:none}
-.hold{position:absolute;right:20px;bottom:18px;z-index:3;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#000;color:#fff;font:600 14px Dot,Overpass,sans-serif;cursor:pointer}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.offer{position:absolute;left:0;top:0;display:flex;flex-direction:column;padding:22px 24px 0;border-radius:16px;background:#fff;color:#16212a;overflow:hidden;line-height:1.45}
+.live .offer{will-change:transform}
+.offer h3{font-size:23px;font-weight:800;line-height:1.15;letter-spacing:-.02em;color:#000}
+.offer h3 span{background:linear-gradient(#b0175a,#b0175a) no-repeat 0 56%/0 2px;transition:background-size .35s ease-out}
+.offer .co{margin:5px 0 0;font-size:15px;color:#46545e}
+.offer .ds{margin:14px 0 0;font-size:16px;text-wrap:pretty}
+.offer ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:14px 0 0;padding:0}
+.offer li{padding:4px 11px;border-radius:14px;background:#e6f1f5;font-size:13.5px;font-weight:600}
+.offer .vd{position:relative;flex:none;margin:auto -24px 0;min-height:64px;border-top:1px solid #d3dbe0;font-size:15px;line-height:1.35}
+.offer .vd>*{position:absolute;inset:0;display:flex;align-items:center;gap:12px;margin:0;padding:8px 24px}
+.offer .vd .wait{color:#56636c}
+.offer .vd .out{background:#000;color:#fff;font-weight:700;opacity:0;transition:opacity .25s}
+.offer.no .out,.offer.yes .out{opacity:1}
+.offer.no h3 span{background-size:100% 2px}
+.offer .fit{background:var(--pink)!important;color:#000!important}
+.offer .fit b{font-size:30px;font-weight:900;line-height:1}
 
 /* each part slides over the one before */
 .sec{position:relative;padding:clamp(80px,13vh,140px) 0;background:var(--black)}
@@ -64,39 +68,39 @@ h1,h2,h3{margin:0}
 .sec h2{font-weight:900;font-size:clamp(36px,5.2vw,76px);line-height:.98;letter-spacing:-.04em;max-width:16ch;text-wrap:balance}
 .sec .sub{margin:20px 0 0;color:var(--mute);font-size:19px;max-width:54ch;text-wrap:pretty}
 
-/* features: six names always in view, the open one shown at work */
+/* features: six names, the one you press is shown at work */
 .feats{list-style:none;margin:44px 0 0;padding:0}
 .feats li{border-top:1px solid var(--line);padding:22px 0 34px}
 .feats h3{font-size:clamp(24px,2.5vw,34px);font-weight:800;line-height:1.1;letter-spacing:-.025em}
-.feats h3 button{all:unset;cursor:pointer;display:block;width:100%}.feats h3 button:disabled{cursor:auto}
+.feats h3 button{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%}
 .feats h3 button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 .feats .tx p{margin:10px 0 0;color:var(--mute);font-size:17px;max-width:44ch;text-wrap:pretty}
 .v{margin-top:24px;border-radius:18px;background:#10181d;border:1px solid var(--line);padding:clamp(18px,2.4vw,32px);overflow:hidden}
-@media(min-width:900px) and (min-height:640px){
-  .js .fpin{height:400vh;padding:0}
-  .js .fin{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:72px}
-  .js .fin .wrap{position:relative}
-  .js .fpin h2{font-size:clamp(34px,3.9vw,56px);max-width:43%}
-  .js .fin .wrap{min-height:min(610px,100vh - 110px)}
-  .js .feats{width:43%;margin-top:28px}
+@media(min-width:900px){
+  .js .fin{position:relative;min-height:600px}
+  .js .fin h2{font-size:clamp(34px,3.9vw,56px);max-width:43%}
+  .js .feats{width:43%;margin-top:30px}
   .js .feats li{padding:0}
-  .js .feats h3 button{padding:11px 0;color:#74858e;transition:color .25s,transform .4s var(--out)}
+  .js .feats h3{position:relative;font-size:clamp(22px,2.1vw,29px)}
+  .js .feats h3 button{padding:12px 0;color:#8b9ca5;transition:color .2s,transform .35s var(--out)}
   .js .feats h3 button:hover{color:var(--ink)}
   .js .feats .on h3 button{color:var(--ink);transform:translateX(18px)}
-  .js .feats li{position:relative}
-  .js .feats li::before{content:"";position:absolute;left:0;top:20px;width:8px;height:8px;border-radius:50%;background:var(--pink);transform:scale(0);transition:transform .3s var(--out)}
-  .js .feats .on::before{transform:none}
-  .js .feats h3{font-size:clamp(22px,2.1vw,29px)}
-  .js .tx{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .4s var(--out),visibility 0s .4s}
-  .js .tx p{overflow:hidden;margin:0;padding-left:18px}
-  .js .on .tx{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .4s var(--out)}
-  .js .on .tx p{padding-bottom:18px;min-height:98px}
-  .js .fin li{position:static}.js .fin li h3{position:relative}
-  .js .fin li::before{display:none}
-  .js .fin li h3::before{content:"";position:absolute;left:0;top:50%;width:8px;height:8px;margin-top:-5px;border-radius:50%;background:var(--pink);transform:scale(0);transition:transform .3s var(--out)}
-  .js .fin .on h3::before{transform:none}
-  .js .v{position:absolute;right:0;top:0;bottom:0;width:51%;margin:0;display:grid;align-content:center;clip-path:inset(100% 0 0 0 round 18px);visibility:hidden;transition:clip-path .55s var(--out),visibility 0s .55s}
-  .js .on .v{clip-path:inset(0 0 0 0 round 18px);visibility:visible;z-index:2;transition:clip-path .55s var(--out)}
+  .js .feats h3::before{content:"";position:absolute;left:0;top:50%;width:8px;height:8px;margin-top:-5px;border-radius:50%;background:var(--pink);transform:scale(0);transition:transform .25s var(--out)}
+  .js .feats .on h3::before{transform:none}
+  .js .feats .tx{display:none}
+  .js .feats .on .tx{display:block}
+  .js .feats .tx p{margin:0;padding:0 0 18px 18px;min-height:98px}
+  .js .v{position:absolute;right:0;top:0;bottom:0;width:51%;margin:0;display:grid;align-content:center;opacity:0;visibility:hidden;transform:translateY(14px)}
+  .js .on .v{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .45s var(--out)}
+}
+@media(max-width:899px){
+  .js .feats li{padding:0}
+  .js .feats h3 button{position:relative;padding:18px 44px 18px 0}
+  .js .feats h3 button::after{content:"";position:absolute;right:6px;top:50%;width:18px;height:18px;margin-top:-9px;background:linear-gradient(var(--pink),var(--pink)) center/18px 3px no-repeat,linear-gradient(var(--pink),var(--pink)) center/3px 18px no-repeat}
+  .js .feats .on h3 button::after{background-size:18px 3px,0 0}
+  .js .feats li:not(.on) .tx,.js .feats li:not(.on) .v{display:none}
+  .js .feats .tx p{margin-top:0}
+  .js .feats .on{padding-bottom:32px}
 }
 .v h4{margin:0 0 4px;font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.015em}
 .v small{display:block;font-weight:400;color:var(--mute);font-size:14px}
@@ -311,10 +315,12 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
 @media(max-width:700px){
   .chaps{gap:6px}.chaps .t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .chaps button{min-height:44px;padding-top:20px}.now{display:block}
-  .slip{width:214px;height:76px;padding:12px 14px}.slip b{font-size:15px}.slip .xt{display:none}.slip .rk{font-size:24px;right:14px}
-  .heat{font-size:12px;border-spacing:2px}.heat th{font-size:11px}.heat tbody th{font-size:12px}.heat th:first-child{width:30%}.heat thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:6px 0 0;height:56px;line-height:1.6}.act{flex-wrap:nowrap;gap:8px;margin-top:18px}.act .btn{min-height:50px;padding:0 18px;font-size:15px;white-space:nowrap}
+  .say .ln{flex-direction:column;align-items:flex-start}
+  .offer{padding:16px 18px 0;border-radius:14px}.offer h3{font-size:20px}.offer .co{font-size:14px;margin-top:3px}.offer .ds{font-size:14.5px;line-height:1.4;margin-top:10px}.offer ul{margin-top:10px}.offer li{font-size:12.5px}.offer .vd{margin:auto -18px 0;min-height:58px;font-size:14px}.offer .vd>*{padding:6px 18px}
+  .heat{font-size:12px;border-spacing:2px}.heat th{font-size:11px}.heat tbody th{font-size:12px}.heat th:first-child{width:30%}.heat thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:6px 0 0;height:56px;line-height:1.6}.act{gap:8px}.act .btn{min-height:50px;padding:0 18px;font-size:15px;white-space:nowrap}
   .over{border-radius:26px 26px 0 0}
 }
+@media(max-width:700px) and (max-height:700px){.say p{display:none}.say .ln{margin-top:14px}}
 @media(max-width:480px){.nav{padding-left:18px}.nav .try{padding:0 16px;margin-left:2px}.also ul{grid-template-columns:minmax(0,1fr)}.close .btn{width:100%}.job{gap:10px;font-size:14px}.kan{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important}}
 </style>
@@ -331,23 +337,22 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
   <canvas class="sonar" data-bg="bfe3ee" data-fg="86c3d6" aria-hidden="true"></canvas>
   <div class="say"><div class="wrap">
     <h1 class="big">Over 2 million open jobs. The 15 that fit you.</h1>
-    <p>Job radar reads the ads against your CV and shows you the ones worth your time.</p>
-    <div class="act"><a class="btn" href="/start">Try it free</a></div>
+    <div class="ln"><p>Job radar reads the ads against your CV and shows you the ones worth your time.</p>
+    <div class="act"><a class="btn" href="/start">Try it free</a></div></div>
   </div></div>
   <div class="say"><div class="wrap">
     <h2 class="big">It drops the ones you'd drop.</h2>
-    <p>Too many years asked, a language you don't speak, the wrong city. Each ad is checked, so you don't have to open it.</p>
+    <div class="ln"><p>Too many years asked, a language you don't speak, the wrong city. Each ad is checked, so you don't have to open it.</p></div>
   </div></div>
   <div class="say"><div class="wrap">
     <h2 class="big">What's left is your shortlist.</h2>
-    <p>Ranked, with the reasons and your own CV adapted to each one.</p>
-    <div class="act"><a class="btn" href="/start">Try it free</a><a class="btn line" href="#features">See what's included</a></div>
+    <div class="ln"><p>Ranked, with the reasons and your own CV adapted to each one.</p>
+    <div class="act"><a class="btn" href="/start">Try it free</a><a class="btn line" href="#features">See what's included</a></div></div>
   </div></div>
   <div class="deck" id="deck" aria-hidden="true"></div>
-  <button type="button" class="hold" id="hold" hidden>Pause</button>
 </div></section>
 
-<section class="sec over fpin" id="features" aria-labelledby="fH"><div class="fin"><div class="wrap">
+<section class="sec over" id="features" aria-labelledby="fH"><div class="wrap fin">
   <h2 id="fH">What you get from one search</h2>
   <ul class="feats" id="feats">
     <li class="on"><h3><button type="button">15 best picks</button></h3><div class="tx"><p>Spread across the places you choose. Each says why it fits you, how the company is doing and the pay when it's known.</p></div>
@@ -380,7 +385,7 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
       <div class="v"><h4>Your applications</h4><small>4 open. 1 needs something from you.</small>
         <div class="kan"><div><b>Applied</b><p>Operations associate<small>12 days ago. Time for a follow-up</small></p><p>Data analyst<small>2 days ago, adapted CV</small></p></div><div><b>Got a reply</b><p>Office coordinator<small>Call on Tuesday</small></p></div><div><b>Interviewing</b><p>Customer success manager<small>Prepare the case study</small></p></div></div></div></li>
   </ul>
-</div></div></section>
+</div></section>
 
 <section class="sec also" aria-labelledby="alH"><div class="wrap">
   <h2 id="alH">Also included</h2>
@@ -595,91 +600,73 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const seen=(el,fn,o)=>new IntersectionObserver(es=>fn(es[es.length-1].isIntersecting),o).observe(el);
 
-/* ---------- the ground: rings of dots, like a radar. Drawn only while on screen; without WebGL the plain colour stays */
-let still=calm;
+/* ---------- the ground: rings of dots, like a radar. Drawn once per size, so scrolling costs nothing */
 for(const c of $$(".sonar")){
-  const gl=c.getContext("webgl",{antialias:false,alpha:false});if(!gl){c.remove();continue}
-  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x},pr=gl.createProgram();
-  gl.attachShader(pr,sh(gl.VERTEX_SHADER,"attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}"));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform vec2 r;uniform float t,k;uniform vec3 bg,fg;
-    void main(){float s=13.*k;vec2 f=gl_FragCoord.xy,g=(floor(f/s)+.5)*s,o=vec2(r.x*.82,r.y*.12);
-    float d=distance(g,o)/r.y,w=pow(.5+.5*sin(d*15.-t*1.1),3.),q=s*.36*w*smoothstep(2.1,.1,d);
-    gl_FragColor=vec4(mix(bg,fg,smoothstep(q+k*.6,q-k*.6,distance(f,g))*step(.4,q)),1);}`));
-  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){c.remove();continue}
-  gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,"a");gl.vertexAttribPointer(gl.getAttribLocation(pr,"a"),2,gl.FLOAT,false,0,0);
-  const u=n=>gl.getUniformLocation(pr,n),rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
-  gl.uniform3fv(u("bg"),rgb(c.dataset.bg));gl.uniform3fv(u("fg"),rgb(c.dataset.fg));
-  const k=Math.min(devicePixelRatio||1,1.5),ut=u("t"),ur=u("r"),uk=u("k");let time=4,last=0,on=false,raf=0;
-  const draw=()=>{gl.uniform1f(ut,time);gl.drawArrays(gl.TRIANGLES,0,3)};
-  const size=()=>{c.width=c.clientWidth*k;c.height=c.clientHeight*k;gl.viewport(0,0,c.width,c.height);gl.uniform2f(ur,c.width,c.height);gl.uniform1f(uk,k);draw()};
-  const loop=n=>{raf=0;if(!on)return;if(!still)time+=Math.min(.05,(n-last)/1000);last=n;draw();raf=requestAnimationFrame(loop)};
-  new ResizeObserver(size).observe(c);
-  if(!calm)seen(c,v=>{on=v;if(v&&!raf){last=performance.now();raf=requestAnimationFrame(loop)}});
+  const x=c.getContext("2d");let was="";
+  const draw=()=>{const k=Math.min(devicePixelRatio||1,2),W=c.clientWidth,H=c.clientHeight,s=13;if(was===W+"x"+H||!W)return;was=W+"x"+H;
+    c.width=W*k;c.height=H*k;x.scale(k,k);x.fillStyle="#"+c.dataset.fg;x.beginPath();
+    for(let i=s/2;i<W;i+=s)for(let j=s/2;j<H;j+=s){const d=Math.hypot(i-W*.82,j-H*.88)/H,q=s*.36*(.5+.5*Math.sin(d*15-4.4))**3*Math.min(1,Math.max(0,(2.1-d)/2));
+      if(q>.4){x.moveTo(i+q,j);x.arc(i,j,q,0,7)}}x.fill()};
+  new ResizeObserver(draw).observe(c);
 }
 
-/* ---------- first screen. One number, how far the page is scrolled through it, drives everything */
-const OFFERS=[ // role, place, why it's dropped ("" = fits)
-["Customer success manager","Lisbon","","You answer 40 client requests a day at 96% on time."],["Senior tax advisor","Porto","Asks 5+ years"],["Warehouse planner","Munich","Needs German"],["Store manager","Valencia","Wrong city"],
-["Head of logistics","Lisbon","Asks 8+ years"],["Operations associate","Lisbon","","You cut late deliveries by 18% by replanning routes."],["Nurse, night shift","Dublin","Not your field"],["Vertriebsassistenz","Berlin","Needs German"],
-["Buyer, fresh food","Rotterdam","Needs Dutch"],["Account executive","London","Wrong city"],["Data analyst","Berlin","","Your weekly Excel and SQL reports are the core of this job."],["Finance director","Madrid","Asks 10+ years"],
-["Supply chain lead","Lisbon","Asks 5+ years"],["Hotel receptionist","Faro","Not your field"],["Contrôleur de gestion","Lyon","Needs French"],["Site engineer","Berlin","Not your field"],
-["Customs specialist","Hamburg","Needs German"],["Payroll officer","Lisbon","Not your field"],["Transport manager","Seville","Wrong city"],["Office coordinator","Berlin","Short contract"],
-["Product manager","Remote","Asks 4+ years"],["Sales trainee","Milan","Wrong city"],["Chef de partie","Lisbon","Not your field"],["Planner, cold chain","Gdansk","Needs Polish"],
-["Procurement manager","Berlin","Asks 6+ years"],["Call agent, weekends","Lisbon","Short contract"],["Quality auditor","Lisbon","Asks 4+ years"],["Fleet coordinator","Zurich","Needs German"],
-["Physiotherapist","Porto","Not your field"],["Export assistant","Antwerp","Needs Dutch"],["Marketing lead","Remote","Asks 5+ years"],["Demand planner","Oslo","Wrong city"]];
-const scene=$("#scene"),deck=$("#deck"),says=$$(".say"),hold=$("#hold");
+/* ---------- first screen. How far the page is scrolled through it drives everything; when the scroll rests, so does this */
+const OFFERS=[ // role, company and place, what the ad says, what it asks for, contract, verdict, fits
+["Senior tax advisor","Douro Partners · Porto","Lead tax planning for a group of mid-size clients and review the work of two juniors. You'll be the person clients call before a big decision.",["Corporate tax","5+ years"],"Full time, permanent","Asks 5+ years. You have 2"],
+["Warehouse planner","Isar Logistik · Munich","Plan shifts and stock for two warehouses, and run the morning briefing with the floor team. You'll work with the carriers to keep loading times short.",["Planning","Fluent German"],"Full time, permanent","Needs German. It's not on your CV"],
+["Store manager","Lumen Retail · Valencia","Run a team of twelve, the weekly rota and the shop's sales targets. You'll open the store, train new people and report to the area manager.",["Retail","Team lead"],"Full time, on site","Valencia isn't one of your cities"],
+["Customer success manager","Tagus Freight · Lisbon","Look after 60 shipping clients: answer their requests, follow late deliveries and report every month. You'll be their first call when something goes wrong.",["Client care","Excel"],"Full time, permanent","You answer 40 client requests a day, 96% on time",1],
+["Head of logistics","Cais Group · Lisbon","Own the logistics budget for three countries and build the team behind it. You'll negotiate with carriers and report to the board.",["Budgeting","8+ years"],"Full time, permanent","Asks 8+ years. You have 2"],
+["Operations associate","Lumen Retail · Lisbon","Plan deliveries for 30 shops, fix delays with the carriers and improve the routes. You'll share a weekly report on costs and late deliveries.",["Planning","SQL"],"Full time, permanent","You cut late deliveries by 18%",1],
+["Call agent, weekends","Linha Direta · Lisbon","Answer customer calls on Saturdays and Sundays over the summer season. You'll follow a script and pass harder cases to the day team.",["Phone support"],"Part time, 3 months","Part time. You asked for full time"],
+["Data analyst","Atlântico Energia · Berlin","Build the weekly reports the sales team works from, and keep the numbers behind them right. You'll help each area read its results and decide what to do next.",["Excel","SQL"],"Full time, permanent","Your weekly Excel and SQL reports are this job",1]];
+const scene=$("#scene"),deck=$("#deck"),says=$$(".say"),STOP=3;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
 let rank=0;
-const slips=OFFERS.map(([role,place,no,why],i)=>{const el=document.createElement("div");el.className="slip";
-  const add=(t,x,c,to=el)=>{const n=document.createElement(t);n.textContent=x;if(c)n.className=c;to.append(n);return n};
-  add("b",role);add("span",place);const s={el,no,i,at:.36+((i*7)%32)/32*.2,turn:(i%5-2)*5};
-  if(no)add("em",no);else{s.rank=rank++;s.rk=add("span",String(s.rank+1),"rk");const x=add("div","","xt");add("i",why,"",x);add("u","Adapted CV","",x);s.xt=x}
-  deck.append(el);return s});
-let G={},drift=0,was=0,on=false,raf=0;
+const cards=OFFERS.map(([role,co,ds,asks,kind,verdict,fit],i)=>{const el=document.createElement("article");el.className="offer";
+  const add=(tag,text,cls,to=el)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;to.append(n);return n};
+  add("span",role,"",add("h3",""));add("p",co,"co");add("p",ds,"ds");const ul=add("ul","");asks.forEach(a=>add("li",a,"",ul));
+  const vd=add("div","","vd");add("p",kind,"wait",vd);const out=add("p","",fit?"out fit":"out",vd);if(fit)add("b",String(rank+1),"",out);add("span",verdict,"",out);
+  deck.append(el);return{el,i,fit,rank:fit?rank++:0,at:i<STOP?.06+i*.11:fit?.74:.5}});
+let G={};
 function measure(){
-  const W=scene.clientWidth,H=$(".pin").clientHeight,small=W<=700,w=small?214:264,h=small?76:88,wrap=Math.min(1180,W-40),left=(W-wrap)/2;
-  const text=Math.max(...says.map(s=>s.offsetHeight)),top=says[0].offsetTop+(calm?says[0].offsetHeight:text)+(small?22:34),room=H-top-(small?70:26);
-  const rows=clamp(Math.floor((room+14)/(h+14)),2,4),per=Math.ceil(slips.length/rows),step=Math.max(w+14,(W+w+20)/per),gy=Math.min(26,(room-rows*h)/(rows-1||1));
-  G={W,H,w,h,top,rows,step,gy:Math.max(8,gy),loop:step*per,small,left,cw:small?wrap:(wrap-40)/3,ch:small?Math.min(94,(room-16)/3):clamp(room-10,150,236)};
+  const W=scene.clientWidth,H=$(".pin").clientHeight,small=W<=700,pile=W<980,wrap=Math.min(1180,W-40),gap=small?12:20,w=pile?Math.min(430,wrap-36):(wrap-2*gap)/3; // too narrow for three in a row: the picks pile up
+  const top=says[0].offsetTop+Math.max(...says.map(s=>s.offsetHeight))+(small?20:32),h=clamp(H-top-(small?26:56),small?264:300,small?282:330);
+  for(const c of cards){c.el.style.width=w+"px";c.el.style.height=h+"px"}
+  G={H,pile,left:(W-wrap)/2,w,step:w+gap,top,fan:clamp((H-top-h-18)/2,0,cards[STOP].el.querySelector(".ds").offsetTop-5)};
+  if(G.fan<46)G.fan=8; // no room for whole titles: show only the edges of the cards behind
 }
 function frame(p){
-  const go=1-ease(.3,.46,p),pass=Math.min(p,.46)*G.W*1.5; // the lanes run on their own, faster with the scroll, and stop to be read
-  const line=ease(.57,.8,p);
-  for(const s of slips){
-    const row=s.i%G.rows,dir=row%2?1:-1,n=Math.floor(s.i/G.rows);
-    let x=(n*G.step+dir*(drift*(1+row*.18)+pass*(1+row*.12)))%G.loop;if(x<0)x+=G.loop;x-=G.w+10;
-    let y=G.top+row*(G.h+G.gy),turn=0,o=1;
-    if(s.no){s.el.classList.toggle("no",p>s.at);const f=ease(.62+(s.i%6)*.012,.8+(s.i%6)*.012,p);y+=f*G.H*.75;turn=f*s.turn;o=1-ease(.4,1,f);s.el.style.opacity=o;s.el.style.visibility=o<.01?"hidden":""}
-    else{s.el.classList.toggle("yes",p>.52);
-      x=mix(x,G.small?G.left:G.left+s.rank*(G.cw+20),line);y=mix(y,G.small?G.top+s.rank*(G.ch+8):G.top,line);
-      s.el.style.width=mix(G.w,G.cw,line)+"px";s.el.style.height=mix(G.h,G.ch,line)+"px";
-      s.rk.style.opacity=ease(.76,.86,p);s.xt.style.opacity=ease(.78,.9,p)}
-    s.el.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${turn.toFixed(2)}deg)`}
-  if(!calm)says.forEach((el,i)=>{const a=[-1,.3,.63][i],b=[.26,.59,2][i],inn=ease(a,a+.07,p),out=ease(b,b+.06,p),o=inn*(1-out);
-    el.style.opacity=o;el.style.visibility=o<.02?"hidden":"visible";el.style.transform=`translateY(${((1-inn)*46-out*46).toFixed(1)}px)`});
-  return go;
+  const move=ease(0,.48,p)*STOP,close=ease(.62,.8,p);
+  for(const c of cards){
+    let x=G.left+(c.i-move)*G.step,y=G.top,r=0;
+    if(c.fit){x=mix(x,G.pile?G.left+c.rank*18:G.left+c.rank*G.step,close);if(G.pile)y+=c.rank*G.fan*close;c.el.classList.toggle("yes",p>c.at)}
+    else{const f=c.i<STOP?0:ease(.56,.72,p);if(c.i<STOP)x-=close*60;y+=f*(G.H-G.top+60);r=f*(c.i%4?-7:7);c.el.classList.toggle("no",p>c.at)}
+    c.el.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg)`}
+  if(!calm)says.forEach((el,i)=>{const inn=ease([-1,.16,.66][i],[-.9,.24,.74][i],p),out=ease([.1,.58,2][i],[.17,.66,3][i],p),o=inn*(1-out);
+    el.style.opacity=o;el.style.visibility=o<.02?"hidden":"visible";el.style.transform=`translate3d(0,${((1-inn)*32-out*32).toFixed(1)}px,0)`});
 }
-const at=()=>clamp(-scene.getBoundingClientRect().top/(scene.offsetHeight-innerHeight||1));
-if(calm){measure();frame(1);addEventListener("resize",()=>{measure();frame(1)});document.fonts?.ready.then(()=>{measure();frame(1)})}
+if(calm){const still=()=>{measure();frame(1)};still();addEventListener("resize",still);document.fonts?.ready.then(still)}
 else{
-  scene.classList.add("live");measure();hold.hidden=false;
-  const loop=t=>{raf=0;if(!on)return;const p=at(),go=frame(p);if(!still)drift+=Math.min(50,t-was)*.042*go;was=t;hold.style.visibility=p>.45?"hidden":"";raf=requestAnimationFrame(loop)};
-  seen(scene,v=>{on=v;if(v&&!raf){was=performance.now();raf=requestAnimationFrame(loop)}});
-  addEventListener("resize",measure);document.fonts?.ready.then(measure);
-  hold.onclick=()=>{still=!still;hold.textContent=still?"Play":"Pause"};
+  scene.classList.add("live");
+  const at=()=>clamp(-scene.getBoundingClientRect().top/(scene.offsetHeight-innerHeight||1));
+  let p=at(),raf=0,was=0; // a mouse wheel scrolls in jumps: glide to where the page is instead of jumping with it
+  const loop=now=>{const to=at();p+=(to-p)*(1-Math.exp(-Math.min(50,now-was)/85));was=now;if(Math.abs(to-p)<.0006)p=to;frame(p);raf=p===to?0:requestAnimationFrame(loop)};
+  const wake=()=>{if(!raf&&at()!==p){was=performance.now()-16;raf=requestAnimationFrame(loop)}};
+  const fit=()=>{measure();p=at();frame(p)};
+  fit();addEventListener("scroll",wake,{passive:true});addEventListener("resize",fit);document.fonts?.ready.then(fit);
 }
 
-/* ---------- features: the scroll opens them one by one, a click goes straight to one */
-const fp=$("#features"),items=$$("#feats li"),wide=matchMedia("(min-width:900px) and (min-height:640px)");
-let cur=0;const open=n=>{if(n!==cur){cur=n;items.forEach((x,i)=>x.classList.toggle("on",i===n))}items.forEach((x,i)=>{const b=x.querySelector("button");b.disabled=!wide.matches;b.setAttribute("aria-expanded",String(!wide.matches||i===n))})};open(0);wide.addEventListener("change",()=>open(cur));
-const span=()=>fp.offsetHeight-innerHeight;
-addEventListener("scroll",()=>{if(wide.matches)open(clamp(Math.floor((scrollY-fp.offsetTop)/span()*items.length),0,items.length-1));
-  const y=innerHeight*.4;let here="";for(const id of ["features","how","cv","compare"]){const r=document.getElementById(id).getBoundingClientRect();if(r.top<y&&r.bottom>y)here=id}
-  for(const a of $$(".nav .in"))a.hash==="#"+here?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current")},{passive:true});
-items.forEach((x,i)=>x.querySelector("button").onclick=()=>{if(wide.matches)scrollTo({top:fp.offsetTop+span()*(i+.5)/items.length,behavior:calm?"auto":"smooth"})});
+/* ---------- features: press a name to see it. Wide screens show one at a time, narrow ones fold open */
+const items=$$("#feats li"),wide=matchMedia("(min-width:900px)");
+const show=(x,on)=>{x.classList.toggle("on",on);x.querySelector("button").setAttribute("aria-expanded",String(on))};
+const open=n=>items.forEach((x,i)=>show(x,i===n));open(0);wide.addEventListener("change",()=>open(0));
+items.forEach((x,i)=>x.querySelector("button").onclick=()=>wide.matches?open(i):show(x,!x.classList.contains("on")));
+
+/* the header says which part you're in */
+const here=new IntersectionObserver(es=>{for(const e of es){const a=$(`.nav .in[href="#${e.target.id}"]`);e.isIntersecting?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current")}},{rootMargin:"-40% 0px -59% 0px"});
+for(const id of ["features","how","cv","compare"])here.observe(document.getElementById(id));
 
 /* ---------- the CV that retailors itself, once it's in view */
 const JOBS=[
