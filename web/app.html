@@ -384,7 +384,7 @@ $("#go").onclick=async()=>{
     contacts:$("#contacts").checked,web:$("#web").checked,reuse_scan:$("#reuse").checked};
   $("#go").disabled=true;
   try{const r=await fetch("/api/answers/"+slug,{method:"POST",body:JSON.stringify(a),headers:{"Content-Type":"application/json"}});
-    const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);editing=false;S=d;render()}
+    const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);editing=false;S=d;render();poll()}
   catch(err){$("#qErr").textContent=err.message}finally{$("#go").disabled=false}};
 
 /* ---------- running ---------- */
