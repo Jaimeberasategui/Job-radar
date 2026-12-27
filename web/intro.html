@@ -3,26 +3,141 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job radar</title>
+<title>Job radar: over 2 million open jobs, the 15 that fit you</title>
+<meta name="description" content="Upload your CV, answer a few questions and get the 15 open jobs that fit you best, each with your own CV adapted to it.">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
 /* Overpass draws "·" off centre, touching the next word: take that one character from the system font */
 @font-face{font-family:Dot;src:local("Arial"),local("Helvetica"),local("Liberation Sans"),local("Roboto");unicode-range:U+00B7}
-:root{color-scheme:dark;--black:#000;--ink:#f4f7f8;--mute:#9fb0b8;--line:#26323a;--pink:#ff5cad;--sky:#bfe3ee;--paper:#fff;--print:#16212a}
+:root{color-scheme:dark;--black:#000;--ink:#f4f7f8;--mute:#9fb0b8;--line:#26323a;--pink:#ff5cad;--sky:#bfe3ee;--paper:#fff;--print:#16212a;--card:#0b1115;--out:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpass,system-ui,sans-serif}
+html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpass,system-ui,sans-serif;overflow-x:clip}
 .wrap{width:min(1180px,100% - 40px);margin:0 auto}
-header{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font-weight:800}
-header a{color:var(--mute);font-weight:600;font-size:15px;text-decoration:none;padding:10px 0}
-header a:hover{color:var(--ink)}
+h1,h2,h3{margin:0}
+.big{font-weight:900;font-size:min(clamp(40px,6.7vw,104px),13.5vh);line-height:.94;letter-spacing:-.045em;text-wrap:balance}
 
-.hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:clamp(28px,5vw,80px);align-items:center;padding:clamp(16px,4vh,48px) 0 clamp(56px,9vh,96px)}
-h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
-.lede{margin:24px 0 0;max-width:44ch;color:var(--mute);font-size:18px}
+/* header: one bar that reads on every ground it passes over */
+.top{position:sticky;top:12px;z-index:10;height:0}
+.nav{display:flex;align-items:center;gap:6px;height:60px;padding:0 8px 0 22px;border-radius:30px;background:#000;border:1px solid var(--line)}
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mute);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;transition:color .15s}
+.nav a:hover,.nav a[aria-current]{color:var(--ink)}
+.nav .logo{padding:0;margin-right:auto;color:var(--ink);font-weight:900;font-size:19px;letter-spacing:-.02em}
+.nav .try{margin-left:8px;padding:0 20px;border-radius:22px;background:var(--pink);color:#000;font-weight:800;transition:background-color .15s,transform .15s}
+.nav .try:hover{background:#ff86c3;color:#000}.nav .try:active{transform:scale(.97)}
 
-/* the CV that retailors itself */
-.stage{perspective:1500px}
+/* first screen: the offers go by, get read, and the ones that fit line up */
+.scene{position:relative;background:var(--sky);color:#000}
+.js .scene.live{height:360vh}
+.pin{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden}
+.js .live .pin{position:sticky;top:0}
+.sonar{position:absolute;inset:0;width:100%;height:100%}
+.say{position:absolute;left:0;right:0;top:clamp(92px,14vh,132px)}
+.say p{margin:18px 0 0;font-size:clamp(17px,1.5vw,21px);line-height:1.45;max-width:46ch;color:#16323c;text-wrap:pretty}
+.live .say:not(:first-of-type){visibility:hidden}
+.scene:not(.live) .say:not(:first-of-type){display:none}
+.act{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.live .say:first-of-type .act{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:28px;background:#000;color:#fff;font-weight:800;font-size:18px;text-decoration:none;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s}
+.btn:hover{background:#1b252c}.btn:active{transform:scale(.97)}
+.btn.line{background:none;color:#000;box-shadow:inset 0 0 0 2px #000}.btn.line:hover{background:#0001}
+.deck{position:absolute;inset:0;pointer-events:none}
+.slip{position:absolute;left:0;top:0;width:264px;height:88px;padding:14px 18px;border-radius:10px;background:#fff;color:#000;overflow:hidden;will-change:transform;line-height:1.25;box-shadow:0 1px 0 #0a3a4a22}
+.slip b{display:block;width:fit-content;max-width:100%;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(#b0175a,#b0175a) no-repeat 0 55%/0 2px;transition:background-size .3s ease-out,color .3s}
+.slip span{display:block;margin-top:5px;font-size:14px;color:#46545e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slip em{position:absolute;right:10px;bottom:10px;padding:4px 11px;border-radius:13px;background:#000;color:#fff;font-style:normal;font-weight:700;font-size:13px;opacity:0;transform:scale(.9);transition:opacity .2s,transform .25s var(--out)}
+.slip.no b{background-size:100% 2px;color:#56636c}.slip.no em{opacity:1;transform:none}
+.slip.yes{box-shadow:0 0 0 3px var(--pink);z-index:2}
+.slip .rk{position:absolute;right:18px;top:12px;margin:0;font-weight:900;font-size:30px;line-height:1;color:#b0175a;opacity:0}
+.slip.yes b{white-space:normal;padding-right:44px}
+.slip .xt{opacity:0;margin-top:14px;padding-top:14px;border-top:1px solid #d3dbe0}
+.slip .xt i{display:block;font-style:normal;font-size:15px;line-height:1.4;color:#16212a}
+.slip .xt u{display:inline-block;margin-top:14px;padding:5px 12px;border-radius:14px;background:var(--sky);font-size:13px;font-weight:700;text-decoration:none}
+.hold{position:absolute;right:20px;bottom:18px;z-index:3;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#000;color:#fff;font:600 14px Dot,Overpass,sans-serif;cursor:pointer}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* each part slides over the one before */
+.sec{position:relative;padding:clamp(80px,13vh,140px) 0;background:var(--black)}
+.over{border-radius:36px 36px 0 0;margin-top:-36px;z-index:1}
+.sec h2{font-weight:900;font-size:clamp(36px,5.2vw,76px);line-height:.98;letter-spacing:-.04em;max-width:16ch;text-wrap:balance}
+.sec .sub{margin:20px 0 0;color:var(--mute);font-size:19px;max-width:54ch;text-wrap:pretty}
+
+/* features: six names always in view, the open one shown at work */
+.feats{list-style:none;margin:44px 0 0;padding:0}
+.feats li{border-top:1px solid var(--line);padding:22px 0 34px}
+.feats h3{font-size:clamp(24px,2.5vw,34px);font-weight:800;line-height:1.1;letter-spacing:-.025em}
+.feats h3 button{all:unset;cursor:pointer;display:block;width:100%}.feats h3 button:disabled{cursor:auto}
+.feats h3 button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.feats .tx p{margin:10px 0 0;color:var(--mute);font-size:17px;max-width:44ch;text-wrap:pretty}
+.v{margin-top:24px;border-radius:18px;background:#10181d;border:1px solid var(--line);padding:clamp(18px,2.4vw,32px);overflow:hidden}
+@media(min-width:900px) and (min-height:640px){
+  .js .fpin{height:400vh;padding:0}
+  .js .fin{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:72px}
+  .js .fin .wrap{position:relative}
+  .js .fpin h2{font-size:clamp(34px,3.9vw,56px);max-width:43%}
+  .js .fin .wrap{min-height:min(610px,100vh - 110px)}
+  .js .feats{width:43%;margin-top:28px}
+  .js .feats li{padding:0}
+  .js .feats h3 button{padding:11px 0;color:#74858e;transition:color .25s,transform .4s var(--out)}
+  .js .feats h3 button:hover{color:var(--ink)}
+  .js .feats .on h3 button{color:var(--ink);transform:translateX(18px)}
+  .js .feats li{position:relative}
+  .js .feats li::before{content:"";position:absolute;left:0;top:20px;width:8px;height:8px;border-radius:50%;background:var(--pink);transform:scale(0);transition:transform .3s var(--out)}
+  .js .feats .on::before{transform:none}
+  .js .feats h3{font-size:clamp(22px,2.1vw,29px)}
+  .js .tx{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .4s var(--out),visibility 0s .4s}
+  .js .tx p{overflow:hidden;margin:0;padding-left:18px}
+  .js .on .tx{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .4s var(--out)}
+  .js .on .tx p{padding-bottom:18px;min-height:98px}
+  .js .fin li{position:static}.js .fin li h3{position:relative}
+  .js .fin li::before{display:none}
+  .js .fin li h3::before{content:"";position:absolute;left:0;top:50%;width:8px;height:8px;margin-top:-5px;border-radius:50%;background:var(--pink);transform:scale(0);transition:transform .3s var(--out)}
+  .js .fin .on h3::before{transform:none}
+  .js .v{position:absolute;right:0;top:0;bottom:0;width:51%;margin:0;display:grid;align-content:center;clip-path:inset(100% 0 0 0 round 18px);visibility:hidden;transition:clip-path .55s var(--out),visibility 0s .55s}
+  .js .on .v{clip-path:inset(0 0 0 0 round 18px);visibility:visible;z-index:2;transition:clip-path .55s var(--out)}
+}
+.v h4{margin:0 0 4px;font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.015em}
+.v small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.v .rowk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.v .rowk>b:first-child{color:var(--pink);font-weight:900;font-size:22px}
+.v .rowk p{margin:0;font-weight:700;line-height:1.3}
+.v .why{margin:18px 0 0;padding:16px 18px;border-radius:12px;background:#1b262d;font-size:16px;line-height:1.45}
+.badge{padding:4px 12px;border-radius:14px;background:var(--sky);color:#000;font-size:13px;font-weight:700;white-space:nowrap}
+.badge.dim{background:none;color:var(--mute);box-shadow:inset 0 0 0 1px #3a4852}
+.v.paper{background:#fff;color:var(--print);border-color:#fff}
+.v.paper small{color:#46545e}
+.v.paper p{margin:6px 0 0;font:clamp(17px,1.5vw,20px)/1.45 Cambria,Georgia,serif}
+.v.paper .bf{margin-top:22px;padding-top:20px;border-top:1px solid #d3dbe0}
+.v.paper mark{background:var(--pink);color:#000;padding:0 .12em}
+.v.paper s{color:#56636c;text-decoration-color:#b0175a;text-decoration-thickness:2px}
+.heat{width:100%;border-collapse:separate;border-spacing:4px;font-size:14px;table-layout:fixed}
+.heat th{font-weight:600;color:var(--mute);font-size:13px;line-height:1.2;text-align:center;padding:0 0 6px;vertical-align:bottom}
+.heat th:first-child{width:31%;text-align:left}.heat tbody th{color:var(--ink);font-size:14px;font-weight:700;vertical-align:middle;padding:0}
+.heat td{height:46px;border-radius:7px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;color:#000;background:color-mix(in srgb,var(--sky) calc(var(--n)*1%),#33505d)}
+.heat td.sum{background:var(--pink)}
+.gap{margin-top:16px}.gap p{display:flex;justify-content:space-between;gap:12px;margin:0 0 7px;font-weight:700}.gap p span{color:var(--mute);font-weight:400;font-size:15px}
+.gap i{display:block;height:14px;border-radius:7px;background:#1b262d;overflow:hidden}.gap i::after{content:"";display:block;height:100%;width:var(--w);border-radius:7px;background:var(--pink)}
+.v.map{padding:0;min-height:340px}.js .v.map{align-content:stretch}.v.map svg{display:block;width:100%;height:100%;min-height:340px}
+.kan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.kan>div>b{display:block;padding-bottom:8px;border-bottom:2px solid var(--pink);font-size:14px}
+.kan p{margin:10px 0 0;padding:12px;border-radius:10px;background:#1b262d;font-size:14px;line-height:1.35;font-weight:700}.kan p small{margin-top:4px;font-weight:400;font-size:13px}
+.also{padding-top:0}
+.also ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px}
+.also li{padding:20px 0;border-top:1px solid var(--line);color:var(--mute);font-size:16px}
+.also li b{display:block;color:var(--ink);font-size:18px;font-weight:800;line-height:1.3;margin-bottom:4px}
+.also h2{font-size:clamp(26px,3vw,40px);margin-bottom:32px}
+
+/* how it works, your CV */
+.howsec{padding-top:clamp(40px,6vh,72px)}
+.cvsec{background:#e6f1f5;color:var(--print)}
+.cvsec .sub,.cvsec .list span,.cvsec .note,.cvsec .job dt{color:#3f4f59}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(32px,6vw,96px);align-items:center;margin-top:44px}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:22px 0;border-top:1px solid #bccdd5}
+.list b{display:block;font-size:23px;font-weight:800;letter-spacing:-.015em;line-height:1.25}
+.list span{display:block;margin-top:6px;font-size:17px;max-width:46ch}
 .job{display:grid;grid-template-columns:1.25fr .8fr 1.25fr;gap:14px;margin-bottom:22px;font-size:15px;line-height:1.3}
 .job dt{color:var(--mute);font-size:13px}
 .job dd{margin:3px 0 0;font-weight:800;min-height:2.6em}
@@ -40,69 +155,6 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
 .mk.on{background-size:100% 100%}
 .note{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:24px;color:var(--mute);font-size:15px}
 .note button{font:600 14px Dot,Overpass,sans-serif;background:none;border:1px solid var(--line);color:var(--ink);border-radius:20px;min-height:40px;padding:0 16px;cursor:pointer}
-
-/* the story below the hero */
-.sec{padding:clamp(72px,12vh,128px) 0}
-.sec h2{font-size:clamp(32px,4vw,54px);line-height:1.04;letter-spacing:-.025em;max-width:18ch;text-wrap:balance}
-.sec .sub{margin:16px 0 0;color:var(--mute);font-size:18px;max-width:56ch}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(32px,6vw,96px);align-items:start;margin-top:52px}
-.offer,.how,.compare{border-top:1px solid var(--line)}
-
-.list{list-style:none;margin:0;padding:0}
-.list li{padding:22px 0;border-top:1px solid var(--line)}
-.list li:last-child{border-bottom:1px solid var(--line)}
-.list b{display:block;font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.25}
-.list span{display:block;margin-top:6px;color:var(--mute);font-size:16px;max-width:48ch}
-
-/* one pick, as the results page shows it */
-.pick{background:#0b1115;border:1px solid var(--line);border-radius:14px;padding:clamp(22px,2.6vw,34px)}
-.pick .top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
-.pick h3{margin:0;font-size:clamp(22px,2.2vw,28px);font-weight:800;letter-spacing:-.015em;line-height:1.15}
-.pick .at{margin:4px 0 0;color:var(--mute)}
-.tag{flex:none;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:3px 11px}
-.pick dl{margin:24px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 24px}
-.pick dl>div:first-child{grid-column:1/-1}
-.pick dt{font-size:13px;color:var(--mute)}
-.pick dd{margin:3px 0 0;font-size:16px;line-height:1.45}
-.pick .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
-.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);font-weight:600;font-size:14px}
-.chip.cv{background:var(--sky);border-color:var(--sky);color:#000}
-.chip i{font-style:normal;font-weight:800;background:#000;color:var(--sky);border-radius:10px;padding:0 7px;font-size:12px;line-height:20px}
-
-/* how a search runs */
-.steps{position:relative;list-style:none;margin:64px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));counter-reset:s}
-.steps li{position:relative;padding:40px 28px 0 0;border-top:2px solid var(--line)}
-.steps li::before{counter-increment:s;content:counter(s);position:absolute;top:-19px;left:0;z-index:1;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--black);border:2px solid var(--pink);color:var(--pink);font-weight:800;font-size:15px}
-.steps::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--pink);transform-origin:left;transition:transform 1.8s cubic-bezier(.16,1,.3,1)}
-.steps.pre::after{transform:scaleX(0)}
-.steps.pre.in::after{transform:none}
-.steps b{display:block;font-size:20px;font-weight:800;line-height:1.25}
-.steps span{display:block;margin-top:8px;color:var(--mute);font-size:16px}
-.facts{display:flex;flex-wrap:wrap;gap:10px 40px;margin:56px 0 0;padding:22px 0 0;border-top:1px solid var(--line);color:var(--mute);font-size:16px}
-.facts b{color:var(--ink);font-weight:800}
-
-/* your CV stays yours: printed on paper */
-.cvsec{background:var(--paper);color:var(--print)}
-.cvsec .sub,.cvsec .list span{color:#46545e}
-.cvsec .list li{border-color:#d3dbe0}
-.receipt{background:#f2f5f7;border:1px solid #d3dbe0;border-radius:14px;padding:clamp(22px,2.6vw,34px)}
-.receipt h3{margin:0;font-size:18px;font-weight:800;line-height:1.3}
-.receipt h3 span{display:block;font-weight:600;font-size:15px;color:#46545e}
-.chg{margin-top:20px;padding-top:18px;border-top:1px solid #d3dbe0}
-.chg .k{font-size:13px;font-weight:600;color:#46545e}
-.chg p{margin:8px 0 0;font:17px/1.45 Cambria,Georgia,serif}
-.chg .l{display:inline-block;min-width:4.4em;font:600 13px Dot,Overpass,sans-serif;color:#46545e}
-.chg .why{margin-top:8px;font:15px/1.45 Dot,Overpass,sans-serif;color:#46545e}
-.x{color:#56636c;background:linear-gradient(#b0175a,#b0175a) no-repeat 0 58%/100% 2px;transition:background-size .45s ease-out}
-.receipt .ok{display:flex;gap:10px;align-items:center;margin-top:22px;padding:13px 16px;border-radius:10px;background:#dcefe7;font-weight:600;font-size:15px}
-.receipt .ok svg{flex:none;color:#0a6b4c}
-.receipt.pre .chg,.receipt.pre .ok{opacity:0;transform:translateY(12px);transition:opacity .5s ease-out,transform .7s cubic-bezier(.16,1,.3,1)}
-.receipt.pre .in{opacity:1;transform:none}
-.receipt.pre .x{background-size:0 2px}
-.receipt.pre .x.on{background-size:100% 2px}
-
-/* the walkthrough: the app's screens, played like a short video */
-.demo{border-top:1px solid var(--line)}
 .player{margin-top:52px;max-width:min(100%,1000px,calc((100vh - 150px) * 880 / 560))}
 .screen{position:relative;aspect-ratio:880/560;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0e1418}
 .stagein{position:absolute;left:0;top:0;width:880px;height:560px;transform-origin:0 0;transform:scale(var(--k,1));font-size:15px;line-height:1.45;color:var(--ink)}
@@ -212,28 +264,38 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
 .cmp tbody tr.grp th{padding-top:34px;border-top:0;font-size:13px;font-weight:700;color:var(--pink)}
 .cmp tbody tr.grp td{border-top:0}
 .cmp tbody tr.grp .me{border-top:0}
+.stage .sheet{box-shadow:0 30px 70px rgb(22 33 42 / .22)}
+.note button{border-color:#9db2bc;color:var(--print);min-height:44px;border-radius:22px}
 
-/* close */
-.close{background:var(--pink);color:#000}
-.close h2{font-size:clamp(46px,7.6vw,116px);line-height:.95;letter-spacing:-.04em;max-width:11ch}
-.close .sub{color:#2a0b1a;font-size:20px;max-width:48ch;margin-top:28px}
-.go{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:40px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 34px;border-radius:29px;background:#000;color:#fff;font-weight:800;font-size:19px;text-decoration:none;transition:transform .16s cubic-bezier(.2,.7,.2,1)}
-.btn:hover{transform:translateY(-2px)}
-.btn:active{transform:scale(.97)}
-.lnk{color:#000;font-weight:700;font-size:17px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;padding:10px 0}
-.lnk:hover{text-decoration-thickness:3px}
-.close :focus-visible{outline-color:#000}
+.compare{background:var(--black)}
+.close{background:var(--pink);color:#000;overflow:hidden;border-radius:36px;margin-top:-36px;z-index:2;padding:clamp(96px,18vh,190px) 0}
+.close .wrap{position:relative}
+.close h2{font-size:clamp(50px,9.4vw,148px);line-height:.88;max-width:none}
+.close .sub{color:#2a0b1a;max-width:42ch}
+.close .btn{margin-top:36px;min-height:64px;border-radius:32px;padding:0 38px;font-size:20px}
+
+/* footer: waits underneath, and the page lifts off it */
+main{position:relative;z-index:1}
+footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
+.fcols{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:32px}
+.fcols p{margin:0;max-width:30ch;font-size:20px;font-weight:700;line-height:1.35;text-wrap:pretty}
+.fcols h2{font-size:15px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.fcols a{display:flex;align-items:center;min-height:44px;color:var(--ink);font-weight:700;text-decoration:none}
+.fcols a:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.word{display:block;margin:clamp(24px,5vh,56px) 0 0;font-weight:900;font-size:min(21.8vw,284px);line-height:.95;letter-spacing:-.065em;white-space:nowrap;margin-left:-.03em;padding:0 .06em .08em 0;width:fit-content;color:transparent;background:radial-gradient(circle at var(--x,18%) var(--y,50%),var(--pink) 0 4%,var(--sky) 17%,#22333c 42%);-webkit-background-clip:text;background-clip:text}
+.small{margin:18px 0 0;padding-top:18px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+@media(min-width:900px) and (min-height:760px){footer{position:sticky;bottom:0;z-index:0}}
 
 :focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.scene :focus-visible,.close :focus-visible,.cvsec :focus-visible{outline-color:#000}
 [hidden]{display:none!important}
-
+@media(max-width:899px){
+  .nav .in{display:none}
+  .also ul,.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}.fcols p{grid-column:1/-1}
+}
 @media(max-width:860px){
-  .hero{grid-template-columns:minmax(0,1fr)}
   .sheet{transform:none;font-size:clamp(11px,3.1vw,14px)}
   .split{grid-template-columns:minmax(0,1fr)}
-  .steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:48px}
-  .steps::after{display:none}
   /* the comparison becomes one card per question, Job radar's answer first */
   .cmp thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .cmp,.cmp tbody,.cmp tr,.cmp th,.cmp td{display:block;width:auto}
@@ -249,123 +311,92 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
 @media(max-width:700px){
   .chaps{gap:6px}.chaps .t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .chaps button{min-height:44px;padding-top:20px}.now{display:block}
+  .slip{width:214px;height:76px;padding:12px 14px}.slip b{font-size:15px}.slip .xt{display:none}.slip .rk{font-size:24px;right:14px}
+  .heat{font-size:12px;border-spacing:2px}.heat th{font-size:11px}.heat tbody th{font-size:12px}.heat th:first-child{width:30%}.heat thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:6px 0 0;height:56px;line-height:1.6}.act{flex-wrap:nowrap;gap:8px;margin-top:18px}.act .btn{min-height:50px;padding:0 18px;font-size:15px;white-space:nowrap}
+  .over{border-radius:26px 26px 0 0}
 }
-@media(max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}.pick dl{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:480px){.start,.btn{width:100%}.job{gap:10px;font-size:14px}}
-@media(prefers-reduced-motion:reduce){.mk,.start,.btn,.x,.steps::after{transition:none}}
+@media(max-width:480px){.nav{padding-left:18px}.nav .try{padding:0 16px;margin-left:2px}.also ul{grid-template-columns:minmax(0,1fr)}.close .btn{width:100%}.job{gap:10px;font-size:14px}.kan{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
-<header class="wrap"><span>Job radar</span><a href="/start">Go to my searches</a></header>
+<header class="top"><nav class="wrap nav" aria-label="Main">
+  <a class="logo" href="/">Job radar</a>
+  <a class="in" href="#features">Features</a><a class="in" href="#how">How it works</a><a class="in" href="#cv">Your CV</a><a class="in" href="#compare">Compare</a>
+  <a href="/start">My searches</a><a class="try" href="/start">Try it free</a>
+</nav></header>
 
 <main>
-<section class="hero wrap">
-  <div>
-    <h1>Find your perfect matches, wherever you want, with a CV made for each one.</h1>
-    <p class="lede">Upload your CV and say what you're looking for. You get 15 roles that fit, with your own CV adapted to each one.</p>
-  </div>
-  <div class="stage">
-    <dl class="job" id="job">
-      <div><dt>Role</dt><dd id="jRole">Operations associate</dd></div>
-      <div><dt>Where</dt><dd id="jWhere">Lisbon</dd></div>
-      <div><dt>Your match</dt><dd id="jWho">7 of 8 must-haves</dd></div>
-    </dl>
-    <div class="sheet" id="sheet" role="img" aria-label="An example CV. Its bullets change order and one phrase is reworded for each role.">
-      <div data-l class="nm">Alex Rivera</div>
-      <div data-l class="ct">alex@example.com | Porto, Portugal</div>
-      <div data-l class="hd">PROFILE</div>
-      <p data-l>Business graduate with two years in logistics. Looking for a role in <span class="mk" id="aim">operations and planning</span>.</p>
-      <div data-l class="hd">EXPERIENCE</div>
-      <div data-l class="rw"><span>Northwind Logistics</span><span>2024 – Present</span></div>
-      <i data-l>Logistics coordinator</i>
-      <ul id="bul">
-        <li data-l data-k="a"><span class="mk">Cut late deliveries by 18% by replanning routes.</span></li>
-        <li data-l data-k="d"><span class="mk">Trained 6 new colleagues on the stock system.</span></li>
-        <li data-l data-k="b"><span class="mk">Built weekly Excel and SQL reports for 5 managers.</span></li>
-        <li data-l data-k="c"><span class="mk">Answered 40 client requests a day, 96% on time.</span></li>
-      </ul>
-      <div data-l class="hd">EDUCATION</div>
-      <div data-l class="rw"><span>University of Porto</span><span>2020 – 2024</span></div>
-      <i data-l>BSc Business Administration</i>
-      <div data-l class="hd">SKILLS</div>
-      <p data-l id="sk">Planning | Excel | SQL | Client care</p>
-    </div>
-    <div class="note"><span>Same CV, same facts. Only the order and a few words change.</span><button type="button" id="pause" hidden>Pause</button></div>
-  </div>
-</section>
-
-<section class="sec offer" aria-labelledby="offH"><div class="wrap">
-  <h2 id="offH">What one search gives you</h2>
-  <p class="sub">One CV in, one page back. Everything on it is about you and the places you chose.</p>
-  <div class="split">
-    <ul class="list">
-      <li><b>15 roles that fit</b><span>Split across the cities you pick. Each one says why it fits your background, how the company is doing and what it pays when that's known.</span></li>
-      <li><b>Your CV, adapted to each role</b><span>The same PDF with a few lines reworded and your bullets reordered for that job. Download it and send it as it is.</span></li>
-      <li><b>The skills that would open more doors</b><span>Every ad's must-haves checked against your CV. You see which missing skill turns up most, and the roles where it's the only gap.</span></li>
-      <li><b>A street map of who's hiring</b><span>Companies at the address in their own job ad. When only the city is known, the map says so.</span></li>
-    </ul>
-    <article class="pick" aria-label="An example pick, as it appears on your results page">
-      <div class="top">
-        <div><h3>Customer success manager</h3><p class="at">Tagus Freight · Lisbon</p></div>
-        <span class="tag">Example</span>
-      </div>
-      <dl>
-        <div><dt>Why it fits</dt><dd>You answer 40 client requests a day at 96% on time. This team looks after the same kind of shipping clients.</dd></div>
-        <div><dt>The company</dt><dd>Hiring in three countries this year</dd></div>
-        <div><dt>Pay</dt><dd>€34–40k, listed in the ad</dd></div>
-      </dl>
-      <div class="acts"><span class="chip cv">Adapted CV</span><span class="chip">Strong match</span></div>
-    </article>
-  </div>
+<section class="scene" id="scene"><div class="pin">
+  <canvas class="sonar" data-bg="bfe3ee" data-fg="86c3d6" aria-hidden="true"></canvas>
+  <div class="say"><div class="wrap">
+    <h1 class="big">Over 2 million open jobs. The 15 that fit you.</h1>
+    <p>Job radar reads the ads against your CV and shows you the ones worth your time.</p>
+    <div class="act"><a class="btn" href="/start">Try it free</a></div>
+  </div></div>
+  <div class="say"><div class="wrap">
+    <h2 class="big">It drops the ones you'd drop.</h2>
+    <p>Too many years asked, a language you don't speak, the wrong city. Each ad is checked, so you don't have to open it.</p>
+  </div></div>
+  <div class="say"><div class="wrap">
+    <h2 class="big">What's left is your shortlist.</h2>
+    <p>Ranked, with the reasons and your own CV adapted to each one.</p>
+    <div class="act"><a class="btn" href="/start">Try it free</a><a class="btn line" href="#features">See what's included</a></div>
+  </div></div>
+  <div class="deck" id="deck" aria-hidden="true"></div>
+  <button type="button" class="hold" id="hold" hidden>Pause</button>
 </div></section>
 
-<section class="sec how" aria-labelledby="howH"><div class="wrap">
-  <h2 id="howH">How a search runs</h2>
-  <p class="sub">You answer a few questions. Job radar does the searching, reading and checking.</p>
-  <ol class="steps" id="steps">
-    <li><b>Upload your CV</b><span>Any PDF. If it's a scanned image, it's rebuilt as text first.</span></li>
-    <li><b>Answer a few questions</b><span>What you're looking for, which roles, where, and what matters to you in the next one.</span></li>
-    <li><b>It searches and checks</b><span>Over two million open jobs, straight from the systems employers hire with. It looks into each company and drops the roles that don't fit you.</span></li>
-    <li><b>You read your 15 picks</b><span>Each with its reasons and your adapted CV, and the other roles that fit ranked below. Mark what you apply to and see which CV gets replies.</span></li>
-  </ol>
-  <p class="facts"><span><b>5–10 minutes</b> a search</span><span><b>15 roles</b>, each with your adapted CV</span><span><b>The rest ranked</b>, 50 or more when that many fit</span></p>
+<section class="sec over fpin" id="features" aria-labelledby="fH"><div class="fin"><div class="wrap">
+  <h2 id="fH">What you get from one search</h2>
+  <ul class="feats" id="feats">
+    <li class="on"><h3><button type="button">15 best picks</button></h3><div class="tx"><p>Spread across the places you choose. Each says why it fits you, how the company is doing and the pay when it's known.</p></div>
+      <div class="v"><h4>Your 15 best opportunities</h4><small>Lisbon, Berlin and remote</small>
+        <div style="margin-top:16px"><div class="rowk"><b>1</b><p>Customer success manager<small>Tagus Freight · Lisbon</small></p><span class="badge">Strong match</span></div>
+        <div class="rowk"><b>2</b><p>Operations associate<small>Lumen Retail · Lisbon</small></p><span class="badge">Strong match</span></div>
+        <div class="rowk"><b>3</b><p>Data analyst<small>Atlântico Energia · Berlin</small></p><span class="badge dim">Good match</span></div></div>
+        <p class="why">You answer 40 client requests a day at 96% on time. This team looks after the same kind of shipping clients.</p></div></li>
+    <li><h3><button type="button">Your CV for each role</button></h3><div class="tx"><p>Your own PDF, same layout, with a few lines reworded or moved for that job. You see every change and can undo it.</p></div>
+      <div class="v paper"><h4>What changed from your CV</h4><small>For Customer success manager, Tagus Freight</small>
+        <div class="bf"><small>Before</small><p>Looking for a role in <s>operations and planning</s>.</p></div>
+        <div class="bf"><small>Now</small><p>Looking for a role in <mark>client care and planning</mark>.</p></div>
+        <div class="bf"><small>Moved</small><p>Client requests, from your 4th bullet to your 1st.</p></div></div></li>
+    <li><h3><button type="button">A score you can read</button></h3><div class="tx"><p>Every role is scored on six things, weighed by what you said matters most. You see the parts, not only the total.</p></div>
+      <div class="v"><h4>Match matrix</h4><small>0 to 100 on each</small>
+        <table class="heat" style="margin-top:14px"><thead><tr><th></th><th>CV</th><th>Role</th><th>Place</th><th>Type</th><th>Pay</th><th>Growth</th><th>Total</th></tr></thead><tbody>
+        <tr><th>Customer success</th><td style="--n:92">92</td><td style="--n:88">88</td><td style="--n:85">85</td><td style="--n:70">70</td><td style="--n:85">85</td><td style="--n:80">80</td><td class="sum">86</td></tr>
+        <tr><th>Operations</th><td style="--n:90">90</td><td style="--n:95">95</td><td style="--n:85">85</td><td style="--n:50">50</td><td style="--n:50">50</td><td style="--n:80">80</td><td class="sum">81</td></tr>
+        <tr><th>Data analyst</th><td style="--n:74">74</td><td style="--n:90">90</td><td style="--n:65">65</td><td style="--n:70">70</td><td style="--n:85">85</td><td style="--n:60">60</td><td class="sum">76</td></tr>
+        <tr><th>Supply planner</th><td style="--n:78">78</td><td style="--n:60">60</td><td style="--n:65">65</td><td style="--n:50">50</td><td style="--n:50">50</td><td style="--n:35">35</td><td class="sum">64</td></tr></tbody></table></div></li>
+    <li><h3><button type="button">Skills that open doors</button></h3><div class="tx"><p>What the ads ask for that your CV doesn't show, and the roles where one skill is the only thing missing.</p></div>
+      <div class="v"><h4>Asked for most, not on your CV</h4><small>Across every role found</small>
+        <div class="gap"><p>Salesforce <span>asked by 31 roles</span></p><i style="--w:88%"></i></div>
+        <div class="gap"><p>Power BI <span>asked by 24 roles</span></p><i style="--w:68%"></i></div>
+        <div class="gap"><p>German <span>asked by 17 roles</span></p><i style="--w:48%"></i></div>
+        <p class="why">Salesforce is the only gap in 6 of them.</p></div></li>
+    <li><h3><button type="button">A map of who's hiring</button></h3><div class="tx"><p>Companies at the address in their own job ad. When only the city is known, the map says so.</p></div>
+      <div class="v map"><svg viewBox="0 0 600 460" preserveAspectRatio="xMidYMid slice" role="img" aria-label="An example street map with four companies on it"><rect width="600" height="460" fill="#151d22"/><path d="M0 372C120 344 210 408 330 380S520 318 600 340V460H0Z" fill="#0b2a36"/><g fill="none" stroke="#2b3a43" stroke-linecap="round"><path stroke-width="13" d="M-10 250L610 170M150-10L236 390M430-10L396 376"/><path stroke-width="6" d="M-10 90L610 40M-10 170L610 104M-10 320L330 282M40-10L112 380M270-10L322 384M330-10L352 200M520-10L506 336M236 220L610 268M400 330L610 300"/></g><g font-family="Overpass,sans-serif" font-weight="800" font-size="17"><g fill="#ff5cad"><circle cx="205" cy="222" r="13"/><circle cx="412" cy="188" r="13"/></g><g fill="#bfe3ee"><circle cx="318" cy="98" r="10"/><circle cx="508" cy="266" r="10"/></g><g fill="#000"><rect x="226" y="205" width="136" height="34" rx="17"/><rect x="433" y="171" width="128" height="34" rx="17"/></g><g fill="#f4f7f8"><text x="241" y="228">Tagus Freight</text><text x="448" y="194">Lumen Retail</text></g></g></svg></div></li>
+    <li><h3><button type="button">Your applications, tracked</button></h3><div class="tx"><p>Each one moves along a board, from "to apply" to "offer", with dates and what to do next. You see which CV gets replies.</p></div>
+      <div class="v"><h4>Your applications</h4><small>4 open. 1 needs something from you.</small>
+        <div class="kan"><div><b>Applied</b><p>Operations associate<small>12 days ago. Time for a follow-up</small></p><p>Data analyst<small>2 days ago, adapted CV</small></p></div><div><b>Got a reply</b><p>Office coordinator<small>Call on Tuesday</small></p></div><div><b>Interviewing</b><p>Customer success manager<small>Prepare the case study</small></p></div></div></div></li>
+  </ul>
+</div></div></section>
+
+<section class="sec also" aria-labelledby="alH"><div class="wrap">
+  <h2 id="alH">Also included</h2>
+  <ul>
+    <li><b>Any field, any country</b>Search for any job title, city or country, or remote only.</li>
+    <li><b>Roles within your reach</b>If an ad asks for far more experience than you have, it's marked and never a best pick.</li>
+    <li><b>The rest, ranked</b>Below your 15 picks, the other roles that fit. Ask for more when you've read them.</li>
+    <li><b>Company reports</b>What each employer does, how its headcount is moving and its other open roles.</li>
+    <li><b>Earlier searches kept</b>Go back to any past search, its picks and its CVs.</li>
+    <li><b>A new CV any time</b>Swap in your latest one. Your answers and applications stay.</li>
+  </ul>
 </div></section>
 
-<section class="sec cvsec" aria-labelledby="cvH"><div class="wrap">
-  <h2 id="cvH">Your CV stays yours</h2>
-  <p class="sub">Most tools move you into their template or fill your CV with keywords. Job radar changes as little as it can, and shows you every change.</p>
-  <div class="split">
-    <ul class="list">
-      <li><b>Same file, same layout</b><span>It edits your PDF in place: your fonts, your spacing, your page breaks.</span></li>
-      <li><b>Nothing invented</b><span>Every number stays. No new employers, tools or skills. Each change is checked against your original before the CV is made, and a change that fails is left out.</span></li>
-      <li><b>Every change shown</b><span>Next to each CV you see the line before, the line after, and why it changed.</span></li>
-    </ul>
-    <div class="receipt" id="receipt">
-      <h3>What changed from your CV<span>For Customer success manager, Tagus Freight</span></h3>
-      <div class="chg">
-        <div class="k">Reworded in Profile</div>
-        <p><span class="l">Before</span> Looking for a role in <span class="x">operations and planning</span>.</p>
-        <p><span class="l">Now</span> Looking for a role in <span class="mk on">client care and planning</span>.</p>
-        <div class="why">Matches the role you're applying for.</div>
-      </div>
-      <div class="chg">
-        <div class="k">Reworded in Experience</div>
-        <p><span class="l">Before</span> <span class="x">Answered</span> 40 client requests a day, 96% on time.</p>
-        <p><span class="l">Now</span> <span class="mk on">Handled</span> 40 client requests a day, 96% <span class="mk on">of them</span> on time.</p>
-        <div class="why">Leads with client care, the core of this job.</div>
-      </div>
-      <div class="chg">
-        <div class="k">Reordered in Experience</div>
-        <p>Client requests moved from your 4th bullet to your 1st.</p>
-      </div>
-      <div class="ok"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Checked: 40, 96% and every employer kept</div>
-    </div>
-  </div>
-</div></section>
-
-<section class="sec demo" aria-labelledby="demoH"><div class="wrap">
-  <h2 id="demoH">From your CV to your 15 picks</h2>
-  <p class="sub">A short walk through the app with a sample CV, from the upload to the CV it adapts for one role.</p>
+<section class="sec howsec" id="how" aria-labelledby="demoH"><div class="wrap">
+  <h2 id="demoH">From your CV to your picks in 5 to 10 minutes</h2>
+  <p class="sub">A short walk through the app with a sample CV.</p>
   <div class="player off" id="player">
     <div class="screen" role="img" aria-label="The Job radar app, screen by screen: upload a CV, answer a few questions, the search runs, 15 picks appear, and one adapted CV opens with its changes listed.">
       <div class="stagein" aria-hidden="true">
@@ -385,13 +416,13 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
         <div class="scn">
           <div class="h4 a" style="font-size:28px">While your CV is read, say what you want.</div>
           <div class="qs">
-            <div class="q a" style="--d:.15s"><div class="h5"><span>1</span>Which roles do you want?</div><p class="m sm">Search for any job title.</p>
+            <div class="q a" style="--d:.15s"><div class="h5"><span>3</span>Which roles do you want?</div><p class="m sm">Search for any job title.</p>
               <span class="ch y a" style="--an:sel;--du:.3s;--d:.7s">Customer success manager</span><span class="ch y a" style="--an:sel;--du:.3s;--d:1s">Operations associate</span><span class="ch y a" style="--an:sel;--du:.3s;--d:1.3s">Data analyst</span><span class="ch">Supply chain planner</span></div>
-            <div class="q a" style="--d:.25s"><div class="h5"><span>2</span>Where do you want to work?</div><p class="m sm">The first place you pick is your priority.</p>
+            <div class="q a" style="--d:.25s"><div class="h5"><span>4</span>Where do you want to work?</div><p class="m sm">The first place you pick is your priority.</p>
               <span class="ch y a" style="--an:sel;--du:.3s;--d:1.8s">Lisbon</span><span class="ch y a" style="--an:sel;--du:.3s;--d:2.1s">Berlin</span><span class="ch y a" style="--an:sel;--du:.3s;--d:2.4s">Remote</span><span class="ch">Madrid</span></div>
-            <div class="q a" style="--d:.35s"><div class="h5"><span>5</span>Minimum pay?</div><p class="m sm">Gross per year. Roles without posted pay are still shown.</p>
+            <div class="q a" style="--d:.35s"><div class="h5"><span>8</span>Minimum pay?</div><p class="m sm">Gross per year. Roles without posted pay are still shown.</p>
               <div class="sl"><span class="tr"></span><span class="th a" style="--an:slide;--du:.9s;--d:2.9s"></span></div><b class="out a" style="--d:3.5s">€30k a year</b></div>
-            <div class="q a" style="--d:.45s"><div class="h5"><span>6</span>What matters most?</div><p class="m sm">Pick up to three.</p>
+            <div class="q a" style="--d:.45s"><div class="h5"><span>7</span>What matters most?</div><p class="m sm">Pick up to three.</p>
               <span class="ch y a" style="--an:sel;--du:.3s;--d:3.8s">Fit with my experience</span><span class="ch y a" style="--an:sel;--du:.3s;--d:4.1s">The right role</span><span class="ch">Location</span><span class="ch">Pay</span></div>
           </div>
           <span class="pbtn go2 a" style="--an:press;--du:.35s;--d:4.7s">Find my matches</span>
@@ -473,9 +504,49 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
   </div>
 </div></section>
 
-<section class="sec compare" aria-labelledby="cmpH"><div class="wrap">
-  <h2 id="cmpH">How it compares with other job tools</h2>
-  <p class="sub">Three kinds of tools help with applications today. Here is how each kind usually works, question by question.</p>
+<section class="sec over cvsec" id="cv" aria-labelledby="cvH"><div class="wrap">
+  <h2 id="cvH">Your CV stays yours</h2>
+  <p class="sub">Most tools move you into their template. Job radar changes as little as it can and shows you every change.</p>
+  <div class="split">
+    <ul class="list">
+      <li><b>Same file, same layout</b><span>It edits your PDF in place: your fonts, your spacing, your page breaks.</span></li>
+      <li><b>Nothing invented</b><span>No new employers, tools or skills, and every number stays. A change that fails that check is left out.</span></li>
+      <li><b>Nothing sent for you</b><span>You download the CV and apply yourself, on the employer's own page.</span></li>
+    </ul>
+    <div class="stage">
+    <dl class="job" id="job">
+      <div><dt>Role</dt><dd id="jRole">Operations associate</dd></div>
+      <div><dt>Where</dt><dd id="jWhere">Lisbon</dd></div>
+      <div><dt>Your match</dt><dd id="jWho">7 of 8 must-haves</dd></div>
+    </dl>
+    <div class="sheet" id="sheet" role="img" aria-label="An example CV. Its bullets change order and one phrase is reworded for each role.">
+      <div data-l class="nm">Alex Rivera</div>
+      <div data-l class="ct">alex@example.com | Porto, Portugal</div>
+      <div data-l class="hd">PROFILE</div>
+      <p data-l>Business graduate with two years in logistics. Looking for a role in <span class="mk" id="aim">operations and planning</span>.</p>
+      <div data-l class="hd">EXPERIENCE</div>
+      <div data-l class="rw"><span>Northwind Logistics</span><span>2024 – Present</span></div>
+      <i data-l>Logistics coordinator</i>
+      <ul id="bul">
+        <li data-l data-k="a"><span class="mk">Cut late deliveries by 18% by replanning routes.</span></li>
+        <li data-l data-k="d"><span class="mk">Trained 6 new colleagues on the stock system.</span></li>
+        <li data-l data-k="b"><span class="mk">Built weekly Excel and SQL reports for 5 managers.</span></li>
+        <li data-l data-k="c"><span class="mk">Answered 40 client requests a day, 96% on time.</span></li>
+      </ul>
+      <div data-l class="hd">EDUCATION</div>
+      <div data-l class="rw"><span>University of Porto</span><span>2020 – 2024</span></div>
+      <i data-l>BSc Business Administration</i>
+      <div data-l class="hd">SKILLS</div>
+      <p data-l id="sk">Planning | Excel | SQL | Client care</p>
+    </div>
+    <div class="note"><span>Same CV, same facts. Only the order and a few words change.</span><button type="button" id="pause" hidden>Pause</button></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec over compare" id="compare" aria-labelledby="cmpH"><div class="wrap">
+  <h2 id="cmpH">How it compares</h2>
+  <p class="sub">Three kinds of tools help with applications today. Here is how each usually works.</p>
   <table class="cmp">
     <thead><tr><td></td>
       <th scope="col">CV builders<small>such as Kickresume, Rezi</small></th>
@@ -495,29 +566,126 @@ h1{margin:0;font-weight:800;font-size:clamp(38px,5.1vw,70px);line-height:1.02;le
       <tr><th scope="row">Shows what changed</th><td data-l="CV builders">No</td><td data-l="CV scanners">A score, not a list of edits</td><td data-l="Auto-apply tools">Rarely</td><td data-l="Job radar" class="me">Every line, before and after, with the reason</td></tr>
       <tr class="grp"><th scope="rowgroup" colspan="4">Applying</th><td class="me" aria-hidden="true"></td></tr>
       <tr><th scope="row">Who sends</th><td data-l="CV builders">You</td><td data-l="CV scanners">You</td><td data-l="Auto-apply tools">The tool, in bulk</td><td data-l="Job radar" class="me">You, always. Nothing is sent for you</td></tr>
-      <tr><th scope="row">Tracks results</th><td data-l="CV builders">Some have a job tracker</td><td data-l="CV scanners">Some have a job tracker</td><td data-l="Auto-apply tools">Lists what was sent</td><td data-l="Job radar" class="me">Reply and interview rates, tailored vs standard CV</td></tr>
+      <tr><th scope="row">Tracks results</th><td data-l="CV builders">Some have a job tracker</td><td data-l="CV scanners">Some have a job tracker</td><td data-l="Auto-apply tools">Lists what was sent</td><td data-l="Job radar" class="me">A board by stage, with next steps and reply rates</td></tr>
     </tbody>
   </table>
   <p class="fine">The examples show what each kind of tool means. Products change and some do more than their kind: this is how most tools of each kind worked in December 2026.</p>
 </div></section>
 
-<section class="sec close" aria-labelledby="whyH"><div class="wrap">
+<section class="sec close" aria-labelledby="whyH"><canvas class="sonar" data-bg="ff5cad" data-fg="ff8cc6" aria-hidden="true"></canvas><div class="wrap">
   <h2 id="whyH">Fewer applications. Better ones.</h2>
-  <p class="sub">Send 15 that fit instead of 150 that don't, each with your own CV adapted to the role. Then see which ones get replies.</p>
-  <div class="go"><a class="btn" href="/start">Start with your CV</a></div>
+  <p class="sub">Upload your CV, answer a few questions and read your 15.</p>
+  <a class="btn" href="/start">Try it free</a>
 </div></section>
-
 </main>
+
+<footer><div class="wrap">
+  <div class="fcols">
+    <p>The open jobs that fit you, with your own CV ready for each one.</p>
+    <nav aria-label="On this page"><h2>On this page</h2><a href="#features">Features</a><a href="#how">How it works</a><a href="#cv">Your CV</a><a href="#compare">Compare</a></nav>
+    <nav aria-label="The app"><h2>The app</h2><a href="/start">Start with your CV</a><a href="/start">My searches</a></nav>
+    <nav aria-label="The project"><h2>The project</h2><a href="https://github.com/Jaimeberasategui/Job-radar" target="_blank" rel="noopener">Code on GitHub</a></nav>
+  </div>
+  <span class="word" id="word" aria-hidden="true">Job radar</span>
+  <p class="small">The people, companies and job offers shown on this page are examples.</p>
+</div></footer>
 
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const seen=(el,fn,o)=>new IntersectionObserver(es=>fn(es[es.length-1].isIntersecting),o).observe(el);
+
+/* ---------- the ground: rings of dots, like a radar. Drawn only while on screen; without WebGL the plain colour stays */
+let still=calm;
+for(const c of $$(".sonar")){
+  const gl=c.getContext("webgl",{antialias:false,alpha:false});if(!gl){c.remove();continue}
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x},pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,"attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}"));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform vec2 r;uniform float t,k;uniform vec3 bg,fg;
+    void main(){float s=13.*k;vec2 f=gl_FragCoord.xy,g=(floor(f/s)+.5)*s,o=vec2(r.x*.82,r.y*.12);
+    float d=distance(g,o)/r.y,w=pow(.5+.5*sin(d*15.-t*1.1),3.),q=s*.36*w*smoothstep(2.1,.1,d);
+    gl_FragColor=vec4(mix(bg,fg,smoothstep(q+k*.6,q-k*.6,distance(f,g))*step(.4,q)),1);}`));
+  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){c.remove();continue}
+  gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,"a");gl.vertexAttribPointer(gl.getAttribLocation(pr,"a"),2,gl.FLOAT,false,0,0);
+  const u=n=>gl.getUniformLocation(pr,n),rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
+  gl.uniform3fv(u("bg"),rgb(c.dataset.bg));gl.uniform3fv(u("fg"),rgb(c.dataset.fg));
+  const k=Math.min(devicePixelRatio||1,1.5),ut=u("t"),ur=u("r"),uk=u("k");let time=4,last=0,on=false,raf=0;
+  const draw=()=>{gl.uniform1f(ut,time);gl.drawArrays(gl.TRIANGLES,0,3)};
+  const size=()=>{c.width=c.clientWidth*k;c.height=c.clientHeight*k;gl.viewport(0,0,c.width,c.height);gl.uniform2f(ur,c.width,c.height);gl.uniform1f(uk,k);draw()};
+  const loop=n=>{raf=0;if(!on)return;if(!still)time+=Math.min(.05,(n-last)/1000);last=n;draw();raf=requestAnimationFrame(loop)};
+  new ResizeObserver(size).observe(c);
+  if(!calm)seen(c,v=>{on=v;if(v&&!raf){last=performance.now();raf=requestAnimationFrame(loop)}});
+}
+
+/* ---------- first screen. One number, how far the page is scrolled through it, drives everything */
+const OFFERS=[ // role, place, why it's dropped ("" = fits)
+["Customer success manager","Lisbon","","You answer 40 client requests a day at 96% on time."],["Senior tax advisor","Porto","Asks 5+ years"],["Warehouse planner","Munich","Needs German"],["Store manager","Valencia","Wrong city"],
+["Head of logistics","Lisbon","Asks 8+ years"],["Operations associate","Lisbon","","You cut late deliveries by 18% by replanning routes."],["Nurse, night shift","Dublin","Not your field"],["Vertriebsassistenz","Berlin","Needs German"],
+["Buyer, fresh food","Rotterdam","Needs Dutch"],["Account executive","London","Wrong city"],["Data analyst","Berlin","","Your weekly Excel and SQL reports are the core of this job."],["Finance director","Madrid","Asks 10+ years"],
+["Supply chain lead","Lisbon","Asks 5+ years"],["Hotel receptionist","Faro","Not your field"],["Contrôleur de gestion","Lyon","Needs French"],["Site engineer","Berlin","Not your field"],
+["Customs specialist","Hamburg","Needs German"],["Payroll officer","Lisbon","Not your field"],["Transport manager","Seville","Wrong city"],["Office coordinator","Berlin","Short contract"],
+["Product manager","Remote","Asks 4+ years"],["Sales trainee","Milan","Wrong city"],["Chef de partie","Lisbon","Not your field"],["Planner, cold chain","Gdansk","Needs Polish"],
+["Procurement manager","Berlin","Asks 6+ years"],["Call agent, weekends","Lisbon","Short contract"],["Quality auditor","Lisbon","Asks 4+ years"],["Fleet coordinator","Zurich","Needs German"],
+["Physiotherapist","Porto","Not your field"],["Export assistant","Antwerp","Needs Dutch"],["Marketing lead","Remote","Asks 5+ years"],["Demand planner","Oslo","Wrong city"]];
+const scene=$("#scene"),deck=$("#deck"),says=$$(".say"),hold=$("#hold");
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
+let rank=0;
+const slips=OFFERS.map(([role,place,no,why],i)=>{const el=document.createElement("div");el.className="slip";
+  const add=(t,x,c,to=el)=>{const n=document.createElement(t);n.textContent=x;if(c)n.className=c;to.append(n);return n};
+  add("b",role);add("span",place);const s={el,no,i,at:.36+((i*7)%32)/32*.2,turn:(i%5-2)*5};
+  if(no)add("em",no);else{s.rank=rank++;s.rk=add("span",String(s.rank+1),"rk");const x=add("div","","xt");add("i",why,"",x);add("u","Adapted CV","",x);s.xt=x}
+  deck.append(el);return s});
+let G={},drift=0,was=0,on=false,raf=0;
+function measure(){
+  const W=scene.clientWidth,H=$(".pin").clientHeight,small=W<=700,w=small?214:264,h=small?76:88,wrap=Math.min(1180,W-40),left=(W-wrap)/2;
+  const text=Math.max(...says.map(s=>s.offsetHeight)),top=says[0].offsetTop+(calm?says[0].offsetHeight:text)+(small?22:34),room=H-top-(small?70:26);
+  const rows=clamp(Math.floor((room+14)/(h+14)),2,4),per=Math.ceil(slips.length/rows),step=Math.max(w+14,(W+w+20)/per),gy=Math.min(26,(room-rows*h)/(rows-1||1));
+  G={W,H,w,h,top,rows,step,gy:Math.max(8,gy),loop:step*per,small,left,cw:small?wrap:(wrap-40)/3,ch:small?Math.min(94,(room-16)/3):clamp(room-10,150,236)};
+}
+function frame(p){
+  const go=1-ease(.3,.46,p),pass=Math.min(p,.46)*G.W*1.5; // the lanes run on their own, faster with the scroll, and stop to be read
+  const line=ease(.57,.8,p);
+  for(const s of slips){
+    const row=s.i%G.rows,dir=row%2?1:-1,n=Math.floor(s.i/G.rows);
+    let x=(n*G.step+dir*(drift*(1+row*.18)+pass*(1+row*.12)))%G.loop;if(x<0)x+=G.loop;x-=G.w+10;
+    let y=G.top+row*(G.h+G.gy),turn=0,o=1;
+    if(s.no){s.el.classList.toggle("no",p>s.at);const f=ease(.62+(s.i%6)*.012,.8+(s.i%6)*.012,p);y+=f*G.H*.75;turn=f*s.turn;o=1-ease(.4,1,f);s.el.style.opacity=o;s.el.style.visibility=o<.01?"hidden":""}
+    else{s.el.classList.toggle("yes",p>.52);
+      x=mix(x,G.small?G.left:G.left+s.rank*(G.cw+20),line);y=mix(y,G.small?G.top+s.rank*(G.ch+8):G.top,line);
+      s.el.style.width=mix(G.w,G.cw,line)+"px";s.el.style.height=mix(G.h,G.ch,line)+"px";
+      s.rk.style.opacity=ease(.76,.86,p);s.xt.style.opacity=ease(.78,.9,p)}
+    s.el.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${turn.toFixed(2)}deg)`}
+  if(!calm)says.forEach((el,i)=>{const a=[-1,.3,.63][i],b=[.26,.59,2][i],inn=ease(a,a+.07,p),out=ease(b,b+.06,p),o=inn*(1-out);
+    el.style.opacity=o;el.style.visibility=o<.02?"hidden":"visible";el.style.transform=`translateY(${((1-inn)*46-out*46).toFixed(1)}px)`});
+  return go;
+}
+const at=()=>clamp(-scene.getBoundingClientRect().top/(scene.offsetHeight-innerHeight||1));
+if(calm){measure();frame(1);addEventListener("resize",()=>{measure();frame(1)});document.fonts?.ready.then(()=>{measure();frame(1)})}
+else{
+  scene.classList.add("live");measure();hold.hidden=false;
+  const loop=t=>{raf=0;if(!on)return;const p=at(),go=frame(p);if(!still)drift+=Math.min(50,t-was)*.042*go;was=t;hold.style.visibility=p>.45?"hidden":"";raf=requestAnimationFrame(loop)};
+  seen(scene,v=>{on=v;if(v&&!raf){was=performance.now();raf=requestAnimationFrame(loop)}});
+  addEventListener("resize",measure);document.fonts?.ready.then(measure);
+  hold.onclick=()=>{still=!still;hold.textContent=still?"Play":"Pause"};
+}
+
+/* ---------- features: the scroll opens them one by one, a click goes straight to one */
+const fp=$("#features"),items=$$("#feats li"),wide=matchMedia("(min-width:900px) and (min-height:640px)");
+let cur=0;const open=n=>{if(n!==cur){cur=n;items.forEach((x,i)=>x.classList.toggle("on",i===n))}items.forEach((x,i)=>{const b=x.querySelector("button");b.disabled=!wide.matches;b.setAttribute("aria-expanded",String(!wide.matches||i===n))})};open(0);wide.addEventListener("change",()=>open(cur));
+const span=()=>fp.offsetHeight-innerHeight;
+addEventListener("scroll",()=>{if(wide.matches)open(clamp(Math.floor((scrollY-fp.offsetTop)/span()*items.length),0,items.length-1));
+  const y=innerHeight*.4;let here="";for(const id of ["features","how","cv","compare"]){const r=document.getElementById(id).getBoundingClientRect();if(r.top<y&&r.bottom>y)here=id}
+  for(const a of $$(".nav .in"))a.hash==="#"+here?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current")},{passive:true});
+items.forEach((x,i)=>x.querySelector("button").onclick=()=>{if(wide.matches)scrollTo({top:fp.offsetTop+span()*(i+.5)/items.length,behavior:calm?"auto":"smooth"})});
+
+/* ---------- the CV that retailors itself, once it's in view */
 const JOBS=[
   {role:"Operations associate",where:"Lisbon",who:"7 of 8 must-haves",aim:"operations and planning",order:"adbc",sk:"Planning | Excel | SQL | Client care"},
   {role:"Data analyst",where:"Berlin",who:"6 of 7 must-haves",aim:"data and reporting",order:"bacd",sk:"SQL | Excel | Planning | Client care"},
   {role:"Customer success manager",where:"Toronto",who:"8 of 9 must-haves",aim:"client care and planning",order:"cdab",sk:"Client care | Planning | Excel | SQL"}];
-const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let paused=false,wake=null;
 const ready=async()=>{while(paused||document.hidden)await new Promise(r=>{wake=r;setTimeout(r,400)})};
 
@@ -551,26 +719,11 @@ async function play(){
   for(let i=1;;i=(i+1)%JOBS.length){await wait(3200);await ready();await tailor(JOBS[i])}
 }
 $("#pause").onclick=e=>{paused=!paused;e.target.textContent=paused?"Play":"Pause";if(!paused&&wake)wake()};
-if(calm){$("#aim").classList.add("on");$("#bul li .mk").classList.add("on")}else play();
+if(calm){$("#aim").classList.add("on");$("#bul li .mk").classList.add("on")}
+else{const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();play()}},{threshold:.3});io.observe($("#sheet"))}
 
-// below the hero: two moments, each plays once when it comes into view. Everything is visible
-// without them (no script, reduced motion): the classes only hide what is about to animate.
-const once=(el,fn,t=.4)=>{if(!el||calm||!("IntersectionObserver"in window))return false;
-  new IntersectionObserver((es,io)=>{if(es.some(e=>e.isIntersecting)){io.disconnect();fn()}},{threshold:t}).observe(el);return true};
-const steps=$("#steps");
-if(once(steps,()=>steps.classList.add("in"),.6))steps.classList.add("pre");
-const rc=$("#receipt");
-if(once(rc,async()=>{
-  for(const c of rc.querySelectorAll(".chg,.ok")){
-    c.classList.add("in");await wait(380);
-    for(const x of c.querySelectorAll(".x"))x.classList.add("on");
-    if(c.querySelector(".x"))await wait(420);
-    for(const m of c.querySelectorAll(".mk"))m.classList.add("on");
-    await wait(520)}
-},.35)){rc.classList.add("pre");rc.querySelectorAll(".mk").forEach(m=>m.classList.remove("on"))}
-
-// the walkthrough player. Each chapter's progress bar is a CSS animation: when it ends, the next
-// screen plays. Pausing (or scrolling it off screen) pauses every animation inside the player.
+/* ---------- the walkthrough player. Each chapter's bar is a CSS animation: when it ends, the next screen plays.
+   Pausing, or scrolling it off screen, pauses every animation inside */
 const pl=$("#player");
 if(pl){
   const scr=pl.querySelector(".screen"),stg=pl.querySelector(".stagein");
@@ -600,6 +753,9 @@ if(pl){
   else pl.classList.remove("off");
 }
 
+/* ---------- the name in the footer lights up where you point */
+const word=$("#word");
+if(!calm)word.addEventListener("pointermove",e=>{const r=word.getBoundingClientRect();word.style.setProperty("--x",e.clientX-r.left+"px");word.style.setProperty("--y",e.clientY-r.top+"px")});
 }
 </script>
 </body>
