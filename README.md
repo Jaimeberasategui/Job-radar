@@ -236,7 +236,7 @@ engine/           the mechanical steps:
   site.py           assembles people/<name>/site/
   build_geo.py      one-off: rebuilds the outline map from es-atlas and world-atlas
   build_cities.py   one-off: rebuilds shared/cities.tsv from GeoNames
-web/intro.html    the front page: job offers sifted as you scroll, features, how it works, Try it free
+web/intro.html    the front page: slogan with jobs orbiting a globe, offers sifted by themselves, features, who it's for, how it works, questions, Try it free
 web/app.html      the app: CV upload, questions, progress
 web/index.html    the results page (plain HTML/JS, no build step)
 shared/           company caches and map files every person reuses

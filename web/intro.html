@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job radar: over 2 million open jobs, the 15 that fit you</title>
+<title>Job radar: get hired where you fit</title>
 <meta name="description" content="Upload your CV, answer a few questions and get the 15 open jobs that fit you best, each with your own CV adapted to it.">
 <script>document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,32 +19,57 @@ body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpa
 h1,h2,h3{margin:0}
 .big{font-weight:900;font-size:min(clamp(40px,6.7vw,104px),10.5vh);line-height:.94;letter-spacing:-.045em;text-wrap:balance}
 
-/* header: one bar that reads on every ground it passes over */
+/* header: part of the first screen at the top, its own black bar once you scroll */
 .top{position:sticky;top:12px;z-index:10;height:0}
-.nav{display:flex;align-items:center;gap:6px;height:60px;padding:0 8px 0 22px;border-radius:30px;background:#000;border:1px solid var(--line)}
-.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mute);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;transition:color .15s}
+.nav{position:relative;display:flex;align-items:center;gap:6px;height:60px;padding:0 8px 0 22px}
+.nav::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:30px;background:#000;border:1px solid var(--line);transition:opacity .25s,transform .45s var(--out)}
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mute);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;transition:color .2s,transform .45s var(--out),opacity .2s}
 .nav a:hover,.nav a[aria-current]{color:var(--ink)}
 .nav .logo{padding:0;margin-right:auto;color:var(--ink);font-weight:900;font-size:19px;letter-spacing:-.02em}
-.nav .try{margin-left:8px;padding:0 20px;border-radius:22px;background:var(--pink);color:#000;font-weight:800;transition:background-color .15s,transform .15s}
-.nav .try:hover{background:#ff86c3;color:#000}.nav .try:active{transform:scale(.97)}
+.nav .try{margin-left:8px;padding:0 20px;border-radius:22px;background:var(--pink);color:#000;font-weight:800;transition:background-color .15s,transform .45s var(--out),opacity .2s,visibility 0s}
+.nav .try:hover{background:#ff86c3;color:#000}
+.js .top:not(.on) .nav::before{opacity:0;transform:translateY(-14px) scaleX(.96)}
+.js .top:not(.on) a{color:#16323c;transform:translateX(142px)}
+.js .top:not(.on) a:hover{color:#000}
+.js .top:not(.on) .logo{color:#000;transform:translateX(-22px)}
+.js .top:not(.on) .try{opacity:0;visibility:hidden;transform:scale(.9)}
+.js .top:not(.on) :focus-visible{outline-color:#000}
 
-/* first screen: one row of offers moves left as you scroll, stops, drops the ones that don't fit and closes up */
+/* first screen: the promise in the middle of the planet, jobs going round it */
+.hero{position:relative;height:100vh;height:100svh;min-height:620px;overflow:hidden;background:var(--sky);color:#000}
+.globe{position:absolute;left:50%;top:53%;z-index:2;transform:translate(-50%,-50%)}
+.pitch{position:absolute;left:0;right:0;top:53%;z-index:4;transform:translateY(-50%);width:min(720px,100% - 48px);margin:0 auto;text-align:center}
+.pitch h1{font-weight:900;font-size:min(clamp(50px,8vw,118px),13.5vh);line-height:.88;letter-spacing:-.05em}
+.pitch h1 span{display:block}
+.pitch p{margin:22px auto 0;max-width:40ch;font-size:clamp(17px,1.45vw,20px);line-height:1.42;color:#0f2932;text-wrap:balance}
+.pitch .btn{margin-top:26px;min-height:62px;padding:0 40px;border-radius:31px;font-size:20px}
+.orb{position:absolute;left:50%;top:53%;z-index:1;width:212px;margin:-34px 0 0 -106px;padding:13px 16px;border-radius:13px;background:#fff;color:#000;line-height:1.25;will-change:transform,opacity;pointer-events:none}
+.orb.near{z-index:3}
+.orb b{display:block;font-size:16px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.orb span{display:block;margin-top:3px;font-size:13.5px;color:#46545e;white-space:nowrap}
+.hold{position:absolute;right:20px;bottom:18px;z-index:5;width:46px;height:46px;border:0;border-radius:50%;background:#000;cursor:pointer}
+.act .hold{position:relative;right:auto;bottom:auto;flex:none}
+.hold::before,.hold::after{content:"";position:absolute;top:16px;width:4px;height:14px;background:#fff}
+.hold::before{left:17px}.hold::after{right:17px}
+.hold[aria-pressed=true]::before{left:18px;width:0;height:0;background:none;border:solid transparent;border-width:7px 0 7px 12px;border-left-color:#fff}
+.hold[aria-pressed=true]::after{content:none}
+
+/* second screen: plays by itself. A row of offers moves left, stops, drops the ones that don't fit and closes up */
 .scene{position:relative;background:var(--sky);color:#000}
-.js .scene.live{height:270vh}
-.pin{position:relative;height:100vh;height:100svh;min-height:600px;overflow:hidden}
-.js .live .pin{position:sticky;top:0}
+.pin{position:relative;height:100vh;height:100svh;min-height:640px;overflow:hidden}
 .sonar{position:absolute;inset:0;width:100%;height:100%}
-.say{position:absolute;left:0;right:0;top:clamp(92px,13vh,124px)}
-.say .ln{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-top:18px}
-.say p{margin:0;font-size:clamp(17px,1.5vw,21px);line-height:1.45;max-width:46ch;color:#16323c;text-wrap:pretty}
-.live .say{will-change:transform,opacity}
-.live .say:not(:first-of-type){visibility:hidden}
-.scene:not(.live) .say:not(:first-of-type){display:none}
-.act{display:flex;gap:12px;flex:none}
+.scene .sonar{-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
+.lead{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:18px 40px;padding-top:clamp(92px,13vh,124px)}
+.says{display:grid}
+.say{grid-area:1/1}
+.say p{margin:16px 0 0;font-size:clamp(17px,1.5vw,21px);line-height:1.45;max-width:46ch;color:#16323c;text-wrap:pretty}
+.live .say:not(:first-child){visibility:hidden}
+.scene:not(.live) .say:not(:last-child){display:none}
+.act{display:flex;align-items:center;gap:10px;flex:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:28px;background:#000;color:#fff;font-weight:800;font-size:18px;text-decoration:none;white-space:nowrap;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s}
 .btn:hover{background:#1b252c}.btn:active{transform:scale(.97)}
 .btn.line{background:none;color:#000;box-shadow:inset 0 0 0 2px #000}.btn.line:hover{background:#0001}
-.deck{position:absolute;inset:0;pointer-events:none}
+.deck{position:absolute;inset:0;pointer-events:none;transition:opacity .35s}
 .offer{position:absolute;left:0;top:0;display:flex;flex-direction:column;padding:22px 24px 0;border-radius:16px;background:#fff;color:#16212a;overflow:hidden;line-height:1.45}
 .live .offer{will-change:transform}
 .offer h3{font-size:23px;font-weight:800;line-height:1.15;letter-spacing:-.02em;color:#000}
@@ -133,8 +158,24 @@ h1,h2,h3{margin:0}
 .also li b{display:block;color:var(--ink);font-size:18px;font-weight:800;line-height:1.3;margin-bottom:4px}
 .also h2{font-size:clamp(26px,3vw,40px);margin-bottom:32px}
 
+/* who it's for: three situations, three answers */
+.who{background:var(--pink);color:#000}
+.who ul{list-style:none;margin:44px 0 0;padding:0}
+.who li{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px clamp(28px,6vw,96px);align-items:baseline;padding:26px 0;border-top:2px solid #000}
+.who h3{font-size:clamp(27px,3.7vw,52px);font-weight:900;line-height:1;letter-spacing:-.035em;text-wrap:balance}
+.who p{margin:0;font-size:18px;max-width:50ch;text-wrap:pretty}
+
+/* questions */
+.faq{padding-bottom:clamp(120px,18vh,190px)}
+.faq .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:36px clamp(32px,6vw,96px);align-items:start}
+.faq details{border-top:1px solid var(--line)}.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:68px;padding:12px 0;font-size:21px;font-weight:800;line-height:1.25;letter-spacing:-.015em;cursor:pointer;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:18px;height:18px;margin-right:4px;background:linear-gradient(var(--pink),var(--pink)) center/18px 3px no-repeat,linear-gradient(var(--pink),var(--pink)) center/3px 18px no-repeat}
+.faq details[open] summary::after{background-size:18px 3px,0 0}
+.faq details p{margin:0;padding:0 48px 24px 0;color:var(--mute);max-width:62ch;text-wrap:pretty}
+
 /* how it works, your CV */
-.howsec{padding-top:clamp(40px,6vh,72px)}
 .cvsec{background:#e6f1f5;color:var(--print)}
 .cvsec .sub,.cvsec .list span,.cvsec .note,.cvsec .job dt{color:#3f4f59}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(32px,6vw,96px);align-items:center;margin-top:44px}
@@ -291,13 +332,14 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
 @media(min-width:900px) and (min-height:760px){footer{position:sticky;bottom:0;z-index:0}}
 
 :focus-visible{outline:3px solid var(--sky);outline-offset:3px}
-.scene :focus-visible,.close :focus-visible,.cvsec :focus-visible{outline-color:#000}
+.scene :focus-visible,.hero :focus-visible,.who :focus-visible,.close :focus-visible,.cvsec :focus-visible{outline-color:#000}
 [hidden]{display:none!important}
 @media(max-width:899px){
   .nav .in{display:none}
   .also ul,.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}.fcols p{grid-column:1/-1}
 }
 @media(max-width:860px){
+  .who li,.faq .wrap{grid-template-columns:minmax(0,1fr)}
   .sheet{transform:none;font-size:clamp(11px,3.1vw,14px)}
   .split{grid-template-columns:minmax(0,1fr)}
   /* the comparison becomes one card per question, Job radar's answer first */
@@ -315,40 +357,49 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
 @media(max-width:700px){
   .chaps{gap:6px}.chaps .t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .chaps button{min-height:44px;padding-top:20px}.now{display:block}
-  .say .ln{flex-direction:column;align-items:flex-start}
+  .lead{flex-direction:column;align-items:flex-start}
+  .orb{width:158px;margin:-28px 0 0 -79px;padding:10px 13px;border-radius:11px}.orb b{font-size:14px}.orb span{font-size:12.5px}
+  .pitch p{font-size:17px}
+  .js .top:not(.on) a:not(.try){transform:translateX(128px)}.js .top:not(.on) .logo.logo{transform:translateX(-18px)}
   .offer{padding:16px 18px 0;border-radius:14px}.offer h3{font-size:20px}.offer .co{font-size:14px;margin-top:3px}.offer .ds{font-size:14.5px;line-height:1.4;margin-top:10px}.offer ul{margin-top:10px}.offer li{font-size:12.5px}.offer .vd{margin:auto -18px 0;min-height:58px;font-size:14px}.offer .vd>*{padding:6px 18px}
-  .heat{font-size:12px;border-spacing:2px}.heat th{font-size:11px}.heat tbody th{font-size:12px}.heat th:first-child{width:30%}.heat thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:6px 0 0;height:56px;line-height:1.6}.act{gap:8px}.act .btn{min-height:50px;padding:0 18px;font-size:15px;white-space:nowrap}
+  .heat{font-size:12px;border-spacing:2px}.heat th{font-size:11px}.heat tbody th{font-size:12px}.heat th:first-child{width:30%}.heat thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:6px 0 0;height:56px;line-height:1.6}.act .btn{min-height:50px;padding:0 18px;font-size:15px;white-space:nowrap}
   .over{border-radius:26px 26px 0 0}
 }
-@media(max-width:700px) and (max-height:700px){.say p{display:none}.say .ln{margin-top:14px}}
+@media(max-width:700px) and (max-height:700px){.say p{display:none}.lead{gap:14px}}
 @media(max-width:480px){.nav{padding-left:18px}.nav .try{padding:0 16px;margin-left:2px}.also ul{grid-template-columns:minmax(0,1fr)}.close .btn{width:100%}.job{gap:10px;font-size:14px}.kan{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:360px){.js .top:not(.on) a:not(.try){transform:translateX(104px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
-<header class="top"><nav class="wrap nav" aria-label="Main">
+<header class="top" id="top"><nav class="wrap nav" aria-label="Main">
   <a class="logo" href="/">Job radar</a>
-  <a class="in" href="#features">Features</a><a class="in" href="#how">How it works</a><a class="in" href="#cv">Your CV</a><a class="in" href="#compare">Compare</a>
+  <a class="in" href="#features">Features</a><a class="in" href="#how">How it works</a><a class="in" href="#cv">Your CV</a><a class="in" href="#compare">Compare</a><a class="in" href="#faq">Questions</a>
   <a href="/start">My searches</a><a class="try" href="/start">Try it free</a>
 </nav></header>
 
 <main>
-<section class="scene" id="scene"><div class="pin">
-  <canvas class="sonar" data-bg="bfe3ee" data-fg="86c3d6" aria-hidden="true"></canvas>
-  <div class="say"><div class="wrap">
-    <h1 class="big">Over 2 million open jobs. The 15 that fit you.</h1>
-    <div class="ln"><p>Job radar reads the ads against your CV and shows you the ones worth your time.</p>
-    <div class="act"><a class="btn" href="/start">Try it free</a></div></div>
-  </div></div>
-  <div class="say"><div class="wrap">
-    <h2 class="big">It drops the ones you'd drop.</h2>
-    <div class="ln"><p>Too many years asked, a language you don't speak, the wrong city. Each ad is checked, so you don't have to open it.</p></div>
-  </div></div>
-  <div class="say"><div class="wrap">
-    <h2 class="big">What's left is your shortlist.</h2>
-    <div class="ln"><p>Ranked, with the reasons and your own CV adapted to each one.</p>
-    <div class="act"><a class="btn" href="/start">Try it free</a><a class="btn line" href="#features">See what's included</a></div></div>
-  </div></div>
+<section class="hero" id="hero" aria-labelledby="heroH">
+  <canvas class="globe" id="globe" aria-hidden="true"></canvas>
+  <div id="orbit" aria-hidden="true"></div>
+  <div class="pitch">
+    <h1 id="heroH"><span>Get hired</span> <span>where you fit.</span></h1>
+    <p>Upload your CV and get the 15 open jobs that suit you best, out of more than 2 million. Each with your CV adapted to it.</p>
+    <a class="btn" href="/start">Try it free</a>
+  </div>
+  <button type="button" class="hold" aria-label="Pause the animations" aria-pressed="false" hidden></button>
+</section>
+
+<section class="scene" id="scene" aria-label="How your 15 are chosen"><div class="pin">
+  <canvas class="sonar" data-fg="86c3d6" aria-hidden="true"></canvas>
+  <div class="wrap lead"><div class="says">
+    <div class="say"><h2 class="big">It goes through the offers.</h2>
+      <p>From employers' own hiring pages, in the places you choose.</p></div>
+    <div class="say"><h2 class="big">It drops the wrong ones.</h2>
+      <p>Too many years asked, a language you don't speak, the wrong city. You never have to open them.</p></div>
+    <div class="say"><h2 class="big">It keeps your best 15.</h2>
+      <p>Ranked, with the reasons and your own CV adapted to each one.</p></div>
+  </div><div class="act"><a class="btn" href="/start">Try it free</a><button type="button" class="hold" aria-label="Pause the animations" aria-pressed="false" hidden></button></div></div>
   <div class="deck" id="deck" aria-hidden="true"></div>
 </div></section>
 
@@ -399,7 +450,16 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
   </ul>
 </div></section>
 
-<section class="sec howsec" id="how" aria-labelledby="demoH"><div class="wrap">
+<section class="sec over who" aria-labelledby="whoH"><div class="wrap">
+  <h2 id="whoH">Made for the hard searches</h2>
+  <ul>
+    <li><h3>Your first real job</h3><p>Ads that ask for far more years than you have don't take one of your 15 places. You spend your time where you have a chance of being read.</p></li>
+    <li><h3>A move to another field</h3><p>See which skill keeps coming up that your CV doesn't show, and the roles where it's the only thing missing.</p></li>
+    <li><h3>A new city or country</h3><p>Search several places at once, check the languages each ad asks for and see on a map who's hiring there.</p></li>
+  </ul>
+</div></section>
+
+<section class="sec over howsec" id="how" aria-labelledby="demoH"><div class="wrap">
   <h2 id="demoH">From your CV to your picks in 5 to 10 minutes</h2>
   <p class="sub">A short walk through the app with a sample CV.</p>
   <div class="player off" id="player">
@@ -577,6 +637,17 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
   <p class="fine">The examples show what each kind of tool means. Products change and some do more than their kind: this is how most tools of each kind worked in December 2026.</p>
 </div></section>
 
+<section class="sec faq" id="faq" aria-labelledby="faqH"><div class="wrap">
+  <h2 id="faqH">Before you start</h2>
+  <div>
+    <details open><summary>Which CVs work?</summary><p>A PDF, in any field and almost any layout. Your fonts, columns and spacing stay as they are. CVs in Arabic and Hebrew are read and matched, but their PDF isn't edited yet.</p></details>
+    <details><summary>Where do the jobs come from?</summary><p>From the hiring systems employers use for their own job pages. The ads that match you are then read on the employer's page before they reach your list.</p></details>
+    <details><summary>Does it apply for me?</summary><p>No. You download your adapted CV and apply on the employer's page yourself. Then you follow each application on your board.</p></details>
+    <details><summary>What happens to my CV?</summary><p>Claude, an AI model made by Anthropic, reads it to understand your experience and suggest the changes. Job radar never sends it to an employer.</p></details>
+    <details><summary>Does a high score mean I'll get the job?</summary><p>No, and nobody can promise that. It tells you how well an ad matches your CV and what you asked for, so you know where to put your effort.</p></details>
+  </div>
+</div></section>
+
 <section class="sec close" aria-labelledby="whyH"><canvas class="sonar" data-bg="ff5cad" data-fg="ff8cc6" aria-hidden="true"></canvas><div class="wrap">
   <h2 id="whyH">Fewer applications. Better ones.</h2>
   <p class="sub">Upload your CV, answer a few questions and read your 15.</p>
@@ -587,12 +658,12 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
 <footer><div class="wrap">
   <div class="fcols">
     <p>The open jobs that fit you, with your own CV ready for each one.</p>
-    <nav aria-label="On this page"><h2>On this page</h2><a href="#features">Features</a><a href="#how">How it works</a><a href="#cv">Your CV</a><a href="#compare">Compare</a></nav>
+    <nav aria-label="On this page"><h2>On this page</h2><a href="#features">Features</a><a href="#how">How it works</a><a href="#cv">Your CV</a><a href="#compare">Compare</a><a href="#faq">Questions</a></nav>
     <nav aria-label="The app"><h2>The app</h2><a href="/start">Start with your CV</a><a href="/start">My searches</a></nav>
     <nav aria-label="The project"><h2>The project</h2><a href="https://github.com/Jaimeberasategui/Job-radar" target="_blank" rel="noopener">Code on GitHub</a></nav>
   </div>
   <span class="word" id="word" aria-hidden="true">Job radar</span>
-  <p class="small">The people, companies and job offers shown on this page are examples.</p>
+  <p class="small">The people, companies and job offers shown on this page are examples. The globe is drawn from GeoNames city data (CC BY 4.0).</p>
 </div></footer>
 
 <script>
@@ -611,7 +682,44 @@ for(const c of $$(".sonar")){
   new ResizeObserver(draw).observe(c);
 }
 
-/* ---------- first screen. How far the page is scrolled through it drives everything; when the scroll rests, so does this */
+/* ---------- one pause for everything that moves by itself, and nothing runs off screen */
+let still=false;const movers=[];
+const mover=(el,step)=>{const m={on:false,raf:0,last:0};
+  const loop=n=>{m.raf=0;if(!m.on||still)return;step(Math.min(50,n-m.last));m.last=n;m.raf=requestAnimationFrame(loop)};
+  m.wake=()=>{if(!m.raf&&m.on&&!still){m.last=performance.now();m.raf=requestAnimationFrame(loop)}};movers.push(m);
+  new IntersectionObserver(es=>{m.on=es[es.length-1].isIntersecting;m.wake()},{threshold:.3}).observe(el)};
+if(!calm)for(const b of $$(".hold")){b.hidden=false;b.onclick=()=>{still=!still;for(const x of $$(".hold")){x.setAttribute("aria-pressed",String(still));x.setAttribute("aria-label",still?"Play the animations":"Pause the animations")}movers.forEach(m=>m.wake())}}
+const bar=$("#top"),tint=()=>bar.classList.toggle("on",scrollY>50);tint();addEventListener("scroll",tint,{passive:true});
+
+/* ---------- the planet: one dot per 3 degrees where there's a city, and jobs on a tilted ring round it. As many as fit without touching */
+{const hero=$("#hero"),cv=$("#globe"),x=cv.getContext("2d"),ring=$("#orbit"),TAU=Math.PI*2;
+const P=[31,121,30,107,31,104,40,116,23,113,-4,15,41,29,6,3,11,107,31,114,32,74,34,109,19,73,-24,-47,19,-99,25,67,29,77,56,38,24,90,38,127,46,127,36,140,30,31,32,117,-26,28,37,119,32,119,42,123,52,0,41,-74,-6,107,13,78,37,117,21,106,25,122,-12,-77,5,-74,39,122,22,114,33,44,38,106,36,51,17,78,-23,-43,35,114,23,73,5,-4,23,108,25,103,38,114,31,122,-34,151,1,104,-38,145,-7,39,60,30,14,101,12,9,-33,-71,-34,18,34,72,21,39,13,80,23,88,24,118,21,73,27,107,17,96,35,69,-1,37,36,104,13,-8,25,47,26,119,44,88,25,121,22,92,9,39,34,-118,31,73,25,55,34,-8,40,33,33,111,41,112,53,13,38,111,-30,31,35,129,40,-4,19,74,40,29,28,113,15,121,27,76,-7,113,37,127,20,110,10,-67,50,31,38,27,-35,-58,26,80,44,-79,0,-79,-27,153,-9,13,35,136,-2,-80,-20,-44,-13,-38,9,7,42,-88,15,-17,21,107,23,112,2,45,4,99,37,102,12,-2,21,79,-4,-39,3,-77,-32,116,37,3,29,116,40,50,35,137,42,13,30,-95,36,60,37,37,-12,27,-3,-60,-15,28,-16,-48,18,-70,6,1,23,-82,49,2,36,108,5,7,-31,-64,-6,24,-16,-68,23,76,41,69,43,77,16,33,54,10,43,141,15,44,10,-14,25,68,34,36,44,26,11,7,7,126,38,40,-18,-63,33,113,-3,105,23,77,46,-74,41,107,11,-72,54,28,47,19,18,83,52,21,-7,110,48,16,41,2,26,85,36,43,0,33,34,-7,-8,-35,33,-112,20,-99,10,-68,31,76,55,83,36,44,34,130,47,125,1,25,21,-102,40,-75,12,105,30,67,-37,175,33,52,51,71,-18,31,6,-11,-17,-49,29,-98,41,121,59,18,32,-106,10,106,48,12,-1,-49,57,61,-30,-51,20,74,-25,-58,-5,119,-35,139,10,78,29,112,3,102,39,35,27,78,38,46,50,36,25,104,35,112,16,108,45,9,12,15,-19,48,4,10,37,31,42,45,31,48,33,-97,14,2,27,105,51,-114,33,13,24,40,4,12,7,124,45,20,-6,22,56,44,-26,33,26,50,30,53,56,49,19,-72,-4,40,22,96,11,-75,55,61,21,-90,34,132,-16,-72,18,-16,55,73,1,101,50,14,25,83,53,50,52,-2,56,13,43,23,17,81,26,-100,-2,30,47,40,15,-16,55,56,28,118,-14,34,12,13,-3,33,38,141,56,93,-5,105,60,11,23,80,13,45,-8,-79,26,73,-34,26,52,39,10,9,36,-6,33,-115,-5,12,18,110,26,89,38,58,21,82,51,7,53,-6,26,112,51,4,49,44,54,-113,38,103,30,-82,37,-122,15,-91,50,24,58,56,8,-63,48,35,12,-86,10,124,26,92,-33,-61,15,75,-1,100,18,-77,29,-106,41,118,-3,-44,10,-75,40,-83,35,-81,41,14,46,31,-20,-55,-16,35,43,75,45,39,-6,-35,-8,113,21,-87,40,-86,20,86,47,124,43,5,-25,28,-5,-43,30,91,0,117,10,76,14,-87,24,56,0,9,52,46,48,107,-17,-66,18,103,8,-5,38,-122,39,0,4,19,29,-111,25,-107,36,-1,8,-13,38,139,-11,25,19,106,27,102,48,-122,31,32,8,-73,-15,39,57,66,40,41,-6,36,5,101,40,120,32,20,50,-97,41,72,26,44,47,130,57,24,8,125,8,4,26,-103,15,43,40,-105,-23,-46,44,-80,25,-101,54,49,35,73,-21,-48,30,-10,44,18,37,10,41,115,39,-77,36,-87,-20,35,42,-1,0,109,35,-98,39,69,51,17,16,80,28,37,-20,29,45,130,-11,-37,-26,-49,38,24,46,16,60,25,-3,115,42,-71,46,-123,50,9,38,13,57,53,7,80,42,-83,36,-115,32,122,-3,-79,47,29,35,-90,-5,-81,-13,29,12,43,56,-4,52,104,34,47,48,135,-16,-56,-3,37,49,9,30,103,28,42,43,132,17,-93,48,33,22,70,-15,13,47,131,10,43,43,48,-13,16,40,67,15,49,-38,-58,37,-4,2,104,-23,-51,7,-73,30,57,34,62,57,85,43,-80,53,-2,12,25,52,55,35,-107,15,39,28,69,10,11,40,128,55,86,31,46,-29,26,53,-1,20,-76,-13,13,29,61,11,76,43,21,42,86,-9,-64,-27,-65,45,34,6,100,55,25,37,-120,-9,33,-22,-43,5,8,55,40,41,80,46,48,36,39,47,-71,4,-75,27,31,35,49,-8,111,39,-121,53,45,37,67,32,66,46,5,-25,-65,-20,-40,52,125,24,-105,39,-9,32,106,27,88,0,-51,44,1,34,-84,42,126,56,52,-5,19,-33,152,39,100,59,50,39,76,17,44,51,12,50,57,6,116,23,92,20,37,34,127,54,19,26,-80,41,-96,36,-79,32,54,10,44,39,-95,55,21,-10,124,11,123,45,-64,13,37,10,107,9,-1,25,33,16,78,1,125,13,39,-12,-75,0,18,-10,16,37,-76,7,45,5,32,36,7,19,109,-9,116,12,-16,16,98,40,3,-17,-44,45,42,49,28,19,-96,53,34,41,50,20,-97,26,33,7,38,-19,33,7,-6,57,36,3,-61,-10,-68,-44,173,22,83,34,134,-9,-41,18,-66,36,-96,45,-93,-3,141,38,48,32,34,37,80,9,-80,57,41,-28,30,45,131,2,110,15,36,-24,-70,2,30,-4,102,-15,-41,53,15,44,11,41,36,13,30,-10,20,-1,120,18,43,-23,17,28,-15,-41,175,-4,-73,4,118,-25,-53,-35,149,37,32,30,-90,-2,-55,52,108,44,81,55,30,32,15,-12,17,45,66,15,-92,29,92,27,56,-4,123,21,-158,44,116,-18,37,65,41,49,120,11,-6,52,113,21,-78,43,-3,-4,128,-27,-59,13,33,25,52,55,36,13,-17,69,33,-32,-52,10,-84,44,142,22,-105,42,60,24,-99,51,51,27,-110,52,77,42,130,-8,-75,38,-5,47,-2,24,100,-1,-80,9,-79,50,83,14,9,43,28,26,128,46,123,41,17,28,-97,59,38,37,15,55,65,-5,33,-10,-48,20,-73,-27,-56,-6,-50,-7,-39,40,-80,-26,-55,42,-5,4,114,61,73,9,28,19,-102,40,72,-39,-62,-10,23,60,5,53,41,42,-9,50,80,-34,25,47,52,61,-150,47,24,-11,36,0,29,56,10,-9,147,-5,-49,43,83,-14,-76,35,11,43,-89,40,64,39,-90,62,34,51,137,-12,20,43,89,-24,29,34,70,44,-6,-30,-54,-35,-59,6,95,-19,-42,52,-107,11,26,-16,-55,46,85,-20,47,-16,46,35,76,11,125,43,-79,28,-83,-8,109,26,-109,56,102,-9,-40,3,28,37,53,-43,147,-29,32,14,25,-28,-64,-15,18,8,37,22,-80,24,-110,-11,34,34,-102,44,4,11,-70,43,94,-41,-73,-16,-70,62,51,61,77,53,7,41,40,46,-119,51,26,36,58,53,104,7,-8,-18,-51,-15,41,-5,30,7,14,-39,-73,-22,-50,44,-116,42,42,62,130,26,100,7,-58,0,43,-3,26,44,24,-13,41,-39,-68,48,-117,46,-73,14,122,25,-77,-29,-49,8,-9,50,-105,50,128,49,21,52,-8,-12,-56,6,-55,-37,-73,33,43,10,119,-1,131,38,16,13,101,40,107,28,67,63,10,11,-64,29,-101,65,25,41,-112,-28,-52,42,-94,58,28,53,64,34,-119,60,22,-8,37,22,101,1,123,29,81,35,133,-3,17,35,-92,30,-84,-7,-79,-19,147,55,69,30,70,12,51,-20,-70,52,48,47,143,35,-102,40,17,3,20,33,59,34,-87,-15,-39,27,-13,9,16,14,-11,65,40,-38,175,36,-84,48,88,-8,120,-34,22,33,-94,22,-84,31,35,33,7,14,-4,40,95,49,0,-3,120,41,32,54,91,-19,-40,31,-88,49,7,56,62,53,159,19,94,-10,31,-29,-67,-23,44,-18,26,3,32,31,27,12,99,56,21,-12,-45,22,100,44,-97,41,-105,-3,-42,-33,-66,10,80,19,-88,38,22,43,144,59,57,48,42,18,122,58,16,29,51,32,-2,-32,29,0,40,17,54,13,22,-30,-71,-5,123,35,-118,47,83,-38,176,10,32,19,-104,15,5,-22,-65,-2,-49,-33,-64,18,99,59,15,-20,57,-21,55,-25,34,32,-90,-9,126,17,8,27,14,39,9,45,36,62,26,31,41,28,-105,-6,14,32,-81,44,51,21,-17,27,95,-31,-58,50,-119,12,121,32,4,-5,137,-29,25,8,-3,32,24,33,97,-46,-67,69,88,-10,40,-11,-62,14,21,-12,131,9,18,-3,-52,15,-24,35,25,50,124,-12,49,12,-1,40,79,-4,-56,16,0,-46,171,-1,134,9,99,31,20,27,61,6,11,-32,-69,64,20,-27,-70,6,-77,30,40,-24,35,6,-68,18,-74,32,-100,34,137,17,121,15,105,61,26,-17,16,52,75,30,-92,-4,13,44,144,64,-22,47,-97,-35,-68,56,91,-53,-71,39,-94,-4,21,46,-109,52,94,-8,140,45,78,34,-78,20,43,37,122,40,-112,4,42,58,68,12,93,18,34,-15,23,48,-53,34,10,63,75,-13,-60,48,-89,-3,112,54,53,12,4,49,118,11,-12,46,44,11,-67,31,17,19,7,24,-16,60,10,-8,-46,46,-60,33,-17,-9,26,45,-88,48,68,4,16,4,74,43,53,-21,28,56,31,-3,108,-37,144,-37,-64,53,-9,64,54,-35,-55,32,-107,56,96,61,69,31,131,6,121,-3,136,-11,-66,-19,-58,13,-60,60,61,52,43,-43,-65,49,104,-52,-69,5,115,66,77,47,-121,-22,166,60,151,37,28,-18,179,41,9,40,53,41,-122,-4,24,25,97,-6,133,-29,-60,2,40,-9,18,15,-61,-11,39,-8,-73,-14,50,32,99,-6,-45,16,-95,-12,-49,36,-106,-5,27,-23,-64,25,44,31,97,47,-92,46,-65,-4,-63,34,1,-8,-50,-20,23,-13,-69,0,112,33,39,51,33,-21,149,-15,-65,17,-3,-14,29,25,31,6,21,3,36,-22,-64,-11,-41,56,86,23,6,0,27,-32,-58,47,75,-23,151,3,25,68,64,-3,-65,-2,42,54,-123,-30,153,28,-17,63,30,-15,15,66,22,31,-7,-18,178,9,118,-7,147,26,63,-18,20,47,-101,-24,25,11,49,-31,-69,-25,152,-23,15,44,-103,-39,-59,54,92,47,-84,-28,21,-25,47,23,60,47,-114,25,62,55,-119,37,-8,35,-112,-27,25,-18,-53,46,63,-17,-71,23,-83,17,-25,16,95,28,0,45,-91,-4,-70,63,23,7,35,57,-111,57,125,-4,139,66,26,-15,-44,22,90,4,96,-14,48,53,2,52,86,50,-111,31,-114,4,119,56,34,60,34,17,-11,28,54,5,-52,29,-14,7,47,-16,-52,39,-109,32,31,8,47,52,-7,17,-7,48,-111,61,47,16,-6,-1,-46,32,102,-19,45,13,-82,-46,168,62,17,44,69,-6,-61,53,103,31,3,-55,-68,-20,44,10,-61,-46,-68,-9,160,19,30,-32,-54,30,-108,6,17,23,-12,25,125,28,48,-13,45,50,117,37,22,5,23,12,19,16,-62,0,7,12,-84,3,-73,62,6,62,65,-6,134,7,-63,15,-10,0,-67,17,-62,41,-98,47,54,0,21,14,15,14,26,34,57,31,62,63,15,67,67,-41,-63,50,-100,61,76,-20,-56,55,78,15,146,57,106,42,-70,39,-98,22,120,62,77,43,-114,-7,-65,-1,115,27,-79,66,73,25,37,65,57,24,23,-46,-72,-15,-59,28,-8,24,43,14,145,48,115,54,81,18,19,-31,151,38,80,46,-111,20,-155,52,61,64,41,19,37,50,120,17,0,48,-69,50,67,70,19,-6,-76,48,-81,-42,-74,56,-5,-14,-172,5,28,1,173,63,114,-6,156,-21,32,60,65,-9,-59,44,74,50,100,53,123,-17,50,31,130,-36,147,55,99,-29,115,67,32,45,136,32,26,62,72,-3,127,56,98,44,-8,37,62,28,39,34,78,55,125,18,38,44,-70,-18,168,-7,-70,0,16,4,-8,7,41,4,125,-1,-53,53,-106,-35,118,52,68,-9,-67,-34,142,46,-113,2,128,67,14,44,-84,-11,-55,14,-83,-6,144,-18,24,-10,-55,27,13,-20,17,48,80,50,-125,47,62,-38,142,47,142,44,-106,1,-60,61,46,17,-91,27,2,65,-148,41,66,7,30,66,60,14,13,31,-4,36,95,59,55,53,-110,58,-134,-11,-52,43,146,-39,-67,21,-13,29,100,46,101,61,63,-1,12,-7,-72,38,-113,65,31,-18,-150,1,-70,48,92,5,-61,1,-76,22,47,-17,39,16,-98,4,-7,19,-81,-31,121,-41,176,38,59,50,-66,49,90,61,-135,49,57,17,-10,45,-98,63,40,-16,179,-1,-63,1,128,4,-52,48,60,-34,115,53,141,48,49,8,21,38,-101,38,91,57,74,48,-104,-38,147,41,63,4,47,54,143,-4,152,-24,134,56,109,-7,-55,48,-78,7,171,-13,-73,-47,-68,55,76,33,80,44,104,-22,167,1,97,29,16,59,125,41,-101,20,46,-6,-58,4,-70,42,-109,-22,43,50,-123,61,115,58,18,-13,50,61,42,-27,18,68,53,-5,55,-19,18,-50,-72,47,111,-21,-175,-38,-74,29,0,47,101,56,-121,47,-87,6,-67,-33,138,49,-125,-34,146,62,-114,41,-116,29,-18,64,11,38,-26,-22,-60,45,110,64,-23,13,145,68,30,55,-129,53,-108,49,-58,66,-18,13,-89,-22,22,-14,21,8,50,-3,132,38,86,16,73,-6,150,-16,-63,-35,20,22,59,-21,139,-4,144,8,30,-16,167,46,96,47,-66,22,58,17,22,68,20,-6,-63,-21,117,-37,142,14,30,42,101,4,7,-48,-66,31,13,51,-102,31,-116,48,97,-27,-71,46,-2,9,24,-35,19,58,114,59,36,20,-14,22,31,59,99,65,178,-20,119,66,111,-9,143,-27,15,-37,-65,50,-94,70,23,64,-52,-21,-160,62,-7,7,158,-9,179,78,16,-52,-58,-10,106,-13,-176,-1,167,32,-65,-29,168,-16,-6,-19,-170,-12,97,-25,-130,-49,70,-54,-37,8,135];
+const D=[];for(let i=0;i<P.length;i+=2){const a=P[i]*Math.PI/180,o=P[i+1]*Math.PI/180;D.push([Math.cos(a)*Math.cos(o),Math.sin(a),Math.cos(a)*Math.sin(o)])}
+const JOBS=[["Product designer","Copenhagen"],["Civil engineer","Santiago"],["Nurse","Dublin"],["Data analyst","Berlin"],["Hotel manager","Dubai"],["Teacher","Seville"],["Software developer","Toronto"],["Account manager","Singapore"],["Logistics planner","Rotterdam"],["Marketing assistant","Paris"],["Financial analyst","New York"],["Customer success","Lisbon"]];
+let O=[],g={},spin=-.35,turn=0,rush=5;
+const size=()=>{const W=hero.clientWidth,H=hero.clientHeight,small=W<=700,k=Math.min(devicePixelRatio||1,1.5),R=Math.round(small?Math.min(W*.56,H*.31):Math.min(H*.39,W*.3));
+  g={small,R,k,rx:small?W*.62:Math.min(W/2-124,760),ry:small?Math.min(H*.36,310):H*.35};
+  cv.style.width=cv.style.height=R*2+"px";cv.width=cv.height=R*2*k;
+  const n=Math.max(6,Math.min(12,Math.floor(TAU*g.rx/(small?178:240))));if(O.length!==n){ring.textContent="";O=JOBS.slice(0,n).map(([a,b])=>{const e=document.createElement("div");e.className="orb";const s=document.createElement("b"),c=document.createElement("span");s.textContent=a;c.textContent=b;e.append(s,c);ring.append(e);return{e,near:null}})}
+  draw()};
+function draw(){
+  const {R,k}=g,c=Math.cos(spin),s=Math.sin(spin),tc=Math.cos(.38),ts=Math.sin(.38);
+  x.setTransform(k,0,0,k,R*k,R*k);x.clearRect(-R,-R,2*R,2*R);
+  x.fillStyle="#d3edf5";x.beginPath();x.arc(0,0,R,0,TAU);x.fill();
+  x.fillStyle="#7bbdd3";x.beginPath();
+  for(const [a,b,d] of D){const px=d*c+a*s,z0=a*c-d*s,py=b*tc-z0*ts,z=b*ts+z0*tc;if(z<.04)continue;const q=(.8+2*z)*R/330*Math.min(1,Math.max(.32,Math.hypot(px/.85,(py+.08)/.55)*1.7-.9)); // fainter under the words
+    x.moveTo(px*R+q,-py*R);x.arc(px*R,-py*R,q,0,TAU)}
+  x.fill();
+  O.forEach((o,i)=>{const a=turn+i/O.length*TAU,ca=Math.cos(a),sa=Math.sin(a),t=-.09,X=ca*g.rx,Y=sa*g.ry,depth=(sa+1)/2,sc=.66+.42*depth,near=sa>0;
+    o.e.style.transform=`translate3d(${(X*Math.cos(t)-Y*Math.sin(t)).toFixed(1)}px,${(X*Math.sin(t)+Y*Math.cos(t)).toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
+    o.e.style.opacity=(.5+.5*Math.min(1,depth*1.5)).toFixed(2);
+    if(near!==o.near){o.near=near;o.e.classList.toggle("near",near)}});
+}
+size();new ResizeObserver(size).observe(hero);
+if(!calm)mover(hero,dt=>{rush=1+(rush-1)*Math.exp(-dt/420);turn-=dt*.00021*rush;spin+=dt*.00016*rush;draw()});
+}
+
+/* ---------- second screen. A clock drives it: about 8 seconds, a rest on the result, and again */
 const OFFERS=[ // role, company and place, what the ad says, what it asks for, contract, verdict, fits
 ["Senior tax advisor","Douro Partners · Porto","Lead tax planning for a group of mid-size clients and review the work of two juniors. You'll be the person clients call before a big decision.",["Corporate tax","5+ years"],"Full time, permanent","Asks 5+ years. You have 2"],
 ["Warehouse planner","Isar Logistik · Munich","Plan shifts and stock for two warehouses, and run the morning briefing with the floor team. You'll work with the carriers to keep loading times short.",["Planning","Fluent German"],"Full time, permanent","Needs German. It's not on your CV"],
@@ -621,7 +729,7 @@ const OFFERS=[ // role, company and place, what the ad says, what it asks for, c
 ["Operations associate","Lumen Retail · Lisbon","Plan deliveries for 30 shops, fix delays with the carriers and improve the routes. You'll share a weekly report on costs and late deliveries.",["Planning","SQL"],"Full time, permanent","You cut late deliveries by 18%",1],
 ["Call agent, weekends","Linha Direta · Lisbon","Answer customer calls on Saturdays and Sundays over the summer season. You'll follow a script and pass harder cases to the day team.",["Phone support"],"Part time, 3 months","Part time. You asked for full time"],
 ["Data analyst","Atlântico Energia · Berlin","Build the weekly reports the sales team works from, and keep the numbers behind them right. You'll help each area read its results and decide what to do next.",["Excel","SQL"],"Full time, permanent","Your weekly Excel and SQL reports are this job",1]];
-const scene=$("#scene"),deck=$("#deck"),says=$$(".say"),STOP=3;
+const scene=$("#scene"),deck=$("#deck"),says=$$(".say"),STOP=3,TOP=$(".lead");
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
 let rank=0;
 const cards=OFFERS.map(([role,co,ds,asks,kind,verdict,fit],i)=>{const el=document.createElement("article");el.className="offer";
@@ -632,7 +740,7 @@ const cards=OFFERS.map(([role,co,ds,asks,kind,verdict,fit],i)=>{const el=documen
 let G={};
 function measure(){
   const W=scene.clientWidth,H=$(".pin").clientHeight,small=W<=700,pile=W<980,wrap=Math.min(1180,W-40),gap=small?12:20,w=pile?Math.min(430,wrap-36):(wrap-2*gap)/3; // too narrow for three in a row: the picks pile up
-  const top=says[0].offsetTop+Math.max(...says.map(s=>s.offsetHeight))+(small?20:32),h=clamp(H-top-(small?26:56),small?264:300,small?282:330);
+  const top=TOP.offsetTop+TOP.offsetHeight+(small?20:32),h=clamp(H-top-(small?26:56),small?264:300,small?282:330);
   for(const c of cards){c.el.style.width=w+"px";c.el.style.height=h+"px"}
   G={H,pile,left:(W-wrap)/2,w,step:w+gap,top,fan:clamp((H-top-h-18)/2,0,cards[STOP].el.querySelector(".ds").offsetTop-5)};
   if(G.fan<46)G.fan=8; // no room for whole titles: show only the edges of the cards behind
@@ -647,16 +755,13 @@ function frame(p){
   if(!calm)says.forEach((el,i)=>{const inn=ease([-1,.16,.66][i],[-.9,.24,.74][i],p),out=ease([.1,.58,2][i],[.17,.66,3][i],p),o=inn*(1-out);
     el.style.opacity=o;el.style.visibility=o<.02?"hidden":"visible";el.style.transform=`translate3d(0,${((1-inn)*32-out*32).toFixed(1)}px,0)`});
 }
-if(calm){const still=()=>{measure();frame(1)};still();addEventListener("resize",still);document.fonts?.ready.then(still)}
-else{
-  scene.classList.add("live");
-  const at=()=>clamp(-scene.getBoundingClientRect().top/(scene.offsetHeight-innerHeight||1));
-  let p=at(),raf=0,was=0; // a mouse wheel scrolls in jumps: glide to where the page is instead of jumping with it
-  const loop=now=>{const to=at();p+=(to-p)*(1-Math.exp(-Math.min(50,now-was)/85));was=now;if(Math.abs(to-p)<.0006)p=to;frame(p);raf=p===to?0:requestAnimationFrame(loop)};
-  const wake=()=>{if(!raf&&at()!==p){was=performance.now()-16;raf=requestAnimationFrame(loop)}};
-  const fit=()=>{measure();p=at();frame(p)};
-  fit();addEventListener("scroll",wake,{passive:true});addEventListener("resize",fit);document.fonts?.ready.then(fit);
-}
+const PLAY=8200,REST=3600;let clock=0;
+const fit=()=>{measure();frame(calm?1:clamp(clock/PLAY))};
+if(!calm)scene.classList.add("live");
+fit();addEventListener("resize",fit);document.fonts?.ready.then(fit);
+if(!calm)mover(scene,dt=>{const was=clock;clock+=dt;if(clock<PLAY||was<PLAY)frame(clamp(clock/PLAY));
+  if(clock>PLAY+REST)deck.style.opacity=0;
+  if(clock>PLAY+REST+380){clock=0;frame(0);deck.style.opacity=1}});
 
 /* ---------- features: press a name to see it. Wide screens show one at a time, narrow ones fold open */
 const items=$$("#feats li"),wide=matchMedia("(min-width:900px)");
@@ -666,7 +771,7 @@ items.forEach((x,i)=>x.querySelector("button").onclick=()=>wide.matches?open(i):
 
 /* the header says which part you're in */
 const here=new IntersectionObserver(es=>{for(const e of es){const a=$(`.nav .in[href="#${e.target.id}"]`);e.isIntersecting?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current")}},{rootMargin:"-40% 0px -59% 0px"});
-for(const id of ["features","how","cv","compare"])here.observe(document.getElementById(id));
+for(const id of ["features","how","cv","compare","faq"])here.observe(document.getElementById(id));
 
 /* ---------- the CV that retailors itself, once it's in view */
 const JOBS=[
