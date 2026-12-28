@@ -167,7 +167,9 @@ def make(t, U, src, who, base):
         t["cv"], t["pdf"], t["marked"], t["changes"] = std, None, None, None
         return
     name = f"{t['bucket']}-{t.get('rank')}-{slug(t['company'])}"
-    file = f"CV {who} - {slug(t['company'])} - {slug(t['title'])}.pdf"
+    # a job the person added may also be one of the picks: its file gets a name of its own
+    added = f" (added {t['rank']})" if t["bucket"] == "own" else ""
+    file = f"CV {who} - {slug(t['company'])} - {slug(t['title'])}{added}.pdf"
     if "pdf_edits" in tail:
         out, marked, dst = CVDIR / f"{name}.pdf", CVDIR / f"{name}-marked.pdf", PDFDIR / file
         for f in (out, marked, dst):
@@ -215,19 +217,20 @@ def make(t, U, src, who, base):
 def main():
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
     base = load(DATA / "cv_base.json")
-    top = load(DATA / "top15.json", [])
+    top, own = load(DATA / "top15.json", []), load(DATA / "own.json", [])  # own: jobs the person added (radar/own_jobs.py)
+    every = top + [o["pick"] for o in own]
     CVDIR.mkdir(parents=True, exist_ok=True)
     PDFDIR.mkdir(parents=True, exist_ok=True)
     who = re.sub(r"\s+", " ", base["name"]).title()
     src = PDIR / "cv.pdf"
-    in_place = any("pdf_edits" in (t.get("tailoring") or {}) for t in top)
+    in_place = any("pdf_edits" in (t.get("tailoring") or {}) for t in every)
     if only:  # one CV again, after a change was undone or put back
-        t = next((t for t in top if t["id"] == only), None)
+        t = next((t for t in every if t["id"] == only), None)
         if not t:
             sys.exit(f"no pick with id {only}")
         shutil.copyfile(src, CVDIR / "base.pdf")
         make(t, cvdoc.units(src) if in_place else None, src, who, base)
-        save(DATA / "top15.json", top)
+        save(*((DATA / "top15.json", top) if t in top else (DATA / "own.json", own)))
         return
     old = list(PDFDIR.glob("*.pdf"))
     try:
@@ -246,9 +249,11 @@ def main():
     if not in_place and EDGE:  # a rebuilt copy, to check the CV was read right (and what older results are made from)
         (CVDIR / "base.html").write_text(render(base, f"CV {who}"), encoding="utf-8")
     U = cvdoc.units(src) if in_place else None
-    for t in top:
+    for t in every:
         make(t, U, src, who, base)
     save(DATA / "top15.json", top)
+    if own:
+        save(DATA / "own.json", own)
     print(f"PDFs in {PDFDIR}")
 
 

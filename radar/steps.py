@@ -707,14 +707,43 @@ def cv_pieces(pdir):
     return (U, rows) if len(rows) >= 3 else (None, None)
 
 
+def cv_for_claude(pdir):
+    """(the CV's pieces or None, the CV as data, the CV as text for Claude)."""
+    cv = load(pdir / "data" / "cv_base.json")
+    U, rows = cv_pieces(pdir)
+    if not U:
+        return None, cv, "CV (structured):\n" + json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
+    text = "CV pieces (id, list, heading, lines, text), one JSON per line:\n" + "\n".join(
+        json.dumps([x["id"], x["list"], x["under"], x["lines"], x["text"]], ensure_ascii=False) for x in rows
+    )
+    lists = {lid: [i["id"] for i in L["items"]] for lid, L in U["lists"].items() if len(L["items"]) > 1}
+    return U, cv, text + "\nLists (in their current order): " + json.dumps(lists)
+
+
+def safe_tailoring(U, cv, p):
+    """What Claude suggested for one job, keeping only changes that leave the CV's facts and format alone. (tailoring, notes)"""
+    if not U:
+        return tailoring(cv, p)
+    import cvdoc
+
+    edits, orders, notes = cvdoc.check(U, p.get("edits", []), p.get("orders", []), " ".join(it["text"] for it in U["all"]), max_edits=4)
+    tail = {"pdf_edits": edits, "pdf_orders": orders} if edits or orders else {}
+    if tail:
+        was = {it["id"]: it["text"] for it in U["items"]}
+        tail["pdf_before"] = {i: was[i] for i in edits}
+    if edits:
+        tail["pdf_why"] = {e["id"]: (e.get("why") or "").strip()[:160] for e in p.get("edits", []) if e.get("id") in edits}
+    return tail, notes
+
+
 def pick(pdir):
     from .llm import ask_json
 
-    prof, cv = load(pdir / "data" / "profile.json"), load(pdir / "data" / "cv_base.json")
+    prof = load(pdir / "data" / "profile.json")
     short = load(pdir / "data" / "shortlist.json", {})
     growth, salary = load(SHARED / "growth.json", {}), load(SHARED / "salary.json", {})
     per = prof.get("picks_per_bucket", 5)
-    U, rows = cv_pieces(pdir)
+    U, cv, cvtxt = cv_for_claude(pdir)
     jobs = {}
     lines = []
     for b, rs in short.items():
@@ -741,25 +770,12 @@ def pick(pdir):
                     ensure_ascii=False,
                 )
             )
-    if U:
-        cvtxt = "CV pieces (id, list, heading, lines, text), one JSON per line:\n" + "\n".join(
-            json.dumps([x["id"], x["list"], x["under"], x["lines"], x["text"]], ensure_ascii=False) for x in rows
-        )
-        lists = {lid: [i["id"] for i in L["items"]] for lid, L in U["lists"].items() if len(L["items"]) > 1}
-        cvtxt += "\nLists (in their current order): " + json.dumps(lists)
-    else:
-        cvtxt = "CV (structured):\n" + json.dumps({k: cv[k] for k in ("name", "sections")}, ensure_ascii=False)
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
     msg = (
         f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\nYears of experience on the CV: {prof.get('years_experience') or 0}.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
         f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines)
     )
     out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")
-    if U:
-        import cvdoc
-
-        cv_text = " ".join(it["text"] for it in U["all"])
-        by_id = {it["id"]: it for it in U["items"]}
     top, used = [], set()
     for p in out["picks"]:
         if p["id"] not in jobs:
@@ -769,15 +785,7 @@ def pick(pdir):
         if r["company"].lower() in used:
             continue
         used.add(r["company"].lower())
-        if U:
-            edits, orders, notes = cvdoc.check(U, p.get("edits", []), p.get("orders", []), cv_text, max_edits=4)
-            tail = {"pdf_edits": edits, "pdf_orders": orders} if edits or orders else {}
-            if tail:
-                tail["pdf_before"] = {i: by_id[i]["text"] for i in edits}
-            if edits:
-                tail["pdf_why"] = {e["id"]: (e.get("why") or "").strip()[:160] for e in p.get("edits", []) if e.get("id") in edits}
-        else:
-            tail, notes = tailoring(cv, p)
+        tail, notes = safe_tailoring(U, cv, p)
         for n in notes:
             print(f"  {r['company']}: {n}")
         top.append(

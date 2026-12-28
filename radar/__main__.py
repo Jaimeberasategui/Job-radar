@@ -282,6 +282,28 @@ def cmd_more(a):
     engine("site.py", a.name)
 
 
+def cmd_add(a):
+    """A job the person found: its ad comes in on standard input or from a file. Exits with 3 when the message is for them."""
+    from . import llm, own_jobs
+
+    pdir = pdir_of(a.name)
+    if not (pdir / "site" / "jobs.json").exists():
+        sys.exit(f"No results yet. Run `python -m radar run {a.name}` first.")
+    text = Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.buffer.read().decode("utf-8", "replace")
+    llm.DATA_DIR = pdir / "data"
+    try:
+        jid = own_jobs.add(pdir, {"text": text, **{k: getattr(a, k) for k in own_jobs.FIELDS}})
+    except (own_jobs.OwnJobError, llm.LLMError) as e:
+        print(e)
+        sys.exit(3)
+    try:
+        engine("cv_render.py", a.name, "--only", jid)
+        engine("build.py", a.name, "--own")
+    except SystemExit:  # half an entry is worse than none
+        own_jobs.remove(pdir, jid)
+        raise
+
+
 def cmd_people(a):
     if not switches.contacts():
         sys.exit("Looking up people is off. RADAR_CONTACTS=1 in .env turns it on, for your own use.")
@@ -358,6 +380,12 @@ def main():
     p = sub.add_parser("more", help="show more roles from the last search")
     p.add_argument("name")
     p.set_defaults(f=cmd_more)
+    p = sub.add_parser("add", help="score a job ad you found yourself and adapt your CV to it")
+    p.add_argument("name")
+    p.add_argument("file", nargs="?", help="a text file with the ad (or pipe the text in)")
+    for k, what in (("title", "job title"), ("company", "employer"), ("location", "place"), ("url", "link to apply, never opened")):
+        p.add_argument(f"--{k}", default="", help=what)
+    p.set_defaults(f=cmd_add)
     p = sub.add_parser("people", help="find people at your picks' companies (needs RADAR_CONTACTS=1)")
     p.add_argument("name")
     p.set_defaults(f=cmd_people)

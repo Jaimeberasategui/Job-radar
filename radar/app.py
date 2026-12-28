@@ -30,7 +30,7 @@ import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
 
-from radar import open_jobs  # noqa: E402
+from radar import open_jobs, own_jobs  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
@@ -38,7 +38,7 @@ MAX_CV = 10 * 1024 * 1024
 LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
-VERSION = 5  # raise when web/ needs something new from this file: the page then asks for a restart
+VERSION = 6  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
 TOGETHER = [
@@ -213,9 +213,11 @@ REQS = 4  # raise when engine/requirements.py reads ads differently: saved resul
 
 def check_requirements(d, site):
     """Compare every job on the page with the CV as it is now. Results without the scan's ad texts keep what they had."""
-    raw = read_json(d / "data" / "raw.json")
+    raw, own = read_json(d / "data" / "raw.json"), read_json(d / "data" / "own.json", []) or []
+    facts = requirements.cv_facts(read_json(d / "data" / "cv_base.json", {}) or {}, read_json(d / "data" / "profile.json", {}) or {}) if raw or own else {}
+    if own:
+        requirements.attach(site.get("own", []), [o["job"] for o in own], facts)
     if raw:
-        facts = requirements.cv_facts(read_json(d / "data" / "cv_base.json", {}) or {}, read_json(d / "data" / "profile.json", {}) or {})
         requirements.attach(site.get("jobs", []), raw.get("jobs", []), facts)
         requirements.doors(site, raw.get("jobs", []), facts)
         site["reqs"] = REQS
@@ -265,6 +267,8 @@ def sync_site(d):
         if not site:
             return
         site["top15"] = read_json(d / "data" / "top15.json", site.get("top15", []))
+        own = {o["job"]["job_id"]: o["pick"] for o in read_json(d / "data" / "own.json", []) or []}
+        site["own"] = [{**j, "pick": own[j["id"]]} for j in site.get("own", []) if j["id"] in own]
         site["contacts"] = switches.contacts()
         site["people"] = people_for(d, site["top15"]) if switches.contacts() else {}
         check_requirements(d, site)
@@ -304,6 +308,10 @@ def set_cv(slug, job_id, off):
         path = d / "data" / "top15.json"
         top = read_json(path, []) or []
         t = next((t for t in top if t["id"] == job_id), None)
+        if not t:  # a job they added themselves
+            path = own_jobs.path(d)
+            top = read_json(path, []) or []
+            t = next((o["pick"] for o in top if o["pick"]["id"] == job_id), None)
         if not t or not t.get("tailoring"):
             raise ValueError("That CV has no changes to undo.")
         if off is not None:
@@ -316,7 +324,8 @@ def set_cv(slug, job_id, off):
             from radar import llm, steps
 
             llm.DATA_DIR = d / "data"
-            job = next((j for j in (read_json(d / "site" / "jobs.json", {}) or {}).get("jobs", []) if j.get("id") == job_id), {})
+            site = read_json(d / "site" / "jobs.json", {}) or {}
+            job = next((j for j in [*site.get("jobs", []), *site.get("own", [])] if j.get("id") == job_id), {})
             try:
                 steps.explain_changes(d, t, job.get("desc") or "")
             except llm.LLMError as e:  # the CV and its changes still show, just without the missing reasons
@@ -327,7 +336,7 @@ def set_cv(slug, job_id, off):
             path.write_bytes(before)  # what is saved must match the CV on disk
             raise ValueError("Couldn't print the CV again. Close it if it's open in another program, then try again.")
         sync_site(d)
-        return next(t for t in read_json(path) if t["id"] == job_id)
+        return next(t for t in (o.get("pick", o) for o in read_json(path)) if t["id"] == job_id)
 
 
 CV_FILES = ("cv.pdf", "data/cv_base.json", "data/profile.json")
@@ -403,16 +412,18 @@ def progress(slug):
     }
 
 
-def show_more(slug):
-    """Add the next roles of the last search to the results page. Raises ValueError with a message for the person."""
+def one_step(slug, *args, text=None, failed):
+    """Run `python -m radar ...` for this person and wait for it. Nothing else may change their results meanwhile.
+    Raises ValueError with a message for the person: the step's own when it exits with 3, else `failed`."""
     with LOCK:
         if running(slug):
-            raise ValueError("A search is running. Try again when it finishes.")
+            raise ValueError("Something else is running. Try again when it finishes.")
         MORE.add(slug)
     try:
         p = subprocess.run(
-            [sys.executable, "-m", "radar", "more", slug],
+            [sys.executable, "-m", "radar", *args],
             cwd=ROOT,
+            input=text or "",
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -420,13 +431,38 @@ def show_more(slug):
             timeout=240,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
+        if p.returncode == 3:
+            raise ValueError(p.stdout.strip().splitlines()[-1])
         if p.returncode:
             print(p.stdout[-1500:], p.stderr[-1500:], file=sys.stderr)
-            raise ValueError("Couldn't load more roles. Try again in a minute.")
+            raise ValueError(failed)
     except subprocess.TimeoutExpired:
         raise ValueError("That took too long. Try again in a minute.") from None
     finally:
         MORE.discard(slug)
+
+
+def show_more(slug):
+    """Add the next roles of the last search to the results page."""
+    one_step(slug, "more", slug, failed="Couldn't load more roles. Try again in a minute.")
+
+
+def own_job(slug, a):
+    """Add a job from the ad's text, or take one off the list. Returns the person's own jobs as the page shows them."""
+    d = pdir(slug)
+    if "remove" in a:
+        if running(slug):
+            raise ValueError("Something else is running. Try again when it finishes.")
+        with CV_LOCK, SITE_LOCK:
+            own_jobs.remove(d, str(a["remove"]))
+            site = read_json(d / "site" / "jobs.json", {}) or {}
+            site["own"] = [j for j in site.get("own", []) if j["id"] != a["remove"]]
+            save_site(d / "site" / "jobs.json", site)
+    else:
+        a = own_jobs.clean(a)  # what can be put right is said at once, before anything is spent
+        fields = [f"--{k}={a[k]}" for k in own_jobs.FIELDS if a[k]]
+        one_step(slug, "add", slug, *fields, text=a["text"], failed="Couldn't add this job. Try again in a minute.")
+    return (read_json(d / "site" / "jobs.json", {}) or {}).get("own", [])
 
 
 def for_plan(site):
@@ -682,13 +718,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "More roles are part of the full plan."}, 403)
                 show_more(m[1])
                 return self.send_json({"ok": True})
+            m = re.fullmatch(r"/api/own/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m:
+                if m[1] == "example" or not (pdir(m[1]) / "site" / "jobs.json").exists():
+                    return self.send_json({"error": "These results aren't here any more."}, 404)
+                if not self.is_json(n):
+                    return self.send_json({"error": "expected JSON"}, 400)
+                a = json.loads(body or b"{}")
+                if not isinstance(a, dict):
+                    return self.send_json({"error": "expected a job"}, 400)
+                return self.send_json({"own": own_job(m[1], a)})
             m = re.fullmatch(r"/api/(answers|rerun|retry)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if not m or not pdir(m.group(2)).exists():
                 return self.send_json({"error": "not found"}, 404)
             action, slug = m.groups()
             d = pdir(slug)
             if slug in MORE:
-                return self.send_json({"error": "More roles are being added. Try again in a minute."}, 409)
+                return self.send_json({"error": "Your list is being added to. Try again in a minute."}, 409)
             if action == "answers":
                 a = json.loads(body or b"{}")
                 if not isinstance(a, dict):

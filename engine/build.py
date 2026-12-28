@@ -4,6 +4,7 @@
   python build.py --person <slug> --shortlist    -> data/shortlist.json     top 10 per bucket (one list per bucket in profile.json) for research
   python build.py --person <slug>                -> site/jobs.json          the best jobs, at least 50 when there are that many, with top15
   python build.py --person <slug> --more         -> the same page with data/shown.json's number of jobs, keeping the search's date
+  python build.py --person <slug> --own          -> the same page with the jobs the person added (data/own.json) scored again
 
 Agent-maintained inputs (all optional):
   data/companies.json  {name: {type, note, domain?}}
@@ -24,7 +25,8 @@ import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
 from common import DATA, SHARED, SITE, profile  # noqa: E402
-from common import load as _load
+from common import load as _load  # noqa: E402
+from common import save as _save  # noqa: E402
 from match import CRITERIA, FX, STAGE_TABLE, SYMBOL, clamp, combine, prefs, role_score, role_stems, weights  # noqa: E402
 
 P = profile()
@@ -415,6 +417,11 @@ def must_haves(j):
     }
 
 
+def row(j, companies, growth):
+    sc, cat, ctype, why, remote, hybrid, yrs, sal, m = score(j, companies, growth)
+    return dict(sc=sc, m=m, cat=cat, ctype=ctype, why=why, remote=remote, hybrid=hybrid, yrs=yrs, sal=sal, j=j, bucket=bucket_of(j, remote, hybrid))
+
+
 def scored_jobs():
     raw = load("raw.json", None)
     companies, growth = load("companies.json", {}), load("growth.json", {})
@@ -426,10 +433,48 @@ def scored_jobs():
         if key in dupes:
             continue
         dupes.add(key)
-        sc, cat, ctype, why, remote, hybrid, yrs, sal, m = score(j, companies, growth)
-        rows.append(dict(sc=sc, m=m, cat=cat, ctype=ctype, why=why, remote=remote, hybrid=hybrid, yrs=yrs, sal=sal, j=j, bucket=bucket_of(j, remote, hybrid)))
+        rows.append(row(j, companies, growth))
     rows.sort(key=lambda r: -r["sc"])
     return raw, companies, rows
+
+
+def entry(r, companies):
+    """One job as the results page shows it."""
+    j, sal = r["j"], r["j"].get("salary")
+    return {
+        "id": str(j.get("job_id") or j.get("url")),
+        "title": j.get("title"),
+        "company": j.get("company"),
+        "location": j.get("location"),
+        "region": j.get("region"),
+        "bucket": r["bucket"],
+        "url": j.get("url"),
+        "posted": j.get("posted_on"),
+        "source": j.get("source", "linkedin"),
+        "ats": j.get("ats"),
+        "category": r["cat"],
+        "ctype": r["ctype"],
+        "note": (companies.get(j.get("company") or "") or {}).get("note", ""),
+        "score": r["sc"],
+        "match": r["m"],
+        "why": r["why"][:6],
+        "remote": r["remote"],
+        "hybrid": r["hybrid"],
+        "years": r["yrs"],
+        "seniority": j.get("seniority"),
+        "industry": j.get("industries"),
+        "salary": None if sal in (None, "None", "") else sal,
+        "salary_eur_k": r["sal"],
+        "desc": re.sub(r"\s+", " ", j.get("description") or "")[:900],
+    }
+
+
+def own_jobs():
+    """The jobs the person added themselves (radar/own_jobs.py), scored like the others. All are shown, however low the score."""
+    own, companies, growth = load("own.json", []), load("companies.json", {}), load("growth.json", {})
+    out = [{**entry(row(o["job"], companies, growth), companies), "pick": o["pick"]} for o in own]
+    requirements.attach(out, [o["job"] for o in own], FACTS)
+    return out
 
 
 def load_site():
@@ -437,6 +482,12 @@ def load_site():
 
 
 def main():
+    if "--own" in sys.argv:
+        site = load_site()
+        site["own"] = own_jobs()
+        _save(SITE / "jobs.json", site, compact=True)
+        print(f"{len(site['own'])} jobs you added")
+        return
     raw, companies, rows = scored_jobs()
     if "--candidates" in sys.argv:
         todo = {}
@@ -496,40 +547,9 @@ def main():
     keep, per_co = shown_of(rows, {t["id"] for t in top15}, limit, more)
     out = []
     for r in keep:
-        j = r["j"]
-        jid = str(j.get("job_id") or j.get("url"))
+        jid = str(r["j"].get("job_id") or r["j"].get("url"))
         first = seen.setdefault(jid, today)
-        sal = j.get("salary")
-        out.append(
-            {
-                "id": jid,
-                "title": j.get("title"),
-                "company": j.get("company"),
-                "location": j.get("location"),
-                "region": j.get("region"),
-                "bucket": r["bucket"],
-                "url": j.get("url"),
-                "posted": j.get("posted_on"),
-                "source": j.get("source", "linkedin"),
-                "ats": j.get("ats"),
-                "category": r["cat"],
-                "ctype": r["ctype"],
-                "note": (companies.get(j.get("company") or "") or {}).get("note", ""),
-                "score": r["sc"],
-                "match": r["m"],
-                "why": r["why"][:6],
-                "remote": r["remote"],
-                "hybrid": r["hybrid"],
-                "years": r["yrs"],
-                "seniority": j.get("seniority"),
-                "industry": j.get("industries"),
-                "salary": None if sal in (None, "None", "") else sal,
-                "salary_eur_k": r["sal"],
-                "desc": re.sub(r"\s+", " ", j.get("description") or "")[:900],
-                "first_seen": first,
-                "is_new": first == today,
-            }
-        )
+        out.append({**entry(r, companies), "first_seen": first, "is_new": first == today})
     requirements.attach(out, raw["jobs"], FACTS)
     (DATA / "seen.json").write_text(json.dumps(seen, indent=0), encoding="utf-8")
     payload = {
@@ -552,6 +572,7 @@ def main():
         "matrix": {"criteria": [{"id": k, "label": l, "weight": WEIGHTS[k]} for k, l in CRITERIA], "priorities": PREF["priorities"]},
         "pool": {str(r["j"].get("job_id") or r["j"].get("url")): r["sc"] for r in rows if good(r)},
         "jobs": out,
+        "own": own_jobs(),
     }
     requirements.doors(payload, raw["jobs"], FACTS)
     (SITE / "jobs.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

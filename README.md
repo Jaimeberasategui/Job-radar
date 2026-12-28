@@ -18,6 +18,8 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
   with reply rates for tailored vs standard CVs;
 - control over your CV: see each change and why, undo any of them, use your own CV instead, or upload a newer one any time;
+- **any job you found yourself**: paste the ad's text and it gets a score, the reasons and your adapted CV too. Links aren't
+  opened and no job board is read. It stays on the page after a new search until you remove it;
 - your past searches: a new one replaces the page, but the earlier picks and their CVs stay, under "Your last searches".
 
 There is no hosted service. You run it yourself with your own accounts and keys, and your data stays in `people/<you>/`
@@ -122,6 +124,7 @@ python -m radar run alex                               # scan, score, pick 15, t
 python -m radar run alex --skip-scan                   # same, reusing the last scan
 python -m radar run alex --no-web                      # skip Firecrawl for this run
 python -m radar more alex                              # show more roles from the last search (free)
+python -m radar add alex ad.txt                        # score an ad you found and adapt the CV to it (one Claude call)
 python -m radar serve alex                             # open just the results page
 python -m radar outcomes alex                          # replies, interviews and offers so far
 ```
