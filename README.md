@@ -30,7 +30,7 @@ You pay the services directly. A typical search costs about **$0.45**:
 | Service | Used for | Typical cost per run |
 |---|---|---|
 | [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.40 |
-| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | about 2.5 million open jobs from 32 hiring systems employers use, such as Greenhouse, Workday, SmartRecruiters and SuccessFactors | free |
+| [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | about 3.4 million open jobs, 1.4 million of them in Europe: 33 hiring systems employers use, such as Greenhouse, Workday, SmartRecruiters and SuccessFactors, plus [EURES](https://eures.europa.eu), the EU's job portal | free |
 | [treg](https://treg.to) (optional) | company headcount growth | a few cents |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' job pages outside those systems | up to ~100 credits, plus Claude reading the pages |
 
@@ -197,6 +197,7 @@ anything looks off.
 | What | Source | Terms |
 |---|---|---|
 | Jobs | employers' own public job pages, found through Stapply's dataset | dataset CC0; pages are read a few at a time and a site that says "slow down" is left alone |
+| Jobs from [EURES](https://eures.europa.eu), the EU's job portal | the same dataset, text included; its website is never read by the app | © European Labour Authority, [reuse allowed with credit](https://eures.europa.eu/eures-legal-notice_en); the credit is on the results page |
 | Office addresses | the job ad itself | shown with a link to the ad |
 | Spanish addresses on the map | [CartoCiudad](https://www.cartociudad.es) (IGN/CNIG) | CC BY 4.0 |
 | Cities | [GeoNames](https://www.geonames.org) | CC BY 4.0 |

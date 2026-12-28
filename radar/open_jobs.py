@@ -1,8 +1,9 @@
-"""The main job source, free: the jobs on employers' own hiring systems (Greenhouse, Lever, Workday, SuccessFactors, ...).
+"""The main job source, free: the jobs on employers' own hiring systems (Greenhouse, Lever, Workday, SuccessFactors, ...) and on
+EURES, the EU's job portal.
 
 Finding: DuckDB searches the copy on disk (radar/job_list.py) by title and place, so what someone searches for is never sent
 anywhere. Reading: the ad text comes from each chosen job's own public page; a page that is gone means the job is closed, so
-it is left out. The matches not read yet wait in data/waiting.json until the person asks for more.
+it is left out. For the sources in radar/list_text.py it comes from the dataset. The matches not read yet wait in data/waiting.json until the person asks for more.
 They join data/raw.json and are scored like every other job. Any failure here is printed and skipped.
 RADAR_OPEN_JOBS=0 turns it off.
 """
@@ -27,14 +28,14 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 import roles  # noqa: E402
-from places import ALSO, COUNTRY, COUNTRY_NAME, EU, clean_office, office_of  # noqa: E402
+from places import ALSO, AREA, COUNTRY, COUNTRY_NAME, EU, clean_office, office_of  # noqa: E402
 
-from . import job_list  # noqa: E402
+from . import job_list, list_text  # noqa: E402
 
 MAX_JOBS = 800  # ads read per search, shared between the person's places
 NEXT_JOBS = 300  # ads read each time they ask for more
 WAITING = 4000  # matches kept for that
-MOST = {"workday": 40, "oracle": 200, "successfactors": 200}  # per batch. Workday soon answers "too many requests"; what it allows is respected
+MOST = {"workday": 40, "oracle": 200, "successfactors": 200, "eures": 300}  # per batch. Workday soon answers "too many requests"; what it allows is respected
 PER_COMPANY = 4
 FEW = 150  # fewer matches than this: also look in the rest of the countries they chose
 LISTS = 90  # seconds for the daily copy of the lists (about 20 on a normal connection)
@@ -139,6 +140,7 @@ def places(P):
             countries = [code] if code else []
         whole_country = l["whole"] if "whole" in l else parts[0] in COUNTRY or countries == EU
         cities = [] if whole_country else sorted(next((set(a) for a in ALSO if parts[0] in a), {parts[0]}))
+        cities += sorted({AREA[c] for c in cities if c in AREA})
         if whole_country and not countries:
             continue
         out.append(
@@ -439,7 +441,7 @@ def choose(rows, n_places, first=MAX_JOBS):
         if not all(key) or key in seen:
             continue
         seen.add(key)
-        if per[co] >= PER_COMPANY or ats[r["ats"]] >= MOST.get(r["ats"], first):
+        if r.get("far") or per[co] >= PER_COMPANY or ats[r["ats"]] >= MOST.get(r["ats"], first):
             later.append(r)
             continue
         per[co] += 1
@@ -476,6 +478,13 @@ def nothing(error):
     return {"jobs": [], "matched": 0, "listed": 0, "waiting": [], "unread": {}, "seconds": 0, "errors": [error]}
 
 
+def split(order, n):
+    """(the first n to read now, the rest). An ad whose text is too far to fetch this time always waits."""
+    now = [r for r in order if not r.get("far")][:n]
+    taken = {r["url"] for r in now}
+    return now, [r for r in order if r["url"] not in taken]
+
+
 def _fetch(P):
     start = time.time()
     where = places(P)
@@ -493,22 +502,32 @@ def _fetch(P):
     for r in rows:
         w = where[r["place"]]
         r |= {"region": w["label"], "bucket": w["bucket"], "wider": w["wider"]}
-    order = choose(rows, len(where))
-    jobs, failed = read_jobs(order[:MAX_JOBS])
+    matched = len(rows)
+    rows, lost = list_text.plan(rows)
+    now, wait = split(choose(rows, len(where)), MAX_JOBS)
+    jobs, failed = read_jobs(now)
     return {
         "jobs": jobs,
-        "matched": len(rows),
+        "matched": matched,
         "listed": listed(files),
-        "waiting": order[MAX_JOBS : MAX_JOBS + WAITING],
+        "waiting": wait[:WAITING],
         "unread": failed,
         "seconds": round(time.time() - start, 1),
-        "errors": errors,
+        "errors": errors + lost,
     }
 
 
 def read_jobs(chosen):
     """(jobs in the form of data/raw.json, {system: ads that couldn't be read})."""
-    body, failed = read_all(chosen, time.time() + SECONDS)
+    until = time.time() + SECONDS
+    listed_text = [r for r in chosen if r["ats"] in list_text.SOURCES]
+    with ThreadPoolExecutor(max_workers=1) as side:  # beside the pages, not after them
+        texts = side.submit(list_text.texts, listed_text, until)
+        body, failed = read_all([r for r in chosen if r["ats"] not in list_text.SOURCES], until)
+        body = {**body, **texts.result()}
+    for r in listed_text:
+        if r["url"] not in body:
+            failed[r["ats"]] = failed.get(r["ats"], 0) + 1
     jobs = []
     for r in chosen:
         if len(text := text_of(body.get(r["url"]))) < 200:
@@ -569,10 +588,14 @@ def read_more(pdir):
     waiting, raw = load(pdir / "data" / "waiting.json", []), load(pdir / "data" / "raw.json")
     if not waiting or not raw:
         return 0
-    order = choose(waiting, 1 + max(r["place"] for r in waiting), NEXT_JOBS)
-    jobs, failed = read_jobs(order[:NEXT_JOBS])
+    places_n = 1 + max(r["place"] for r in waiting)
+    waiting, lost = list_text.plan(waiting)
+    now, wait = split(choose(waiting, places_n, NEXT_JOBS), NEXT_JOBS)
+    jobs, failed = read_jobs(now)
     added = add_new(raw, jobs)
     save(pdir / "data" / "raw.json", raw)
-    save(pdir / "data" / "waiting.json", order[NEXT_JOBS:])
-    print(f"  {added} more jobs read, {sum(failed.values())} couldn't be, {len(order[NEXT_JOBS:])} left")
+    save(pdir / "data" / "waiting.json", wait)
+    print(f"  {added} more jobs read, {sum(failed.values())} couldn't be, {len(wait)} left")
+    for e in lost:
+        print(f"  ! {e}")
     return added

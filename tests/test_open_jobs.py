@@ -174,6 +174,80 @@ class Reading(unittest.TestCase):
         self.assertEqual(O.salary_text(row("u", "x", salary_min=35000, salary_max=45000, salary_currency="EUR")), "35,000 EUR - 45,000 EUR per year")
 
 
+class DatasetText(unittest.TestCase):
+    """EURES and Bizneo: the text comes from the dataset, a few blocks at a time. A small local file stands in for it."""
+
+    def setUp(self):
+        import duckdb
+
+        self.dir = Path(tempfile.mkdtemp())
+        f = (self.dir / "eures.parquet").as_posix()
+        # 3 blocks of 2048 ads
+        sql = "SELECT 'https://e/' || i AS url, 'Ad text ' || i AS description, 'T' || (i // 2) AS title, CASE WHEN i % 4 > 1 THEN 'Co' END AS company"
+        duckdb.connect().execute(f"COPY ({sql}, 'X' AS location, NULL::VARCHAR AS posted_at FROM range(6144) t(i)) TO '{f}' (ROW_GROUP_SIZE 2048)")
+        for p in (
+            mock.patch.object(O.job_list, "BASE", (self.dir / "{}.parquet").as_posix()),
+            mock.patch.object(O.job_list, "connect", duckdb.connect),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def ads(self, *numbers, **k):
+        return [row(f"https://e/{i}", f"Analyst {i}", f"Co {i}", ats="eures", **k) for i in numbers]
+
+    def test_the_text_belongs_to_the_ad(self):
+        rows, errors = O.list_text.plan(self.ads(5, 2100, 6000))
+        self.assertEqual(([r["block"] for r in rows], errors), ([0, 1, 2], []))
+        self.assertEqual(O.list_text.texts(rows, time.time() + 20), {f"https://e/{i}": f"Ad text {i}" for i in (5, 2100, 6000)})
+
+    def test_a_replaced_file_never_gives_an_ad_someone_elses_text(self):
+        rows, _ = O.list_text.plan(self.ads(5))
+        rows[0]["row"] += 1
+        self.assertEqual(O.list_text.texts(rows, time.time() + 20), {})
+
+    def test_an_ad_that_left_the_list_is_closed(self):
+        rows, _ = O.list_text.plan([*self.ads(5, 99999), row("https://a.co/1", "Clerk")])
+        self.assertEqual([r["url"] for r in rows], ["https://e/5", "https://a.co/1"])
+
+    def test_far_ads_wait_and_none_is_lost(self):
+        with mock.patch.object(O.list_text, "BLOCKS", 1):
+            rows, _ = O.list_text.plan(self.ads(1, 2, 2100, 6000))
+            now, wait = O.split(O.choose(rows, 1), 800)
+            self.assertEqual(sorted(r["url"] for r in now), ["https://e/1", "https://e/2"])
+            again, _ = O.list_text.plan(wait)
+            self.assertEqual((len(wait), len(O.split(O.choose(again, 1), 800)[0])), (2, 1))
+
+    def test_every_place_gets_a_block(self):
+        rows = [{"place": 0, "block": b} for b in (1, 1, 2, 2, 3)] + [{"place": 1, "block": 9}]
+        self.assertEqual(O.list_text.best_blocks(rows, 2), {1, 9})
+
+    def test_when_the_dataset_is_down_the_other_sources_go_on(self):
+        with mock.patch.object(O.list_text, "locate", side_effect=OSError("down")):
+            rows, errors = O.list_text.plan([*self.ads(5), row("https://a.co/1", "Clerk")])
+        self.assertEqual(([r["url"] for r in rows], len(errors)), (["https://a.co/1"], 1))
+
+    def test_ads_without_an_employer_and_repeats_are_not_kept(self):
+        import duckdb
+
+        with (
+            mock.patch.object(O.job_list, "FOLDER", self.dir / "copy"),
+            mock.patch.object(O.job_list, "COLUMNS", "url, title, company, location, posted_at"),
+        ):
+            (self.dir / "copy").mkdir()
+            O.job_list.copy("eures", time.time() + 20)
+            got = duckdb.connect().execute(f"SELECT count(*), count(company) FROM '{O.job_list.path_of('eures').as_posix()}'").fetchall()
+        self.assertEqual(got, [(1536, 1536)])
+
+    def test_a_city_also_matches_the_area_eures_gives(self):
+        who = {**P, "locations": [{"label": "Lyon", "linkedin": "Lyon, France", "queries": "core", "bucket": "europe", "country": "FR"}]}
+        rows = [
+            ("lyon", "Data Analyst", "Rhône, Auvergne-Rhône-Alpes, France", "FR", False),
+            ("annecy", "Data Analyst", "Haute-Savoie, Auvergne-Rhône-Alpes, France", "FR", False),
+            ("marseille", "Data Analyst", "Bouches-du-Rhône, Provence-Alpes-Côte d’Azur, France", "FR", False),
+        ]
+        self.assertEqual([r["url"] for r in O.titles(who, O.places(who), [job_file(rows)])], ["lyon"])
+
+
 class Joining(unittest.TestCase):
     def test_a_job_linkedin_already_gave_is_not_added_twice(self):
         d = Path(tempfile.mkdtemp())

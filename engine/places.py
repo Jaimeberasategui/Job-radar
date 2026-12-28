@@ -37,6 +37,32 @@ COUNTRY = {norm(n): c for c, n, *_ in COUNTRIES}
 COUNTRY_NAME = {c: n for c, n, *_ in COUNTRIES} | {"NL": "Netherlands"}
 CURRENCY = {c: cur for c, _, _, cur in COUNTRIES}
 # the same city in the languages employers write it in (accents are ignored when matching)
+# EURES gives the area of a job, not its city: the words it uses for the area around each of these cities (no accents).
+AREA = {
+    "lyon": "rhone auvergne",
+    "marseille": "bouches du rhone",
+    "toulouse": "haute garonne",
+    "bordeaux": "gironde",
+    "lille": "nord hauts de france",
+    "nantes": "loire atlantique",
+    "strasbourg": "bas rhin",
+    "montpellier": "herault",
+    "nice": "alpes maritimes",
+    "rennes": "ille et vilaine",
+    "grenoble": "isere",
+    "goteborg": "vastra gotalands",
+    "gothenburg": "vastra gotalands",
+    "malmo": "skane lan",
+    "warsaw": "mazowieckie",
+    "krakow": "małopolskie",
+    "wroclaw": "dolnoslaskie",
+    "poznan": "wielkopolskie",
+    "katowice": "slaskie",
+    "copenhagen": "hovedstaden",
+    "brno": "jihomoravsky",
+    "tampere": "pirkanmaa",
+    "turku": "varsinais suomi",
+}
 ALSO = [
     ("vienna", "wien"),
     ("munich", "munchen", "muenchen"),

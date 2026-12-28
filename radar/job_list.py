@@ -1,6 +1,7 @@
-"""The list of open jobs every search looks in, copied once a day to shared/jobs/ (about 80 MB) and then read from disk.
+"""The list of open jobs every search looks in, copied once a day to shared/jobs/ (about 150 MB) and then read from disk.
 
-What it is: the title, employer, place, date and pay of every job on employers' own hiring systems. Dataset by Stapply, CC0:
+What it is: the title, employer, place, date and pay of every job on employers' own hiring systems and on EURES, the EU's job
+portal. Dataset by Stapply, CC0:
 https://github.com/kalil0321/ats-scrapers. One copy serves every search and every person, so a search starts at once, "find
 more" costs nothing, and what someone searches for never leaves this machine.
 A source that can't be reached keeps its last copy for up to a week.
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "shared" / "jobs"
 BASE = "https://storage.stapply.ai/jobs/v1/{}/jobs.parquet"
 # Hiring systems and employers' own sites whose ads can be read. Left out on purpose: job boards (they have their own terms) and
-# public employment services (each country has its own rules for reuse).
+# public employment services (each country has its own rules for reuse). The exception is EURES: its legal notice allows reuse when
+# the European Labour Authority is named as the source, which the results page and the landing page do.
 SOURCES = [
     "greenhouse",
     "lever",
@@ -39,6 +41,7 @@ SOURCES = [
     "pinpoint",
     "rexx",
     "homerun",
+    "bizneo",
     "jobvite",
     "concludis",
     "dvinci",
@@ -50,8 +53,15 @@ SOURCES = [
     "oracle",
     "successfactors",
     "workday",
+    "eures",
 ]  # the biggest last
 COLUMNS = "url, title, company, location, country_iso, is_remote, posted_at, salary_min, salary_max, salary_currency, salary_period, employment_type"
+# What to keep of a source, when it isn't everything: EURES has ads that hide the employer, which can't be looked into, and the
+# same ad several times.
+ONLY = {
+    "eures": "AND trim(coalesce(company, '')) <> '' "
+    "QUALIFY row_number() OVER (PARTITION BY lower(title), lower(company), location ORDER BY posted_at DESC, url) = 1"
+}
 KEEP_DAYS = 60  # older ads are mostly forgotten ones; the ones without a date are kept, their page says if they are still open
 FRESH = 20 * 3600  # seconds before a copy is replaced
 STALE = 7 * 86400  # seconds before a copy that couldn't be replaced is no longer used
@@ -88,7 +98,7 @@ def copy(source, deadline):
     stop.start()
     try:
         c.execute(f"""COPY (SELECT {COLUMNS} FROM '{BASE.format(source)}'
-                            WHERE posted_at IS NULL OR posted_at >= CAST(current_date - {KEEP_DAYS} AS VARCHAR))
+                            WHERE (posted_at IS NULL OR posted_at >= CAST(current_date - {KEEP_DAYS} AS VARCHAR)) {ONLY.get(source, "")})
                       TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)""")
         os.replace(tmp, path_of(source))
     finally:

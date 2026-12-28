@@ -511,6 +511,7 @@ def main():
                 "url": j.get("url"),
                 "posted": j.get("posted_on"),
                 "source": j.get("source", "linkedin"),
+                "ats": j.get("ats"),
                 "category": r["cat"],
                 "ctype": r["ctype"],
                 "note": (companies.get(j.get("company") or "") or {}).get("note", ""),
