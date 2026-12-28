@@ -1,9 +1,9 @@
 """Ad texts that come from the daily dataset itself instead of the ad's own page.
 
-EURES (the EU's job portal) asks robots to wait ten seconds between pages, and Bizneo's pages don't hold the text. The dataset
-has both. It is one big file per source, cut into blocks (about 8 MB of text each in EURES), and a block is the least that can
-be downloaded. So plan() finds which blocks hold a search's ads and marks the ones outside the best few as "far": they wait
-until the person asks for more, when plan() chooses again.
+EURES (the EU's job portal) asks robots to wait ten seconds between pages, and Workday soon answers "too many
+requests", and many hiring systems don't write the text in their pages. The dataset has it. It is one big file per source, cut into blocks (often 8 MB of text), and a block is the least that
+can be downloaded. So plan() finds which blocks hold a search's ads, takes the best ones that fit in BUDGET and marks the rest
+as "far": they wait until the person asks for more, when plan() chooses again.
 """
 
 import bisect
@@ -14,8 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import job_list
 
-SOURCES = {"eures", "bizneo"}
-BLOCKS = 12  # blocks of one source read per search
+SOURCES = set(job_list.FROM_LIST)
+BUDGET = 130  # MB of text downloaded per search, all sources together
 LOOKUP = 25  # seconds to find where the ads are
 
 
@@ -33,58 +33,76 @@ def _run(c, sql, args, deadline):
 
 
 def locate(source, urls, deadline):
-    """{url: (block, row)} in today's file. Looked up each time, because the file is replaced every day."""
+    """{url: (block, row, MB of that block)} in today's file. Looked up each time, because the file is replaced every day."""
     c = job_list.connect()
     try:
-        sizes = _run(c, f"SELECT DISTINCT row_group_id, row_group_num_rows FROM parquet_metadata('{job_list.BASE.format(source)}') ORDER BY 1", [], deadline)
+        sizes = _run(
+            c,
+            f"""SELECT row_group_id, any_value(row_group_num_rows), sum(total_compressed_size) / 1e6
+                FROM parquet_metadata('{job_list.BASE.format(source)}') WHERE path_in_schema = 'description' GROUP BY 1 ORDER BY 1""",
+            [],
+            deadline,
+        )
         starts, n = [], 0
-        for _, size in sizes:
+        for _, size, _ in sizes:
             starts.append(n)
             n += size
         rows = _run(c, f"SELECT url, file_row_number FROM {_file(source)} WHERE url IN (SELECT unnest($1))", [list(urls)], deadline)
-        return {u: (bisect.bisect_right(starts, i) - 1, i) for u, i in rows}
+        out = {}
+        for u, i in rows:
+            b = bisect.bisect_right(starts, i) - 1
+            out[u] = (b, i, sizes[b][2])
+        return out
     finally:
         c.close()
 
 
-def best_blocks(rows, limit):
-    """The blocks to read: each place in turn gets the one with most of its ads, exact titles counting more than broad ones."""
-    worth = defaultdict(lambda: defaultdict(int))
+def best_blocks(rows, budget):
+    """The (source, block) pairs to read: each place in turn gets the one with most of its ads per MB, exact titles counting more
+    than broad ones, until the budget is spent. The first one is always read."""
+    worth, size = defaultdict(lambda: defaultdict(int)), {}
     for r in rows:
-        worth[r["place"]][r["block"]] += 1 if r.get("tier") else 5
-    queues = [[b for b, _ in sorted(blocks.items(), key=lambda x: (-x[1], x[0]))] for _, blocks in sorted(worth.items())]
-    out = []
-    while len(out) < limit and any(queues):
+        key = (r["ats"], r["block"])
+        size[key] = r["mb"]
+        worth[r["place"]][key] += 1 if r.get("tier") else 5
+    queues = [sorted(w, key=lambda k: (-w[k] / (size[k] + 0.5), k)) for _, w in sorted(worth.items())]
+    out, spent = set(), 0.0
+    while any(queues):
         for q in queues:
-            while q and q[0] in out:
-                q.pop(0)
-            if q and len(out) < limit:
-                out.append(q.pop(0))
-    return set(out)
+            while q:
+                k = q.pop(0)
+                if k not in out and (not out or spent + size[k] <= budget):
+                    out.add(k)
+                    spent += size[k]
+                    break
+    return out
 
 
 def plan(rows, deadline=None):
-    """Mark where each of these ads' text is ("block", "row") and which ones have to wait ("far"). Returns (rows, errors); ads
-    that are no longer in today's file have closed and are left out."""
+    """Mark where each of these ads' text is ("block", "row", "mb") and which ones have to wait ("far"). Returns (rows, errors);
+    ads that are no longer in today's file have closed and are left out."""
     until = min(time.time() + LOOKUP, deadline or float("inf"))
-    gone, errors = set(), []
-    for source in sorted(SOURCES):
-        mine = [r for r in rows if r["ats"] == source]
-        if not mine:
-            continue
+    urls, errors, at = defaultdict(set), [], {}
+    for r in rows:
+        if r["ats"] in SOURCES:
+            urls[r["ats"]].add(r["url"])
+
+    def one(source):
         try:
-            at = locate(source, {r["url"] for r in mine}, until)
+            at.update({(source, u): p for u, p in locate(source, urls[source], until).items()})
         except Exception as e:  # noqa: BLE001  the other sources go on without it
             errors.append(f"{source}: {type(e).__name__}, left out")
-            at = {}
-        gone |= {r["url"] for r in mine if r["url"] not in at}
-        mine = [r for r in mine if r["url"] in at]
-        for r in mine:
-            r["block"], r["row"] = at[r["url"]]
-        near = best_blocks(mine, BLOCKS)
-        for r in mine:
-            r["far"] = r["block"] not in near
-    return [r for r in rows if r["url"] not in gone], errors
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(one, sorted(urls)))
+    rows = [r for r in rows if r["ats"] not in SOURCES or (r["ats"], r["url"]) in at]
+    mine = [r for r in rows if r["ats"] in SOURCES]
+    for r in mine:
+        r["block"], r["row"], r["mb"] = at[r["ats"], r["url"]]
+    near = best_blocks(mine, BUDGET)
+    for r in mine:
+        r["far"] = (r["ats"], r["block"]) not in near
+    return rows, errors
 
 
 def texts(rows, deadline):
@@ -112,7 +130,7 @@ def texts(rows, deadline):
             finally:
                 c.close()
 
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=6) as pool:
             list(pool.map(one, sorted(todo.items(), key=lambda t: -len(t[1]))))
     finally:
         base.close()

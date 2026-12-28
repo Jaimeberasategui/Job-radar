@@ -210,7 +210,7 @@ class DatasetText(unittest.TestCase):
         self.assertEqual([r["url"] for r in rows], ["https://e/5", "https://a.co/1"])
 
     def test_far_ads_wait_and_none_is_lost(self):
-        with mock.patch.object(O.list_text, "BLOCKS", 1):
+        with mock.patch.object(O.list_text, "BUDGET", 0):
             rows, _ = O.list_text.plan(self.ads(1, 2, 2100, 6000))
             now, wait = O.split(O.choose(rows, 1), 800)
             self.assertEqual(sorted(r["url"] for r in now), ["https://e/1", "https://e/2"])
@@ -218,8 +218,17 @@ class DatasetText(unittest.TestCase):
             self.assertEqual((len(wait), len(O.split(O.choose(again, 1), 800)[0])), (2, 1))
 
     def test_every_place_gets_a_block(self):
-        rows = [{"place": 0, "block": b} for b in (1, 1, 2, 2, 3)] + [{"place": 1, "block": 9}]
-        self.assertEqual(O.list_text.best_blocks(rows, 2), {1, 9})
+        rows = [{"place": 0, "ats": "eures", "block": b, "mb": 8} for b in (1, 1, 2, 2, 3)] + [{"place": 1, "ats": "adp", "block": 1, "mb": 8}]
+        self.assertEqual(O.list_text.best_blocks(rows, 16), {("eures", 1), ("adp", 1)})
+        self.assertEqual(len(O.list_text.best_blocks(rows, 0)), 1)
+
+    def test_every_source_name_survives_the_trip_through_its_file_name(self):
+        import duckdb
+
+        for s in O.job_list.SOURCES:
+            f = Path(tempfile.gettempdir()) / f"{s}.parquet"
+            self.assertEqual(duckdb.execute(r"SELECT regexp_extract($1, '([a-z0-9_]+)[.]parquet$', 1)", [f.as_posix()]).fetchall(), [(s,)])
+        self.assertEqual(len(set(O.job_list.SOURCES)), len(O.job_list.SOURCES))
 
     def test_when_the_dataset_is_down_the_other_sources_go_on(self):
         with mock.patch.object(O.list_text, "locate", side_effect=OSError("down")):

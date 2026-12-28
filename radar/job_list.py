@@ -1,4 +1,4 @@
-"""The list of open jobs every search looks in, copied once a day to shared/jobs/ (about 150 MB) and then read from disk.
+"""The list of open jobs every search looks in, copied once a day to shared/jobs/ (about 170 MB) and then read from disk.
 
 What it is: the title, employer, place, date and pay of every job on employers' own hiring systems and on EURES, the EU's job
 portal. Dataset by Stapply, CC0:
@@ -19,6 +19,61 @@ BASE = "https://storage.stapply.ai/jobs/v1/{}/jobs.parquet"
 # Hiring systems and employers' own sites whose ads can be read. Left out on purpose: job boards (they have their own terms) and
 # public employment services (each country has its own rules for reuse). The exception is EURES: its legal notice allows reuse when
 # the European Labour Authority is named as the source, which the results page and the landing page do.
+# These hold the ad's text in the dataset, and it is read from there (radar/list_text.py)
+FROM_LIST = [
+    "workday",
+    "eures",
+    "bizneo",
+    "manatal",
+    "paylocity",
+    "apploi",
+    "ukg",
+    "paycom",
+    "dayforce",
+    "adp",
+    "clearcompany",
+    "careerplug",
+    "applitrack",
+    "talentsoft",
+    "paradox",
+    "avature",
+    "paycor",
+    "taleo_enterprise",
+    "applicantpro",
+    "isolved_hire",
+    "zoho_recruit",
+    "cornerstone",
+    "coveto",
+    "amazon",
+    "hireology",
+    "hiringthing",
+    "brassring",
+    "pageup",
+    "betterteam",
+    "varbi",
+    "tesla",
+    "recruiterflow",
+    "crelate",
+    "catsone",
+    "peopleadmin",
+    "comeet",
+    "applicantstack",
+    "emply",
+    "tiktok",
+    "easycruit",
+    "reachmee",
+    "gusto",
+    "apple",
+    "google",
+    "meta",
+    "bytedance",
+    "onapply",
+    "hiretrue",
+    "gem",
+    "gr8people",
+    "traffit",
+    "jobscore",
+]
 SOURCES = [
     "greenhouse",
     "lever",
@@ -41,7 +96,6 @@ SOURCES = [
     "pinpoint",
     "rexx",
     "homerun",
-    "bizneo",
     "jobvite",
     "concludis",
     "dvinci",
@@ -52,8 +106,7 @@ SOURCES = [
     "uber",
     "oracle",
     "successfactors",
-    "workday",
-    "eures",
+    *FROM_LIST,
 ]  # the biggest last
 COLUMNS = "url, title, company, location, country_iso, is_remote, posted_at, salary_min, salary_max, salary_currency, salary_period, employment_type"
 # What to keep of a source, when it isn't everything: EURES has ads that hide the employer, which can't be looked into, and the

@@ -35,7 +35,7 @@ from . import job_list, list_text  # noqa: E402
 MAX_JOBS = 800  # ads read per search, shared between the person's places
 NEXT_JOBS = 300  # ads read each time they ask for more
 WAITING = 4000  # matches kept for that
-MOST = {"workday": 40, "oracle": 200, "successfactors": 200, "eures": 300}  # per batch. Workday soon answers "too many requests"; what it allows is respected
+MOST = {"oracle": 200, "successfactors": 200, "eures": 300}  # per batch, so one system can't fill it
 PER_COMPANY = 4
 FEW = 150  # fewer matches than this: also look in the rest of the countries they chose
 LISTS = 90  # seconds for the daily copy of the lists (about 20 on a normal connection)
@@ -240,7 +240,7 @@ def titles(P, where, files):
             f"""
             SELECT * FROM (SELECT *, CASE {tier} WHEN {title_sql([], broad)} THEN 1 END AS tier FROM (
                 SELECT *, CASE {spot} END AS place FROM (
-                    SELECT {job_list.COLUMNS}, regexp_extract(filename, '([a-z_]+)[.]parquet$', 1) AS ats,
+                    SELECT {job_list.COLUMNS}, regexp_extract(filename, '([a-z0-9_]+)[.]parquet$', 1) AS ats,
                            strip_accents(lower(title)) AS t, strip_accents(lower(coalesce(location, ''))) AS l
                     FROM read_parquet($1, filename=true) WHERE title IS NOT NULL AND company IS NOT NULL))
                 WHERE place IS NOT NULL {senior_sql(P)}) WHERE tier IS NOT NULL""",
