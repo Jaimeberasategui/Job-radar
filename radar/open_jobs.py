@@ -28,7 +28,7 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 import roles  # noqa: E402
-from places import ALSO, AREA, COUNTRY, COUNTRY_NAME, EU, clean_office, office_of  # noqa: E402
+from places import clean_office, fits, office_of, wanted  # noqa: E402
 
 from . import job_list, list_text  # noqa: E402
 
@@ -37,7 +37,6 @@ NEXT_JOBS = 300  # ads read each time they ask for more
 WAITING = 4000  # matches kept for that
 MOST = {"oracle": 200, "successfactors": 200, "eures": 300}  # per batch, so one system can't fill it
 PER_COMPANY = 4
-FEW = 150  # fewer matches than this: also look in the rest of the countries they chose
 LISTS = 90  # seconds for the daily copy of the lists (about 20 on a normal connection)
 SECONDS = 60  # then seconds for the ads themselves, never eaten up by slow lists; what arrived is kept
 OLD_DAYS = 120  # an ad whose own page says it is older than this is left out
@@ -128,43 +127,9 @@ def usable(c, rx):
 
 
 def places(P):
-    """[{label, bucket, cities, countries, remote, wider}] for each of the person's places."""
-    out = []
-    for l in P["locations"]:
-        parts = [plain(x).strip() for x in l["linkedin"].split(",")]
-        code = (l.get("country") or COUNTRY.get(parts[-1]) or "").upper()
-        remote = l.get("bucket") == "remote"
-        if "european union" in parts[0] or code == "EU" or parts[0] in ("europe", "european economic area"):
-            countries = EU
-        else:
-            countries = [code] if code else []
-        whole_country = l["whole"] if "whole" in l else parts[0] in COUNTRY or countries == EU
-        cities = [] if whole_country else sorted(next((set(a) for a in ALSO if parts[0] in a), {parts[0]}))
-        cities += sorted({AREA[c] for c in cities if c in AREA})
-        if whole_country and not countries:
-            continue
-        out.append(
-            {
-                "label": l["label"],
-                "bucket": l.get("bucket"),
-                "cities": cities,
-                "countries": countries,
-                "remote": remote,
-                "wider": False,
-                "phrases": phrases(P["queries_" + l.get("queries", "core")]),
-            }
-        )
-    return out
-
-
-def around(where):
-    """The rest of the countries of the cities they chose."""
-    out, seen = [], {c for w in where if not w["cities"] and not w["remote"] for c in w["countries"]}
-    for w in where:
-        if w["cities"] and w["countries"] and w["countries"][0] not in seen:
-            seen.add(w["countries"][0])
-            out.append({**w, "label": COUNTRY_NAME.get(w["countries"][0], w["label"]), "cities": [], "wider": True})
-    return out
+    """The person's places (engine/places.py) with the words of the searches for each."""
+    by = {l["label"]: l for l in P["locations"]}
+    return [{**w, "phrases": phrases(P["queries_" + by[w["label"]].get("queries", "core")])} for w in wanted(P)]
 
 
 def lit(s):
@@ -195,14 +160,16 @@ def senior_sql(P):
 
 def place_sql(p):
     conds = []
+    if p["remote"]:  # the rest of the rule is in engine/places.py
+        inside = f"country_iso IN ({', '.join(lit(c) for c in p['countries'])})"
+        wide = "((country_iso IS NULL OR country_iso = '') AND regexp_matches(l, '\\b(europe|european|eu|emea|worldwide|global|globally|anywhere)\\b'))"
+        return f"(({inside} OR {wide}) AND (is_remote OR regexp_matches(l || ' ' || t, '\\bremote\\b')))"
     if p["countries"]:
         # some sources leave the country out: then the city name has to do
         inside = f"country_iso IN ({', '.join(lit(c) for c in p['countries'])})"
         conds.append(f"({inside} OR country_iso IS NULL OR country_iso = '')" if p["cities"] else inside)
     if p["cities"]:
         conds.append(f"regexp_matches(l, {lit(word_rx(p['cities']))})")
-    if p["remote"]:
-        conds.append("(is_remote OR regexp_matches(l || ' ' || t, '\\bremote\\b'))")
     return "(" + " AND ".join(conds) + ")"
 
 
@@ -485,6 +452,10 @@ def split(order, n):
     return now, [r for r in order if r["url"] not in taken]
 
 
+def inside(w, r):
+    return fits(w, r["location"], r["country_iso"], bool(r["is_remote"] or re.search(r"\bremote\b", plain(f"{r['location']} {r['title']}"))))
+
+
 def _fetch(P):
     start = time.time()
     where = places(P)
@@ -494,14 +465,10 @@ def _fetch(P):
     files = job_list.files()
     if not files:
         return {**nothing("the list of open jobs couldn't be downloaded"), "errors": errors or ["no lists"]}
-    rows = titles(P, where, files)
-    if len(rows) < FEW and (more := around(where)):
-        known = {r["url"] for r in rows}
-        rows += [{**r, "place": r["place"] + len(where)} for r in titles(P, more, files) if r["url"] not in known]
-        where += more
+    rows = [r for r in titles(P, where, files) if inside(where[r["place"]], r)]
     for r in rows:
         w = where[r["place"]]
-        r |= {"region": w["label"], "bucket": w["bucket"], "wider": w["wider"]}
+        r |= {"region": w["label"], "bucket": w["bucket"]}
     matched = len(rows)
     rows, lost = list_text.plan(rows)
     now, wait = split(choose(rows, len(where)), MAX_JOBS)
@@ -543,7 +510,6 @@ def read_jobs(chosen):
                 "location": (r["location"] or "") + (" (remote)" if r["is_remote"] else ""),
                 "region": r["region"],
                 "bucket": r["bucket"],
-                "wider": r["wider"],
                 "posted_on": str(r["posted_at"] or "")[:10],
                 "salary": salary_text(r),
                 "employment_type": r["employment_type"],
@@ -587,6 +553,11 @@ def read_more(pdir):
 
     waiting, raw = load(pdir / "data" / "waiting.json", []), load(pdir / "data" / "raw.json")
     if not waiting or not raw:
+        return 0
+    where = places(load(pdir / "data" / "profile.json"))  # a list saved by an older version may hold other places
+    waiting = [r for r in waiting if any(inside(w, r) for w in where)]
+    if not waiting:
+        save(pdir / "data" / "waiting.json", [])
         return 0
     places_n = 1 + max(r["place"] for r in waiting)
     waiting, lost = list_text.plan(waiting)

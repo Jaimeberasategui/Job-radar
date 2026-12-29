@@ -96,7 +96,7 @@ class Titles(unittest.TestCase):
         rows = [("chef", "Chef de partie", "London", "GB", False), ("a", "Data Analyst", "London", "GB", False)]
         self.assertEqual({r["url"] for r in O.titles(who, O.places(who), [job_file(rows)])}, {"chef", "a"})
 
-    def test_few_matches_in_a_city_brings_in_the_rest_of_its_country(self):
+    def test_a_city_never_brings_in_the_rest_of_its_country(self):
         rows = [
             ("city", "Data Analyst", "London", "GB", False),
             ("country", "Data Analyst", "Leeds", "GB", False),
@@ -108,8 +108,8 @@ class Titles(unittest.TestCase):
             mock.patch.object(O, "read_all", side_effect=lambda rows, until: ({r["url"]: "What you do. " * 30 for r in rows}, {})),
         ):
             found = O._fetch(P | {"locations": P["locations"][:1]})
-        self.assertEqual([(j["url"], j["wider"]) for j in found["jobs"]], [("city", False)])  # the same company and title counts once
-        self.assertEqual((found["matched"], found["listed"]), (2, 3))
+        self.assertEqual([j["url"] for j in found["jobs"]], ["city"])
+        self.assertEqual((found["matched"], found["listed"]), (1, 3))
 
     def test_a_quote_in_a_place_cannot_break_the_query(self):
         self.assertEqual(O.lit("L'Aquila"), "'L''Aquila'")
@@ -292,8 +292,10 @@ class Joining(unittest.TestCase):
     def test_find_more_reads_the_next_ones_and_remembers_the_rest(self):
         d = Path(tempfile.mkdtemp())
         (d / "data").mkdir()
-        wait = [row(f"u{i}", "Data Analyst", f"Co {i}", region="London", bucket="home", wider=False, country_iso="GB") for i in range(5)]
+        wait = [row(f"u{i}", "Data Analyst", f"Co {i}", region="London", bucket="home", country_iso="GB") for i in range(5)]
+        wait.append(row("far", "Data Analyst", "Far", region="Remote EU", bucket="remote", location="Leeds", country_iso="GB"))  # from an older version
         (d / "data" / "waiting.json").write_text(json.dumps(wait), encoding="utf-8")
+        (d / "data" / "profile.json").write_text(json.dumps(P | {"locations": P["locations"][:1]}), encoding="utf-8")
         (d / "data" / "raw.json").write_text(json.dumps({"jobs": [{"title": "Data Analyst", "company": "Co 0"}]}), encoding="utf-8")
         with (
             mock.patch.object(O, "NEXT_JOBS", 3),

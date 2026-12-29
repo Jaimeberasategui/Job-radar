@@ -21,6 +21,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import places  # noqa: E402
 import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
@@ -34,6 +35,7 @@ SHOW = 100  # jobs on the page at first; "find more" adds to it
 PER_COMPANY, CLASSIFY_POOL = 3, 300
 SHORTLIST = 27  # read closely to choose the 15
 LOC = {l["label"]: l for l in P["locations"]}
+WANTED = places.wanted(P)
 PREF = prefs(P)
 WEIGHTS = weights(PREF)
 STEMS = role_stems(PREF["roles"])
@@ -422,12 +424,23 @@ def row(j, companies, growth):
     return dict(sc=sc, m=m, cat=cat, ctype=ctype, why=why, remote=remote, hybrid=hybrid, yrs=yrs, sal=sal, j=j, bucket=bucket_of(j, remote, hybrid))
 
 
+def in_places(j):
+    """Whether the job is in one of the places they chose. A search saved by an older version may hold others."""
+    loc = j.get("location") or ""
+    if not loc:
+        return j.get("region") in LOC
+    remote = LOC.get(j.get("region"), {}).get("bucket") == "remote" or j.get("bucket") == "remote"
+    remote = remote or bool(re.search(r"\bremot", f"{loc} {j.get('title') or ''}".lower()))
+    return any(places.fits(w, loc, j.get("country"), remote) for w in WANTED)
+
+
 def scored_jobs():
     raw = load("raw.json", None)
     companies, growth = load("companies.json", {}), load("growth.json", {})
     rows, dupes = [], set()
     if not switches.linkedin():  # an earlier search may still hold LinkedIn jobs: they are left out, not deleted
         raw["jobs"] = [j for j in raw["jobs"] if j.get("source", "linkedin") != "linkedin"]
+    raw["jobs"] = [{**j, "location": places.tidy(WANTED, j.get("location"))} for j in raw["jobs"] if in_places(j)]
     for j in raw["jobs"]:
         key = ((j.get("title") or "").lower().strip(), (j.get("company") or "").lower().strip())
         if key in dupes:
@@ -541,7 +554,9 @@ def main():
         return
 
     seen, today = load("seen.json", {}), date.today().isoformat()
-    top15 = load("top15.json", [])
+    here = {str(r["j"].get("job_id") or r["j"].get("url")) for r in rows}
+    top15 = [t for t in load("top15.json", []) if t["id"] in here]
+    waiting = [w for w in load("waiting.json", []) if in_places({**w, "country": w.get("country_iso")})]
     more = "--more" in sys.argv
     limit = max(SHOW, int(load("shown.json", {}).get("limit") or 0)) if more else SHOW
     keep, per_co = shown_of(rows, {t["id"] for t in top15}, limit, more)
@@ -560,7 +575,7 @@ def main():
         "scanned": len(raw["jobs"]),
         "matched": (raw.get("open") or {}).get("matched"),
         "listed": (raw.get("open") or {}).get("listed"),
-        "more": {"ready": sum(map(good, rows)) - len(keep), "unread": len(load("waiting.json", []))},
+        "more": {"ready": sum(map(good, rows)) - len(keep), "unread": len(waiting)},
         "web": raw.get("web"),
         "picks": load("picks.json", []),
         "top15": top15,

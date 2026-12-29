@@ -408,12 +408,14 @@ def search_places(P, a):
             }
         )
     if mode != "office":
-        areas = dict.fromkeys("EU" if l["country"] in places.EU else l["country"] for l in out)
+        areas = dict.fromkeys(l["country"] for l in out)
         remote = [
             {
-                "label": "Remote EU" if c == "EU" else f"Remote {places.COUNTRY_NAME.get(c, c)}",
+                "label": f"Remote {places.COUNTRY_NAME.get(c, c)}",
                 "whole": True,
-                "linkedin": "European Union" if c == "EU" else places.COUNTRY_NAME.get(c, c),
+                # the cities they chose there: a remote job tied to another city doesn't count. None when they chose the country
+                "cities": [] if any(l.get("whole") for l in out if l["country"] == c) else [l["linkedin"] for l in out if l["country"] == c],
+                "linkedin": places.COUNTRY_NAME.get(c, c),
                 "queries": "core",
                 "suffix": " remote",
                 "bucket": "remote",

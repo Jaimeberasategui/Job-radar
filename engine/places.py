@@ -187,6 +187,101 @@ def near(a, b, km=60):
     return hypot(a["lat"] - b["lat"], (a["lon"] - b["lon"]) * cos(radians(b["lat"]))) * 111 < km
 
 
+# what a remote job may say besides where: anything else in its location ties it to some place
+LOOSE = set(
+    "remote remoto remota remotely fully full 100 poste a distance distancia teletrabajo teletravail telecommute virtual home homebased based office "
+    "work working from job jobs position role anywhere nationwide in any all the only of within or and eligible null location locations".split()
+)
+WIDE = set("europe european union eu emea eea worldwide world wide global globally international".split())
+ISO3 = {"gbr": "GB", "esp": "ES", "fra": "FR", "deu": "DE", "ita": "IT", "prt": "PT", "nld": "NL", "bel": "BE", "irl": "IE", "usa": "US", "che": "CH"}
+STREET = r"(?:rue|avenue|av|avenida|avda|calle|carrer|boulevard|bd|via|paseo|plaza|carretera|route)(?: d[aeiou]s?| del| la)*"
+NEARBY = 30  # km: a suburb counts as the city
+
+
+def wanted(P):
+    """[{label, bucket, remote, cities, countries, at, open}] for each of the person's places. `cities` are the names employers use
+    and `at` their points. `open` is True when any town in those countries will do, because they chose the whole country."""
+    office = [l for l in P["locations"] if l.get("bucket") != "remote"]
+    out = []
+    for l in P["locations"]:
+        parts = [norm(x) for x in l["linkedin"].split(",")]
+        code = (l.get("country") or COUNTRY.get(parts[-1]) or "").upper()
+        remote = l.get("bucket") == "remote"
+        europe = code == "EU" or parts[0] in ("european union", "europe", "european economic area")
+        countries = EU if europe else [code] if code else []
+        whole = l["whole"] if "whole" in l else parts[0] in COUNTRY or europe
+        if whole and not countries:
+            continue
+        chosen = [] if whole else [l["linkedin"]]
+        if remote and "cities" in l:
+            chosen, whole = l["cities"], not l["cities"]
+        elif remote and "locations_suggested" in P and office:  # answers saved before remote jobs were tied to the places chosen
+            home = [c for c in (country_of(o["linkedin"], o.get("country")) for o in office) if c in countries]
+            countries, whole = list(dict.fromkeys(home)) or countries, False
+        names = [next((set(a) for a in ALSO if n in a), {n}) for n in (norm(c.split(",")[0]) for c in chosen)]
+        cities_ = sorted({x for n in names for x in n})
+        cities_ += sorted({norm(AREA[c]) for c in cities_ if c in AREA})
+        at = [p for c in chosen if (p := city(c, countries[0] if len(countries) == 1 else None))]
+        out.append({"label": l["label"], "bucket": l.get("bucket"), "remote": remote, "cities": cities_, "countries": countries, "at": at, "open": whole})
+    return out
+
+
+def _names(loc, names):
+    """Whether the text names one of these cities, not a street called after it ("London Road, Manchester")."""
+    text = re.sub(rf"\b{STREET} (?:{'|'.join(map(re.escape, names))})\b", " ", norm(loc)) if names else ""
+    return any(re.search(rf"\b{re.escape(n)}\b(?! (?:road|rd|street|st|lane|way|avenue|plage)\b)", text) for n in names)
+
+
+def _countries_in(loc):
+    """(countries the text names, whether it names anything else that isn't just "remote" or "Europe")"""
+    found, other = set(), False
+    for p in parts_of(loc):
+        rest = " ".join(w for w in p.split() if w not in LOOSE and w not in WIDE)
+        code = NAMES.get(rest) or ISO3.get(rest) or (rest.upper() if rest.upper() in COUNTRY_NAME else "")
+        if code:
+            found.add(code)
+        elif rest:
+            other = True
+    return found, other
+
+
+def fits(w, loc, code=None, remote=False):
+    """Whether a job is really in this place. A remote job must name one of the cities, or nothing narrower than the country."""
+    if w["remote"] and not remote:
+        return False
+    code = (code or "").upper()
+    named, other = _countries_in(loc)
+    ok = set(w["countries"])
+    if code and ok and code not in ok and not (named & ok):
+        return False
+    if not code and named and ok and not (named & ok):
+        return False
+    if w["open"]:
+        return bool(code in ok or named & ok or w["remote"] and not other and set(norm(loc).split()) & WIDE)
+    if _names(loc, w["cities"]):
+        return True
+    town = city(loc, code)
+    if town and any(near(town, a, NEARBY) for a in w["at"]):
+        return True
+    return w["remote"] and not other and bool(code in ok or named & ok or set(norm(loc).split()) & WIDE)
+
+
+def tidy(found, loc):
+    """A list of offices with theirs first: "Leeds; London; Bristol" -> "London (and 2 other places)"."""
+    parts = [p.strip() for p in re.split(r"\s*[;|]\s*|\s+/\s+", loc or "") if p.strip()]
+    names = [c for w in found for c in w["cities"]]
+    if len(parts) == 1:  # "Bilbao, Granada, Madrid & Valencia", but not "Madrid, Spain"
+        towns = [t for p in re.split(r",|&| - ", parts[0]) if (t := p.strip()) and (_names(t, names) or norm(t) in cities())]
+        if sum(not _names(t, names) for t in towns) >= 2:
+            parts = towns
+    mine = [p for p in parts if _names(p, names)]
+    if len(parts) < 2 or not mine or len(mine) == len(parts):
+        return loc
+    left = len(parts) - len(mine)
+    tail = " (remote)" if loc.endswith("(remote)") and not mine[-1].endswith("(remote)") else ""
+    return f"{'; '.join(mine)} (and {left} other place{'s' if left > 1 else ''}){tail}"
+
+
 def number(v):
     try:
         return float(v)

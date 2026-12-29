@@ -69,7 +69,7 @@ def area_of(P, location):
     for w, l in zip_places(P, places(P)):
         if w["remote"]:
             continue
-        if w["cities"]:
+        if not w["open"]:
             here = geo.city(l["linkedin"], w["countries"][0] if w["countries"] else None)
             same = not country or not w["countries"] or country in w["countries"]
             if same and any(f" {c} " in re.sub(r"[^\w]+", " ", words) for c in w["cities"]) or at and here and geo.near(at, here):
