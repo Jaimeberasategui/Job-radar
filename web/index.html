@@ -91,9 +91,10 @@ h3{font-weight:800;font-size:18px;line-height:1.25;margin:0}
 .fit3{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;border:1px solid var(--edge);color:var(--ink);white-space:nowrap}
 .fit3.strong{background:var(--sky);border-color:var(--sky);color:#000}.fit3.stretch{color:var(--mute);border-style:dashed}
 .doors{list-style:none;margin:28px 0 0;padding:0}
-.doors li{display:grid;grid-template-columns:minmax(130px,220px) minmax(0,1fr) 176px;gap:8px 24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--rule)}
+.doors li{display:grid;grid-template-columns:minmax(150px,250px) minmax(0,1fr) 176px;gap:8px 24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--rule)}
 .doors .btn{justify-self:end}.doors b{font-size:18px;overflow-wrap:anywhere}.doors p{margin:0 0 8px;color:var(--mute);font-size:15px}.doors p strong{color:var(--ink)}
-.dbar{display:block;height:8px;border-radius:4px;background:var(--land);overflow:hidden}.dbar i{display:block;height:100%;width:var(--w);border-radius:4px;background:var(--sky)}
+.doors li>div:first-child small{display:block;color:var(--mute);font-size:14px}.doors .say q{color:var(--ink)}.doors p:last-child{margin:0}
+.cert{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:4px 0 0;font-size:15px;color:var(--mute)}.cert span{border:1px solid var(--sky);color:var(--sky);border-radius:12px;padding:1px 10px;font-size:13px;font-weight:700}.cert a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:600}
 @media(max-width:640px){.doors li{grid-template-columns:minmax(0,1fr)}.doors .btn{justify-self:start}}
 .legend{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:78vh;overflow:auto}
 .legend .big{font-size:34px;font-weight:800;line-height:1}
@@ -457,8 +458,8 @@ function renderHeader(){
   $("#headline").textContent=P.looking_for||"Roles that fit your CV";
   const R=data.preferences||{},STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",established:"Established companies",public:"Public sector and non-profits",any:"Any employer"},
     PRI=Object.fromEntries((data.matrix?.criteria||[]).map(c=>[c.id,c.label]));
-  const GOAL={growth:"Career growth",long_term:"A long-term job",income:"An income soon",balance:"Work-life balance",first_job:"A first full-time job",switch:"A career change"};
-  const want=[["Looking for",GOAL[R.goal]],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label],
+  const GOAL={growth:"Career growth",salary:"A better salary",long_term:"A long-term job",income:"An income soon",balance:"Work-life balance",first_job:"A first full-time job",switch:"A career change"};
+  const want=[["Looking for",(R.goals||[R.goal]).map(g=>GOAL[g]).filter(Boolean).join(", ")],["Where",P.places_label],["Level",P.level],["Languages",P.languages_label],
     ["Company type",STG[R.stage]],["Minimum pay",R.salary_min_k?`${(()=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:R.currency||"EUR",maximumFractionDigits:0,notation:"compact"}).format(R.salary_min_k*1000)}catch(e){return (R.currency||"EUR")+" "+R.salary_min_k+"k"}})()} a year`:(data.preferences?"No minimum":"")],
     ["Matters most",(R.priorities||[]).map(k=>PRI[k]).join(", ")]].filter(x=>x[1]);
   $("#want").innerHTML=want.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
@@ -620,11 +621,12 @@ function legendHTML(P,extra,note){
 const FIT={strong:["Strong match","Your CV shows most of what this ad asks for."],good:["Good match","Your CV shows at least half of what this ad asks for."],stretch:["Stretch","This ad asks for several things your CV doesn't show, or for a language, degree or experience you don't have on it."]};
 const fitChip=j=>{const f=FIT[j&&j.reqs&&j.reqs.fit];return (f?`<span class="fit3 ${esc(j.reqs.fit)}" title="${f[1]}">${f[0]}</span>`:"")+(j&&j.far?` <span class="far" title="This ad asks for clearly more experience than your CV shows, so it is never one of the best picks in a new search.">Asks ${esc(j.years)}+ years</span>`:"")};
 let DOOR=null;
+// a free certificate for a skill: checked on the provider's own site, and always said to be free, not to be worth more than it is
+const certHTML=c=>c&&/^https:\/\//.test(c.url||"")?`<p class="cert"><span>Free ${esc(c.gives)}</span><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a> ${esc(c.by)}${c.note?`, ${esc(c.note)}`:""}</p>`:"";
 function renderDoors(){
   const D=data.doors||[],N=data.doors_of||0;$("#doSec").hidden=!D.length;if(!D.length)return;
-  const max=Math.max(...D.map(d=>d.asked));
-  $("#doLede").textContent=`Must-haves your CV doesn't show, counted across all ${N} roles found for you whose ads could be checked, including those not listed here. If you already have one of these, add it to your CV: only what's written there counts.`;
-  $("#doors").innerHTML=D.map((d,i)=>`<li><b>${esc(d.label)}</b><div><p>Asked for in <strong>${d.asked} role${d.asked===1?"":"s"}</strong>${d.last?`. In <strong>${d.last}</strong> it's the only must-have you're missing.`:"."}</p><span class="dbar"><i style="--w:${Math.round(d.asked/max*100)}%"></i></span></div>${d.jobs.length?`<button type="button" class="btn" data-door="${i}">Show ${d.jobs.length===1?"the one listed":`the ${d.jobs.length} listed`}</button>`:"<span></span>"}</li>`).join("");
+  $("#doLede").textContent=`Must-haves your CV doesn't show, counted across all ${N} roles found for you whose ads could be checked, including those not listed here. If you already have one of these, add it to your CV: only what's written there counts. Certificates and badges shown are free from their providers; we checked in December 2026.`;
+  $("#doors").innerHTML=D.map((d,i)=>`<li><div><b>${esc(d.label)}</b>${d.area&&d.area!==d.label?`<small>${esc(d.area)}</small>`:""}</div><div><p>Asked for in <strong>${d.asked} role${d.asked===1?"":"s"}</strong>${d.last?`. In <strong>${d.last}</strong> it's the only must-have you're missing.`:"."}</p>${d.say?`<p class="say">One ad says: <q>${esc(d.say.text)}</q> ${esc(d.say.company)}</p>`:""}${certHTML(d.cert)}</div>${d.jobs.length?`<button type="button" class="btn" data-door="${i}">Show ${d.jobs.length===1?"the one listed":`the ${d.jobs.length} listed`}</button>`:"<span></span>"}</li>`).join("");
 }
 $("#doors").onclick=e=>{const b=e.target.closest("[data-door]");if(!b)return;DOOR=data.doors[+b.dataset.door];SHOWN=20;SAVED=false;F.cats=[];F.ctype="all";F.q="";$("#q").value="";$("#ctype").value="all";if(/^#(all|saved)$/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);renderList();$("#listSec").scrollIntoView()};
 
@@ -700,7 +702,7 @@ const RQ={met:"On your CV",close:"Close",missing:"Not on your CV",unclear:"Check
 function reqHTML(j){const r=j&&j.reqs;if(!r)return "";
   if(!r.items.length)return `<p class="cvnote">${r.status==="no_text"?"This ad's full text wasn't available, so its requirements aren't checked.":"No requirements we can check in this ad."}</p>`;
   const list=(t,must)=>{const L=r.items.filter(i=>i.must===must).sort((a,b)=>RQO.indexOf(a.status)-RQO.indexOf(b.status));
-    return L.length?`<h4>${t}</h4><ul>${L.map(i=>`<li class="${esc(i.status)}"><span><b>${esc(i.label)}</b><em>${RQ[i.status]||""}</em></span><q>${esc(i.ask)}</q></li>`).join("")}</ul>`:""};
+    return L.length?`<h4>${t}</h4><ul>${L.map(i=>`<li class="${esc(i.status)}"><span><b>${esc(i.label)}</b><em>${RQ[i.status]||""}</em></span><q>${esc(i.ask)}</q>${certHTML(i.cert)}</li>`).join("")}</ul>`:""};
   return `<details class="req"><summary>${r.status==="ok"?`Your CV covers ${r.met} of ${r.total} must-haves`:"See the few requirements we could check"}</summary>${list("Must-haves",true)}${list("Nice to have",false)}<p>Checks skills, languages, degree and years of experience. Soft skills and unusual requirements aren't checked, so read the ad too. This isn't your chance of being hired.</p></details>`}
 function roleHTML(j){const t=j.top,tr=track[j.id]||{},real=j.source!=="firecrawl";
   return `<article class="role${t?" top":""}" data-id="${esc(j.id)}">${t?`<span class="tag" style="justify-self:start">#${esc(t.rank)} ${esc(BUCK.find(b=>b[0]===t.bucket)?.[1]||"")} pick</span>`:""}

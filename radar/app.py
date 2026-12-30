@@ -38,7 +38,7 @@ MAX_CV = 10 * 1024 * 1024
 LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
-VERSION = 6  # raise when web/ needs something new from this file: the page then asks for a restart
+VERSION = 7  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
 TOGETHER = [
@@ -208,7 +208,7 @@ def running(slug):
 SITE_LOCK = threading.Lock()
 
 
-REQS = 4  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
+REQS = 5  # raise when engine/requirements.py reads ads differently: saved results are then checked again when the app starts
 
 
 def check_requirements(d, site):
@@ -378,6 +378,23 @@ def setup_status():
     }
 
 
+# what the search has just found, in the person's words: (what `radar run` prints, what the page says)
+FOUND = [
+    (r"^\s+(\d+) open jobs fit the roles and places, reading the best (\d+)", "{0} open jobs fit your roles and places. Reading the best {1}."),
+    (r"^\s+(\d+) pages found, reading them", "Reading {0} job pages from employers' own sites."),
+    (r"^\s+(\d+) jobs added from employers' hiring systems", "{0} jobs read. Comparing them with your CV next."),
+    (r"^(\d+) companies to classify", "Looking up {0} employers you haven't seen before."),
+]
+
+
+def detail(lines):
+    for line in reversed(lines):
+        for rx, say in FOUND:
+            if m := re.search(rx, line):
+                return say.format(*(f"{int(x):,}" for x in m.groups()))
+    return ""
+
+
 def progress(slug):
     j = JOBS.get(slug)
     lines = j["lines"] if j else []
@@ -402,13 +419,17 @@ def progress(slug):
     steps = [l for _, l in STEPS if l not in skip]
     done = [l for l in done if l in steps]
     now = [] if finished else [STEPS[i][1] for i in seen if i not in over and STEPS[i][1] in steps]
+    going = bool(j and j["proc"] and j["proc"].poll() is None)
+    if j and going and j["kind"] == "run" and not now:  # between two steps, or before the first: it is getting the next one ready
+        now = [l for l in steps if l not in done][:1]
     return {
         "done": done,
         "current": now[-1] if now else None,
         "now": now,
         "steps": steps,
         "seconds": round(time.time() - j["started"]) if j else 0,
-        "running": bool(j and j["proc"] and j["proc"].poll() is None),
+        "detail": detail(lines) if going else "",
+        "running": going,
     }
 
 
@@ -739,6 +760,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 a = json.loads(body or b"{}")
                 if not isinstance(a, dict):
                     raise ValueError("expected answers")
+                if not [r for r in a.get("roles") or [] if str(r).strip()]:
+                    raise ValueError("Choose at least one role.")  # never searched for on their behalf
                 (d / "data" / "answers.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
                 reading = slug in JOBS and JOBS[slug]["kind"] == "init" and JOBS[slug]["proc"].poll() is None
                 st = set_state(slug, answered=True, **({} if reading else {"read": (d / "data" / "profile.json").exists()}))

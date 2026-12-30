@@ -88,14 +88,18 @@ label.f{display:grid;gap:8px;font-weight:600;font-size:15px}
 .then legend{font-weight:600;font-size:15px;padding:0;margin-bottom:10px}
 /* running */
 .meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:32px 0 12px}
-.meter i{display:block;height:100%;width:0;background:var(--pink);border-radius:3px;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.meter i{position:relative;overflow:hidden;display:block;height:100%;width:0;background:var(--pink);border-radius:3px;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.meter.on i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .75),transparent);animation:sweep 1.6s linear infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.meter.on i::after{animation:none;content:none}}
 .count{display:flex;justify-content:space-between;gap:16px;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
 .steps{list-style:none;padding:0;margin:0}
 .steps li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line);color:var(--mute)}
 .steps li:first-child{border-top:0}
 .steps li::before{content:"";width:10px;height:10px;margin:auto;border-radius:50%;border:2px solid var(--edge)}
 .steps li.done::before{content:"✓";width:auto;height:auto;border:0;color:var(--ok);font-weight:800}
-.steps li.now{color:var(--ink);font-weight:600}.steps li.now::before{display:none}
+.steps small{display:block;margin-top:2px;color:var(--mute);font-size:15px;font-weight:400;line-height:1.4;font-variant-numeric:tabular-nums}
+.steps li.now{color:var(--ink);font-weight:600;align-items:start}.steps li.now .spin{margin-top:3px}.steps li.now::before{display:none}
 .spin{width:16px;height:16px;margin:auto;border-radius:50%;border:2px solid var(--sky);border-right-color:transparent;animation:sp .8s linear infinite;display:inline-block}
 .pill .spin{width:13px;height:13px;margin:0}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -152,14 +156,15 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
   <ol class="qbar" id="qbar" aria-label="Questions"></ol>
   <p class="kick"><span id="qKick"></span><span class="pill" id="readPill" role="status"><span class="spin"></span> Reading your CV</span></p>
 
-  <section class="q" data-t="Goal"><h2 tabindex="-1">What are you looking for right now?</h2><p class="h">It changes how roles are ranked for you.</p>
+  <section class="q" data-t="Goal"><h2 tabindex="-1">What are you looking for right now?</h2><p class="h">Pick up to three. They change how roles are ranked for you.</p>
     <div class="body"><div class="opts" id="goal">
-      <label class="opt"><input type="radio" name="goal" value="growth">Career growth<small>A step up, at a company that is growing</small></label>
-      <label class="opt"><input type="radio" name="goal" value="long_term">A long-term job<small>Stable, no short contracts</small></label>
-      <label class="opt"><input type="radio" name="goal" value="income">An income soon<small>Roles your CV already fits, and pay</small></label>
-      <label class="opt"><input type="radio" name="goal" value="balance">Work-life balance<small>Location and remote days count more</small></label>
-      <label class="opt"><input type="radio" name="goal" value="first_job">My first full-time job<small>Starting out after studies</small></label>
-      <label class="opt"><input type="radio" name="goal" value="switch">A career change<small>The role counts more than past experience</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="growth">Career growth<small>A step up, at a company that is growing</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="salary">A better salary<small>Pay counts more, when the ad gives it</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="long_term">A long-term job<small>Stable, no short contracts</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="income">An income soon<small>Roles your CV already fits, to start sooner</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="balance">Work-life balance<small>Location and remote days count more</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="first_job">My first full-time job<small>Starting out after studies</small></label>
+      <label class="opt"><input type="checkbox" name="goal" value="switch">A career change<small>The role counts more than past experience</small></label>
     </div></div></section>
 
   <section class="q" data-t="Today" hidden><h2 tabindex="-1">Where are you today?</h2><p class="h">So the picks are roles you can really take. Skip any you'd rather not answer.</p>
@@ -182,10 +187,11 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
       <button type="button" class="chip" data-k="6+" aria-pressed="false">Over 6 months</button>
     </div></div></div></section>
 
-  <section class="q" data-t="Roles" hidden><h2 tabindex="-1">Which roles do you want?</h2><p class="h">Search for any job title, or start from one of these fields. Up to eight.</p>
+  <section class="q" data-t="Roles" hidden><h2 tabindex="-1">Which roles do you want?</h2><p class="h">Only the roles you choose here are searched. Up to eight.</p>
     <div class="body">
       <div class="find"><input type="text" id="roleIn" role="combobox" aria-label="Search for a role" aria-expanded="false" aria-controls="roleL" aria-autocomplete="list" autocomplete="off" placeholder="Search for a role, e.g. nurse, data analyst, chef" maxlength="60"><ul id="roleL" role="listbox" aria-label="Roles" hidden></ul></div>
       <div class="chips" id="roles" role="group" aria-label="Roles you chose"></div>
+      <div class="grp" id="lastRolesW" hidden><h3>From your last search</h3><div class="chips" id="lastRoles"></div></div>
       <div class="grp" id="classicW"><h3>Common fields</h3><div class="chips" id="classic"></div></div>
       <div class="grp" id="cvRolesW"><h3>Ideas from your CV</h3><div class="chips" id="cvRoles"></div></div></div></section>
 
@@ -267,7 +273,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const params=new URLSearchParams(location.search);
 let slug=params.get("p"),file=null,S=null,timer=null,editing=params.has("edit"),renewing=params.has("cv");
-let ROLES=[],PLACES=[],CLASSIC=[],CVR=[],CVP=[];
+let ROLES=[],PLACES=[],CLASSIC=[],CVR=[],LASTR=[],CVP=[];
 const views=["vIntro","vCv","vQ","vRun"];
 let view="";
 const show=v=>{if(view===v)return;view=v;for(const x of views)$("#"+x).hidden=x!==v;$("#mine").hidden=v==="vIntro";window.scrollTo(0,0)};
@@ -311,23 +317,28 @@ drop2.onsubmit=async e=>{e.preventDefault();if(!file2)return;$("#up2").disabled=
     renewing=false;editing=false;S=d;history.replaceState(null,"","/start?p="+slug);render();poll()}
   catch(err){$("#upErr2").textContent=err.message;$("#up2").disabled=false}};
 
-fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=5))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
+fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=7))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
 
 /* ---------- questions ---------- */
 const QS=[...document.querySelectorAll("#vQ .q")];let step=0,far=0;
-function goQ(n,focus=true){step=Math.max(0,Math.min(QS.length-1,n));far=Math.max(far,step);const last=step===QS.length-1,edit=!!S?.answers;
+const goals=()=>[...document.querySelectorAll("input[name=goal]:checked")].map(b=>b.value);
+const NEED={Goal:"Pick at least one.",Roles:"Choose at least one role.",Places:"Choose at least one city or country."},missing=t=>t==="Goal"?!goals().length:t==="Roles"?!ROLES.length:t==="Places"?!PLACES.length:false;
+$("#goal").onchange=e=>{const over=goals().length>3;if(over)e.target.checked=false;$("#qErr").textContent=over?"Pick up to three. Clear one first.":""};
+function goQ(n,focus=true){step=Math.max(0,Math.min(QS.length-1,n));far=Math.max(far,step);const last=step===QS.length-1;
   QS.forEach((q,i)=>q.hidden=i!==step);
-  $("#qbar").innerHTML=QS.map((q,i)=>`<li class="${i<=far?"done":""}"><button type="button" data-q="${i}"${i===step?' aria-current="step"':""}><span>${q.dataset.t}</span></button></li>`).join("");
+  $("#qbar").innerHTML=QS.map((q,i)=>`<li class="${i<=far?"done":""}"><button type="button" data-q="${i}"${i>far?" disabled":""}${i===step?' aria-current="step"':""}><span>${q.dataset.t}</span></button></li>`).join("");
   $("#qKick").textContent=last?"Last details":`Question ${step+1} of ${QS.length-1}`;
-  $("#back").hidden=!step;$("#next").hidden=last;$("#go").hidden=!last&&!edit;$("#next").classList.toggle("go",!edit);
+  $("#back").hidden=!step;$("#next").hidden=last;$("#go").hidden=!last;
   $("#qErr").textContent="";if(focus){QS[step].querySelector("h2").focus({preventScroll:true});window.scrollTo(0,0)}}
-$("#qbar").onclick=e=>{const b=e.target.closest("[data-q]");if(b)goQ(+b.dataset.q)};
-$("#back").onclick=()=>goQ(step-1);$("#next").onclick=()=>goQ(step+1);
+$("#qbar").onclick=e=>{const b=e.target.closest("[data-q]");if(b&&ok(+b.dataset.q))goQ(+b.dataset.q)};
+const ok=to=>{const t=QS[step].dataset.t,no=to>step&&missing(t);$("#qErr").textContent=no?NEED[t]:"";return !no};
+$("#back").onclick=()=>goQ(step-1);$("#next").onclick=()=>{if(ok(step+1))goQ(step+1)};
 const chip=(k,label,on,x)=>`<button type="button" class="chip${x?" x":""}" data-k="${esc(k)}" aria-pressed="${on}"${x?` aria-label="Remove ${esc(k)}"`:""}>${esc(label)}</button>`;
 const low=x=>x.toLowerCase(),has=(L,k)=>L.some(x=>low(x)===low(k)),MOST=8;
 function drawRoles(){
-  $("#roles").innerHTML=ROLES.filter(r=>!has(CLASSIC,r)&&!has(CVR,r)).map(k=>chip(k,k,true,true)).join("");$("#roles").hidden=!$("#roles").innerHTML;
+  $("#roles").innerHTML=ROLES.filter(r=>!has(CLASSIC,r)&&!has(CVR,r)&&!has(LASTR,r)).map(k=>chip(k,k,true,true)).join("");$("#roles").hidden=!$("#roles").innerHTML;
   $("#classicW").hidden=!CLASSIC.length;$("#classic").innerHTML=CLASSIC.map(k=>chip(k,k,has(ROLES,k))).join("");
+  const L=LASTR.filter(r=>!has(CLASSIC,r)&&!has(CVR,r));$("#lastRolesW").hidden=!L.length;$("#lastRoles").innerHTML=L.map(k=>chip(k,k,has(ROLES,k))).join("");
   $("#cvRolesW").hidden=!CVR.length;$("#cvRoles").innerHTML=CVR.map(k=>chip(k,k,has(ROLES,k))).join("")}
 function drawPlaces(){
   $("#places").innerHTML=PLACES.map((k,i)=>`<span class="chips" style="gap:0"><button type="button" class="chip" style="border-radius:23px 0 0 23px" data-star="${esc(k)}" aria-pressed="true" aria-label="${esc(k)}${i?", make it the first choice":", first choice"}">${i?"":"★ "}${esc(k)}</button><button type="button" class="chip" style="border-radius:0 23px 23px 0;border-left:1px solid #0003;padding:0 14px" data-k="${esc(k)}" aria-pressed="true" aria-label="Remove ${esc(k)}">×</button></span>`).join("");
@@ -335,7 +346,7 @@ function drawPlaces(){
   const L=CVP.filter(k=>!has(PLACES,k));$("#cvPlacesW").hidden=!L.length;$("#cvPlaces").innerHTML=L.map(k=>chip(k,k,false)).join("")}
 const add=(L,k)=>{if(has(L,k))return true;if(L.length>=MOST){$("#qErr").textContent=`That's ${MOST}, the most one search can take. Remove one first.`;return false}L.push(k);$("#qErr").textContent="";return true};
 const flip=k=>{if(has(ROLES,k))ROLES=ROLES.filter(x=>low(x)!==low(k));else add(ROLES,k);drawRoles()};
-for(const id of ["roles","classic","cvRoles"])$("#"+id).onclick=e=>{const b=e.target.closest(".chip");if(b){const k=b.dataset.k;flip(k);refocus(id,k)}};
+for(const id of ["roles","lastRoles","classic","cvRoles"])$("#"+id).onclick=e=>{const b=e.target.closest(".chip");if(b){const k=b.dataset.k;flip(k);refocus(id,k)}};
 const refocus=(id,k)=>(document.querySelector(`#${id} [data-k="${CSS.escape(k)}"]`)||$(id.startsWith("cvP")||id==="places"?"#cityIn":"#roleIn")).focus({preventScroll:true});
 $("#places").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;
   if(b.dataset.star){PLACES=[b.dataset.star,...PLACES.filter(x=>x!==b.dataset.star)];drawPlaces();return $("#places").querySelector("[data-star]").focus({preventScroll:true})}
@@ -382,8 +393,9 @@ function fillFrom(s){ // ideas from the CV, never chosen for the person; then th
   if(P.currency&&P.currency!==CUR)setCurrency(P.currency);
   if(A&&!fillFrom.done){fillFrom.done=true;
     const full=x=>(s.places.find(p=>p.label===x)||{full:x}).full; // answers from before places were searched for keep only the city's name
-    ROLES=(A.roles||[]).slice(0,MOST);PLACES=[...new Set([...(A.places||[]),...(A.extra_cities||[])].map(full))].slice(0,MOST);drawRoles();drawPlaces();
-    for(const [k,v] of [["stage",A.stage],["level",A.level],["goal",A.goal],["mode",A.mode||(A.remote===false?"office":"any")]]){const el=document.querySelector(`input[name=${k}][value="${CSS.escape(v||"")}"]`);if(el)el.checked=true}
+    LASTR=(A.roles||[]).slice(0,MOST);PLACES=[...new Set([...(A.places||[]),...(A.extra_cities||[])].map(full))].slice(0,MOST);drawRoles();drawPlaces();
+    for(const [k,v] of [["stage",A.stage],["level",A.level],["mode",A.mode||(A.remote===false?"office":"any")]]){const el=document.querySelector(`input[name=${k}][value="${CSS.escape(v||"")}"]`);if(el)el.checked=true}
+    for(const b of document.querySelectorAll("input[name=goal]"))b.checked=(A.goals||[A.goal]).includes(b.value);
     for(const id of ONE)for(const b of $("#"+id).children)b.setAttribute("aria-pressed",String(b.dataset.k===A[id]));
     $("#pay").value=A.salary_min_k||0;$("#pay").oninput({target:$("#pay")});
     for(const b of $("#prio").children)b.setAttribute("aria-pressed",String((A.priorities||[]).includes(b.dataset.k)));
@@ -392,9 +404,8 @@ function fillFrom(s){ // ideas from the CV, never chosen for the person; then th
 }
 $("#go").onclick=async()=>{
   const stop=(t,m)=>{goQ(QS.findIndex(q=>q.dataset.t===t));$("#qErr").textContent=m},val=n=>document.querySelector(`input[name=${n}]:checked`)?.value||"";
-  if(!ROLES.length)return stop("Roles","Choose at least one role.");
-  if(!PLACES.length)return stop("Places","Choose at least one city or country.");
-  const a={goal:val("goal"),work:oneOf("work"),start:oneOf("start"),months:oneOf("months"),roles:ROLES,places:PLACES,mode:val("mode"),remote:val("mode")!=="office",stage:val("stage"),level:val("level"),
+  for(const t in NEED)if(missing(t))return stop(t,NEED[t]);
+  const a={goals:goals(),work:oneOf("work"),start:oneOf("start"),months:oneOf("months"),roles:ROLES,places:PLACES,mode:val("mode"),remote:val("mode")!=="office",stage:val("stage"),level:val("level"),
     salary_min_k:+$("#pay").value,priorities:[...$("#prio").querySelectorAll("[aria-pressed=true]")].map(b=>b.dataset.k),avoid:$("#avoid").value.trim(),
     contacts:$("#contacts").checked,web:$("#web").checked,reuse_scan:$("#reuse").checked};
   $("#go").disabled=true;
@@ -403,21 +414,28 @@ $("#go").onclick=async()=>{
   catch(err){$("#qErr").textContent=err.message}finally{$("#go").disabled=false}};
 
 /* ---------- running ---------- */
-const GOAL={growth:"Career growth",long_term:"A long-term job",income:"An income soon",balance:"Work-life balance",first_job:"A first full-time job",switch:"A career change"};
+const GOAL={growth:"Career growth",salary:"A better salary",long_term:"A long-term job",income:"An income soon",balance:"Work-life balance",first_job:"A first full-time job",switch:"A career change"};
 const STG={early:"Early-stage startups",scaleup:"Scale-ups",startups:"Startups and scale-ups",established:"Established companies",public:"Public sector and non-profits",any:"Any employer"};
 const jobsFound=s=>(s?.progress?.done||[]).some(l=>/match matrix/.test(l)); // the scan is complete, so a retry can reuse it
 const setHTML=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}}; // redrawn only when something changed, so spinners don't restart
+const clock=n=>n<60?`${n} s`:`${Math.floor(n/60)} min ${n%60} s`,since={}; // how long each step has been going, counted on this page
+let base=0,at=0;
+function tick(){if(view!=="vRun")return;const n=Date.now();for(const el of document.querySelectorAll("#steps [data-since]"))el.textContent=clock(Math.round((n-since[el.dataset.since])/1000));
+  if(base)$("#runT").textContent=clock(base+Math.round((n-at)/1000))}
+setInterval(tick,1000);
 function drawRun(s){const pr=s.progress,st=s.state||{},A=s.answers,READ="Reading your CV",reading=st.stage==="reading",err=st.stage==="error";
   const steps=st.answered&&(reading||!st.read)?[READ,...pr.steps]:reading||st.failed==="init"?[READ]:pr.steps;
   const now=reading?[READ]:pr.now||(pr.current?[pr.current]:[]),is=l=>pr.done.includes(l)?"done":!err&&now.includes(l)?"now":"todo";
   $("#runTitle").textContent=err?(st.failed==="init"?"Your CV couldn't be read":"The search stopped early"):reading&&!st.answered?READ:"Finding your matches";
   $("#runLede").textContent=err?(st.failed==="init"?"Try again, or export the PDF once more from Word or Google Docs and start with that one.":jobsFound(s)?"The jobs already found are kept, so trying again is quicker.":"Nothing was lost. Trying again starts the search over."):"Usually 5–10 minutes. Leave this tab open or come back later: your results open here when they're ready.";
-  setHTML($("#steps"),steps.map(l=>{const c=is(l);return `<li class="${c}">${c==="now"?'<span class="spin"></span>':""}<span>${esc(l)}</span></li>`}).join(""));
+  for(const l of now)since[l]??=Date.now();
+  const first=l=>l===steps.find(x=>is(x)==="now");
+  setHTML($("#steps"),steps.map(l=>{const c=is(l);return `<li class="${c}">${c==="now"?'<span class="spin"></span>':""}<span>${esc(l)}${c==="now"?`<small>${first(l)&&pr.detail?esc(pr.detail)+" ":""}<span data-since="${esc(l)}"></span></small>`:""}</span></li>`}).join(""));
   const d=steps.filter(l=>is(l)==="done").length,pct=Math.round(100*(d+.5*steps.filter(l=>is(l)==="now").length)/(steps.length||1));
-  $("#meter").setAttribute("aria-valuenow",pct);$("#meter").firstElementChild.style.width=pct+"%";
+  $("#meter").classList.toggle("on",!err);$("#meter").setAttribute("aria-valuenow",pct);$("#meter").firstElementChild.style.width=pct+"%";
   $("#runN").textContent=`${d} of ${steps.length} step${steps.length===1?"":"s"} done`;
-  const m=Math.floor((pr.seconds||0)/60);$("#runT").textContent=err||!pr.seconds?"":m?`${m} min so far`:"Just started";
-  const rec=!A?[]:[["Looking for",GOAL[A.goal]],["Can start",{now:"Right away","1":"Within a month","1-3":"In 1–3 months","3+":"In over 3 months"}[A.start]],["Roles",(A.roles||[]).join(", ")],["Where",[...(A.places||[]),...(A.extra_cities||[]),A.mode==="remote"?"remote only":A.remote!==false?"remote":""].filter(Boolean).join(" · ")],["Employer",STG[A.stage]],["Avoiding",A.avoid]].filter(x=>x[1]);
+  base=err?0:pr.seconds||0;at=Date.now();if(!base)$("#runT").textContent="";tick();
+  const rec=!A?[]:[["Looking for",(A.goals||[A.goal]).map(g=>GOAL[g]).filter(Boolean).join(", ")],["Can start",{now:"Right away","1":"Within a month","1-3":"In 1–3 months","3+":"In over 3 months"}[A.start]],["Roles",(A.roles||[]).join(", ")],["Where",[...(A.places||[]),...(A.extra_cities||[]),A.mode==="remote"?"remote only":A.remote!==false?"remote":""].filter(Boolean).join(" · ")],["Employer",STG[A.stage]],["Avoiding",A.avoid]].filter(x=>x[1]);
   $("#recap").hidden=!rec.length;setHTML($("#recap"),rec.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join(""));
   $("#runErr").hidden=!err;$("#runErrMsg").textContent=st.error||"";
 }
@@ -437,7 +455,7 @@ function render(){const st=S.state||{};
 async function poll(){clearTimeout(timer);
   try{const r=await fetch("/api/state/"+slug);if(r.status===404){history.replaceState(null,"","/start");show("vIntro");return}S=await r.json();render()}catch(e){console.warn(e)}
   const st=S?.state||{};if(st.stage==="error"||(st.stage==="done"))return; // finished: nothing left to wait for
-  timer=setTimeout(poll,2000);
+  timer=setTimeout(poll,1500);
 }
 if(slug&&renewing){$("#cvBack").href=`/p/${slug}/`;show("vCv")}else if(slug)poll();else show("vIntro");
 }

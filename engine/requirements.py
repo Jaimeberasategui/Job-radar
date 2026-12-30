@@ -13,6 +13,9 @@ compare(job, cv) returns {"status", "met", "total", "items": [...], "unchecked":
 """
 
 import re
+from collections import Counter
+
+import skills as known
 
 LANG_NAMES = {
     "en": "english|inglés|ingles|anglais|englisch|englischkenntnisse|inglese|inglês|engels",
@@ -355,6 +358,7 @@ def cv_facts(cv, profile):
     return {
         "readable": latin,
         "skills": skills,
+        "text": text,
         "languages": set(profile.get("languages") or []),
         "years": profile.get("years_experience") or 0,
         "degree": level,
@@ -744,38 +748,62 @@ def attach(site_jobs, raw_jobs, facts):
                     "must": i["must"],
                     "status": i["status"],
                     "ask": i["ask"] if len(i["ask"]) <= 260 else i["ask"][:257].rstrip() + "...",
+                    **({"cert": c} if i["status"] in ("missing", "close") and (c := known.certificate(i["label"], facts.get("text", ""))) else {}),
                 }
                 for i in r["items"]
             ],
         }
 
 
-def doors(site, raw_jobs, facts, most=6):
-    """The skills and languages that would open the most of these jobs: [{label, kind, asked, last, jobs}].
+def doors(site, raw_jobs, facts, most=6, each=2):
+    """The skills and languages that would open the most of these jobs, named as precisely as the ads do (engine/skills.py):
+    [{label, area, kind, asked, last, jobs, say, cert}].
     Counted over site["pool"] ({id: score}: every job found that suits the person, shown or not). Sets site["doors"].
-    asked: jobs that require it and your CV doesn't show it. last: jobs where it is the only must-have still missing."""
+    asked: jobs that ask for it and your CV doesn't show it. last: jobs where it is the only must-have still missing.
+    area: the wide skill it belongs to. say: one ad's own words. At most `each` come from the same area."""
     shown, found = {str(j["id"]) for j in site.get("jobs", [])}, {}
     pool = [{"id": i, "score": s} for i, s in (site.get("pool") or {str(j["id"]): j.get("score") for j in site.get("jobs", [])}).items()]
+    raw, cv = {job_key(j): j for j in raw_jobs}, facts.get("text", "")
     attach(pool, raw_jobs, facts)
     pool = [j for j in pool if j["reqs"]["total"] >= 3]
     for j in pool:
         gaps = [i for i in j["reqs"]["items"] if i["must"] and i["status"] == "missing"]
+        ad = raw.get(j["id"]) or {}
+        named: dict[str, tuple] = {}
         for i in gaps:
-            if i["kind"] not in ("skill", "language"):
-                continue  # years and degrees can't be learned for the next application
-            d = found.setdefault(i["label"], {"label": i["label"], "kind": i["kind"], "asked": 0, "last": 0, "jobs": []})
+            if i["kind"] == "language":
+                named[i["label"]] = (i, "", i["ask"])
+            elif i["kind"] == "skill":  # years and degrees can't be learned for the next application
+                lines = [i["ask"], *(line for line, must in requirement_lines(ad.get("description")) if must)]
+                for name, area, say in known.specifics(i["label"], ad.get("description"), lines, cv):
+                    named.setdefault(name, (i, area, say))
+        for name, (i, area, say) in named.items():
+            d = found.setdefault(name, {"label": name, "area": area, "of": i["label"], "kind": i["kind"], "asked": 0, "last": 0, "jobs": [], "says": []})
+            only = len(gaps) == 1 and len(named) == 1
             d["asked"] += 1
-            d["last"] += len(gaps) == 1
-            d["jobs"].append((len(gaps) != 1, -(j.get("score") or 0), j["id"]))
-    top = sorted((d for d in found.values() if d["asked"] >= 2), key=lambda d: (-d["last"], -d["asked"], d["label"]))[:most]
+            d["last"] += only
+            d["jobs"].append((not only, -(j.get("score") or 0), j["id"]))
+            d["says"].append((say, ad.get("company") or ""))
+    top, areas = [], Counter()
+    for d in sorted((d for d in found.values() if d["asked"] >= 2), key=lambda d: (-d["last"], -d["asked"], d["label"])):
+        if len(top) < most and (not d["area"] or areas[d["area"]] < each):
+            areas[d["area"]] += 1
+            top.append(d)
     for d in top:
+        says, of = d.pop("says"), d.pop("of")
         d["jobs"] = [i for *_, i in sorted(d["jobs"]) if i in shown]
+        good = sorted((s for s in says if 30 <= len(s[0]) <= 170 and s[0][0].isupper()), key=lambda s: abs(len(s[0]) - 90))
+        if good:
+            d["say"] = {"text": good[0][0], "company": good[0][1]}
+        if cert := known.certificate(d["area"] or of, cv, d["label"]):
+            d["cert"] = cert
+        if d["kind"] == "language" and (level := known.language_level([s for s, _ in says])):
+            d["label"] = f"{d['label']}, {level}"
     site["doors"], site["doors_of"] = top, len(pool)
 
 
 def main():
     import sys
-    from collections import Counter
 
     from common import DATA, load, profile
 

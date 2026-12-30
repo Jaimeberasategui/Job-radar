@@ -30,6 +30,7 @@ GOAL_BONUS: dict[str, dict[str, float]] = {
     "balance": {"place": 1},
     "first_job": {"role": 1},
     "switch": {"role": 1.5, "cv": -1},
+    "salary": {"pay": 1.5},
 }
 LONG_SEARCH = ("3-6", "6+")  # months looking: from here on, count more on roles where the CV already fits
 STOP = {
@@ -223,7 +224,7 @@ def prefs(P):
     return {
         "roles": p.get("roles") or P.get("role_labels", []),
         "stage": p.get("stage") if p.get("stage") in STAGE_TABLE else "any",
-        "goal": p.get("goal") if p.get("goal") in GOAL_BONUS else "",
+        "goals": [g for g in p.get("goals") or [p.get("goal")] if g in GOAL_BONUS],  # one "goal" in answers from before December 2026
         "looking_for_months": p.get("months") or "",
         "work": p.get("work") or "",
         "start": p.get("start") or "",
@@ -239,9 +240,10 @@ def weights(pr):
     w = dict(BASE_WEIGHT)
     for k in pr["priorities"]:
         w[k] += PRIORITY_BONUS
-    for k, x in GOAL_BONUS.get(pr.get("goal"), {}).items():
-        w[k] += x
-    if pr.get("looking_for_months") in LONG_SEARCH and pr.get("goal") != "switch":
+    bonus = [(k, x) for g in pr.get("goals", []) for k, x in GOAL_BONUS[g].items()]
+    for k in w:  # two goals that ask for the same thing don't count it twice
+        w[k] += max((x for c, x in bonus if c == k), key=abs, default=0)
+    if pr.get("looking_for_months") in LONG_SEARCH and "switch" not in pr.get("goals", []):
         w["cv"] += 1
     return w
 

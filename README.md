@@ -13,7 +13,8 @@ reworded and your bullets reordered for that role. Then it builds a page with:
 - your match matrix: every role scored on six criteria, weighted by what you said matters most, sortable;
 - every other role that fits, ranked: up to 100 at first, and **Find more roles** adds the next 50 for as long as there are any;
 - the companies hiring for you, on a street map: at the address in their own job ad, or marked as "city only";
-- the skills that would open more doors: the must-haves your CV lacks most often, and where one is the only gap;
+- the skills that would open more doors, named as precisely as the ads do ("cold calling", not "sales"), with a free
+  certificate or badge when there is one (`shared/certificates.json`): the must-haves your CV lacks most often, and where one is the only gap;
 - what each ad asks for next to your CV (skills, languages, degree, years), with the ad's own words;
 - a report per company, and a tracker for what you applied to and what came back (replies, interviews, offers),
   with reply rates for tailored vs standard CVs;

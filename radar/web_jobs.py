@@ -151,50 +151,63 @@ def fetch_pages(pdir):
                     u = clean_url(r["url"])
                     pages.setdefault(u, {"url": u, "title": r.get("title") or "", "markdown": r["markdown"], "queries": []})
                     pages[u]["queries"].append(q)
-    return queries, list(pages.values()), credits, errors
+    print(f"  {len(pages)} pages found, reading them")
+    rows = read_all(P, list(pages.values()), errors)
+    return queries, list(pages.values()), credits, errors, rows
+
+
+def read_all(P, pages, errors):
+    """What read_pages says about every page, in batches read at the same time. "page" counts over all of them."""
+    from .llm import LLMError
+
+    starts = range(0, len(pages), 40)
+    if not pages:
+        return []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = [pool.submit(read_pages, P, pages[i : i + 40]) for i in starts]
+    rows = []
+    for i, f in zip(starts, futures):
+        try:
+            rows += [{**r, "page": r["page"] + i} for r in f.result() if 0 <= r["page"] < min(40, len(pages) - i)]
+        except LLMError as e:
+            errors.append(str(e))
+    return rows
 
 
 def add_web_jobs(pdir, found=None):
     """Add the open jobs on those pages to data/raw.json. `found` is what fetch_pages returned, if it ran already."""
-    from .llm import LLMError, costs
+    from .llm import costs
     from .steps import load, save
 
-    queries, pages, credits, errors = found or fetch_pages(pdir)
-    P, raw = load(pdir / "data" / "profile.json"), load(pdir / "data" / "raw.json")
+    queries, pages, credits, errors, rows = found or fetch_pages(pdir)
+    raw = load(pdir / "data" / "raw.json")
     raw["jobs"] = [j for j in raw["jobs"] if j.get("source") != "web"]
     added = 0
     have = {((j.get("title") or "").lower().strip(), (j.get("company") or "").lower().strip()) for j in raw["jobs"]}
-    for i in range(0, len(pages), 40):
-        batch = pages[i : i + 40]
-        try:
-            rows = read_pages(P, batch)
-        except LLMError as e:
-            errors.append(str(e))
-            break
-        for r in rows:
-            key = (r["title"].lower().strip(), r["company"].lower().strip())
-            if not (0 <= r["page"] < len(batch) and r["open_job"] and r["place"] != "none" and all(key)) or key in have:
-                continue
-            have.add(key)
-            p = batch[r["page"]]
-            raw["jobs"].append(
-                {
-                    "job_id": "w" + hashlib.sha1(p["url"].encode(), usedforsecurity=False).hexdigest()[:12],
-                    "source": "web",
-                    "url": p["url"],
-                    "title": r["title"],
-                    "company": r["company"],
-                    "location": r["location"],
-                    "region": r["place"],
-                    "posted_on": r["posted_on"],
-                    "salary": r["salary"] or None,
-                    "seniority": None,
-                    "industries": None,
-                    "description": p["markdown"][:8000],
-                    "queries": p["queries"],
-                }
-            )
-            added += 1
+    for r in rows:
+        key = (r["title"].lower().strip(), r["company"].lower().strip())
+        if not (r["open_job"] and r["place"] != "none" and all(key)) or key in have:
+            continue
+        have.add(key)
+        p = pages[r["page"]]
+        raw["jobs"].append(
+            {
+                "job_id": "w" + hashlib.sha1(p["url"].encode(), usedforsecurity=False).hexdigest()[:12],
+                "source": "web",
+                "url": p["url"],
+                "title": r["title"],
+                "company": r["company"],
+                "location": r["location"],
+                "region": r["place"],
+                "posted_on": r["posted_on"],
+                "salary": r["salary"] or None,
+                "seniority": None,
+                "industries": None,
+                "description": p["markdown"][:8000],
+                "queries": p["queries"],
+            }
+        )
+        added += 1
     raw["web"] = {"searches": len(queries), "pages": len(pages), "added": added, "credits": credits}
     save(pdir / "data" / "raw.json", raw)
     costs.add(pdir / "data", "employers' pages (Firecrawl)", 0, credits=credits)

@@ -109,7 +109,9 @@ def phrases(queries):
     out = []
     for q in queries:
         words = set(re.findall(r"[^\W_]+", plain(q).replace("'s", "")))
-        need = words - LEVEL_WORDS or words
+        need = words - LEVEL_WORDS
+        if not {w[:5] for w in need} - roles.SHARED_WORDS:  # "Management trainee" is not every title with "management"
+            need = words
         if need and need not in out:
             out.append(need)
     return out
@@ -214,7 +216,11 @@ def titles(P, where, files):
             [[f.as_posix() for f in files]],
         )
         cols = [d[0] for d in cur.description]
-        return [{k: v for k, v in zip(cols, r) if k not in ("t", "l")} for r in cur.fetchall()]
+        rows = [{k: v for k, v in zip(cols, r) if k not in ("t", "l")} for r in cur.fetchall()]
+        # what SQL can't say: a wide rule hit by a shared word only, or a sales job nobody asked for
+        F = [f for f in P.get("role_families", []) if len(f) > 2]
+        wide = [f for f in F if f[2] == roles.FROM_CV]
+        return [r for r in rows if not roles.unasked(r["title"], F) and (r["tier"] == 0 or not wide or any(roles.belongs(r["title"], f) for f in wide))]
     finally:
         c.close()
 
@@ -472,6 +478,7 @@ def _fetch(P):
     matched = len(rows)
     rows, lost = list_text.plan(rows)
     now, wait = split(choose(rows, len(where)), MAX_JOBS)
+    print(f"  {matched} open jobs fit the roles and places, reading the best {len(now)}")
     jobs, failed = read_jobs(now)
     return {
         "jobs": jobs,

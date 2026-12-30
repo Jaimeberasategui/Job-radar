@@ -310,7 +310,9 @@ GOAL_LABEL = {
     "balance": "a better work-life balance",
     "first_job": "their first full-time job",
     "switch": "a change of career",
+    "salary": "a better salary",
 }
+MOST_GOALS = 3
 WORK_LABEL = {
     "working": "they have a job now, so a role should be a clear step up from it",
     "between": "they are between jobs, so weigh how soon a role could start and how realistic it is",
@@ -440,7 +442,7 @@ def search_roles(P, chosen):
     import roles
 
     fam = [f for r in chosen if (f := roles.family(r, P["role_families_suggested"]))]
-    from_cv = [q for q in P["queries_core_suggested"] if any(re.search(f[1], roles.plain(q)) for f in fam if f[2] == roles.FROM_CV)]
+    from_cv = [q for q in P["queries_core_suggested"] if any(roles.belongs(q, f) for f in fam if f[2] == roles.FROM_CV) and not roles.unasked(q, fam)]
     P["role_labels"], P["role_families"] = chosen, fam
     P["queries_core"] = list(dict.fromkeys([r.lower() for r in chosen] + from_cv))[:18]
     P["queries_hubs"] = P["queries_core"][:9]
@@ -464,7 +466,7 @@ def apply_answers(pdir, a):
     pay = int(pay) if isinstance(pay, (int, float)) and 0 < pay < 1e6 else 0
     P["preferences"] = {
         "roles": chosen or P.get("role_labels", []),
-        "goal": _one_of(a.get("goal"), GOAL_LABEL),
+        "goals": [g for g in _texts(a.get("goals") or [a.get("goal")], MOST_GOALS, 20) if g in GOAL_LABEL],
         "months": _one_of(a.get("months"), MONTHS_LABEL),
         "work": _one_of(a.get("work"), WORK_LABEL),
         "start": _one_of(a.get("start"), START_LABEL),
@@ -543,8 +545,9 @@ def preferences_text(P):
         f"Company type: {STAGE_LABEL.get(p['stage'], p['stage'])}.",
         f"Level: {LEVEL_LABEL.get(p['level'], 'whatever suits the CV')}.",
     ]
-    if p.get("goal"):
-        bits.append(f"They are looking for {GOAL_LABEL[p['goal']]}.")
+    goals = [GOAL_LABEL[g] for g in p.get("goals") or [p.get("goal")] if g in GOAL_LABEL]
+    if goals:
+        bits.append(f"They are looking for {', '.join(goals)}.")
     if p.get("months"):
         bits.append(
             f"They have been looking for {MONTHS_LABEL[p['months']]}"

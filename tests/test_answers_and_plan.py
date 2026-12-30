@@ -67,7 +67,7 @@ class Answers(unittest.TestCase):
         P, _ = answered(roles=["Nurse"], places=["Lyon, France", "Porto, Portugal"], mode="any", goal="long_term", months="6+")
         self.assertEqual([l["label"] for l in P["locations"]][:2], ["Lyon", "Porto"])
         self.assertEqual([b["label"] for b in P["buckets"]], ["France", "Portugal", "Remote or hybrid"])
-        self.assertEqual((P["role_labels"], P["preferences"]["goal"], P["preferences"]["months"]), (["Nurse"], "long_term", "6+"))
+        self.assertEqual((P["role_labels"], P["preferences"]["goals"], P["preferences"]["months"]), (["Nurse"], ["long_term"], "6+"))
         self.assertIn("nurse", P["queries_core"])
         self.assertIn("more than six months", steps.preferences_text(P))
 
@@ -97,7 +97,7 @@ class Answers(unittest.TestCase):
             priorities="cv",
             stage=[],
         )
-        self.assertEqual(([l["label"] for l in P["locations"]][0], P["preferences"]["goal"], P["preferences"]["salary_min_k"]), ("Rome", "", 0))
+        self.assertEqual(([l["label"] for l in P["locations"]][0], P["preferences"]["goals"], P["preferences"]["salary_min_k"]), ("Rome", [], 0))
         self.assertTrue(all(len(r) <= 60 for r in P["role_labels"]))
 
     def test_changing_the_answers_starts_from_the_cv_again(self):

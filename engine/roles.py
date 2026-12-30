@@ -134,6 +134,49 @@ def plain_regex(rx):
     return out if usable(out) else rx
 
 
+# words that many different jobs share: on their own they don't say which job a title is
+SHARED_WORDS = {
+    *("consu", "assoc", "asoci", "advis", "advic", "repre", "execu", "manag", "geren", "agent", "speci", "espec", "offic", "repon"),
+    *("conse", "berat", "leade", "assis", "asist", "coord", "exper", "profe", "busin", "progr", "respo", "direc", "membe", "teaml"),
+}
+SELLING = CLASSIC[0][1]
+# "Sales data analyst" and "Commercial operations" are about sales, but the job is another one
+ABOUT_SALES = r"\b(analy\w*|anali\w*|data|datos|daten\w*|donnees|intelligence|operations?|operaciones|finance|controller|controlling|recruit\w*|accounting)\b"
+
+
+def stems(s):
+    return {w[:5] for w in re.findall(r"[^\W_]+", plain(s)) if w not in SMALL}
+
+
+def belongs(title, fam):
+    """Whether a role's rule really recognises this title. The rules written from a CV are wide ("consult|associate"): a shared
+    word such as "associate" is not enough unless it is part of the role's own name."""
+    name, rx, strength = fam[0], fam[1], fam[2] if len(fam) > 2 else 0
+    said = [m.group() for m in re.finditer(rx, plain(title))]
+    if strength != FROM_CV:
+        return bool(said)
+    return any(stems(s) - SHARED_WORDS or stems(s) & stems(name) or not stems(s) for s in said)
+
+
+def unasked(title, families):
+    """True for a sales job when the person chose no sales role. Sales titles borrow the words of other fields ("Sales
+    consultant", "Business development associate"), so they get into searches that never asked for them."""
+    t = plain(title)
+    if not families or not re.search(SELLING, t) or re.search(ABOUT_SALES, t):
+        return False
+    for f in families:
+        name, rx, strength = f[0], f[1], f[2] if len(f) > 2 else 0
+        if re.search(SELLING, plain(name)):
+            return False
+        named = stems(name)
+        if strength == FROM_CV:
+            if named - SHARED_WORDS and named <= stems(t):
+                return False
+        elif any(stems(m.group()) - SHARED_WORDS for m in re.finditer(rx, t)):
+            return False
+    return True
+
+
 @lru_cache(maxsize=1)
 def titles():
     path = SHARED / "roles.tsv"

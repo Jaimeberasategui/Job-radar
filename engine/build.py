@@ -195,8 +195,10 @@ FAMILIES = [(f[0], f[1], f[2] if len(f) > 2 else 0) for f in P.get("role_familie
 def family_of(title):
     """(name, strength) of the person's role a title belongs to; "Other" = none of them. The rule that fits best wins.
     Profiles from before role families existed fall back to the original tech/business families."""
-    t, bare = title.lower(), roles.plain(title)
-    hits = [(name, strength) for name, rx, strength in FAMILIES if re.search(rx, bare) or re.search(rx, t)]
+    t = title.lower()
+    if roles.unasked(title, FAMILIES):
+        return "Other", 0
+    hits = [(f[0], f[2]) for f in FAMILIES if roles.belongs(title, f) or f[2] != roles.FROM_CV and re.search(f[1], t)]
     if hits:
         return max(hits, key=lambda h: h[1])
     if not FAMILIES:
@@ -331,9 +333,9 @@ def score(job, companies, growth):
         place = 55
     else:
         place = 65 + (10 if hybrid else 0)
-    if PREF["goal"] == "balance" and (remote or hybrid):
+    if "balance" in PREF["goals"] and (remote or hybrid):
         place = min(100, place + 10)
-    if PREF["goal"] == "long_term" and re.search(SHORT_CONTRACT, tl + " " + str(job.get("employment_type") or "").lower()):
+    if "long_term" in PREF["goals"] and re.search(SHORT_CONTRACT, tl + " " + str(job.get("employment_type") or "").lower()):
         cv = clamp(cv - 20)
         why.insert(0, "short contract")
     # stage
