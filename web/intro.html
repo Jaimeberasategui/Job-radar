@@ -375,7 +375,7 @@ footer{background:#000;padding:clamp(56px,9vh,96px) 0 28px}
 <header class="top" id="top"><nav class="wrap nav" aria-label="Main">
   <a class="logo" href="/">Job radar</a>
   <a class="in" href="#features">Features</a><a class="in" href="#how">How it works</a><a class="in" href="#cv">Your CV</a><a class="in" href="#compare">Compare</a><a class="in" href="#faq">Questions</a>
-  <a href="/start">My searches</a><a class="try" href="/start">Try it free</a>
+  <a href="/start" id="mine">My searches</a><a href="/account" id="acct" hidden>Account</a><a class="try" href="/start">Try it free</a>
 </nav></header>
 
 <main>
@@ -851,6 +851,13 @@ if(pl){
 const word=$("#word");
 if(!calm)word.addEventListener("pointermove",e=>{const r=word.getBoundingClientRect();word.style.setProperty("--x",e.clientX-r.left+"px");word.style.setProperty("--y",e.clientY-r.top+"px")});
 }
+</script>
+<script>
+// with accounts on, the top of the page says whether you're signed in
+fetch("/api/account").then(r=>r.json()).then(async d=>{if(!d.accounts)return;const m=document.getElementById("mine");
+  if(!d.user){m.textContent="Sign in";m.href="/signin";return}
+  const a=document.getElementById("acct"),some=(await(await fetch("/api/people")).json()).people.length>0;
+  a.hidden=false;m.hidden=!some;a.classList.toggle("in",some)}).catch(()=>{});
 </script>
 </body>
 </html>

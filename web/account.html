@@ -121,7 +121,7 @@ details>form{margin-top:16px}
 <script>
 {
 const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),page=location.pathname.slice(1);
-const next=(()=>{try{const u=new URL(q.get("next")||"/start",location.origin);return u.origin===location.origin?u.pathname+u.search+u.hash:"/start"}catch(e){return "/start"}})(); // only ever a page of this site
+const next=(()=>{try{const u=new URL(q.get("next")||"/",location.origin);return u.origin===location.origin?u.pathname+u.search+u.hash:"/"}catch(e){return "/"}})(); // only ever a page of this site
 const code=q.get("code")||q.get("token"); // an invitation, or the link in the email for a new password
 const TITLE={signin:"Sign in",forgot:"Forgot your password",join:"Create your account",reset:"Choose a new password",account:"Your account"};
 document.title=TITLE[page]+" | Job radar";$("#"+page).hidden=false;
@@ -146,7 +146,7 @@ for(const f of document.querySelectorAll("form"))f.onsubmit=async e=>{e.preventD
     if(what==="password"){f.reset();ok.textContent="Password changed. Other devices have been signed out.";b.disabled=false;return}
     if(what==="signout"||what==="close"){try{for(const k of Object.keys(localStorage))if(k.startsWith("sjr:"))localStorage.removeItem(k)}catch(e){} // nothing of theirs stays in a shared browser
       location.replace("/");return}
-    location.replace(what==="signin"?next:"/start")}
+    location.replace(what==="signin"?next:"/")} // home: they start with their CV when they choose to
   catch(x){err.textContent=x.message==="Failed to fetch"?"Can't reach Job radar. Check your connection and try again.":x.message;b.disabled=false}};
 }
 </script>
