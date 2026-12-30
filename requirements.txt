@@ -1,5 +1,5 @@
 # Upper limits: the next major versions change how these are used, and are tried on their own first.
-anthropic>=0.111.0,<1
+anthropic>=2.25.0,<3
 pymupdf>=1.24,<2
 # Reads the open job dataset (radar/open_jobs.py), the main job source.
 duckdb>=1.4,<3
