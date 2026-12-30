@@ -13,6 +13,10 @@ people/example/data/outreach.json
 # Keys
 .env
 
+# The local Amplify backend: its password and ports
+.secrets/
+/amplify.local.json
+
 # Notes not meant for the public repo
 private/
 

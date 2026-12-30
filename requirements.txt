@@ -3,5 +3,7 @@ anthropic>=0.111.0,<1
 pymupdf>=1.24,<2
 # Reads the open job dataset (radar/open_jobs.py), the main job source.
 duckdb>=1.4,<3
+# Only with --accounts: signs requests to AWS Amplify and keeps files in S3.
+boto3>=1.40,<2
 # Only for rebuilding the map files (engine/build_geo.py):
 # shapely>=2.0

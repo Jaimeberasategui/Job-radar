@@ -336,26 +336,22 @@ def cmd_app(a):
     serve(a.port, not a.no_browser)
 
 
-def account_link(kind, code):
-    return f"{os.environ.get('RADAR_URL', 'http://localhost:8770').rstrip('/')}/{kind}?code={code}"
-
-
 def cmd_invite(a):
     from . import accounts
 
-    print("Each link makes one account, within 14 days:")
-    for _ in range(max(1, min(a.count, 50))):
-        print("  " + account_link("join", accounts.new_link("invite")))
+    try:
+        links = [f"{accounts.site()}/join?code={accounts.new_invite()}" for _ in range(max(1, min(a.count, 50)))]
+    except accounts.AccountError as e:
+        sys.exit(str(e))
+    print("Each link makes one account, within 14 days:\n  " + "\n  ".join(links))
 
 
 def cmd_accounts(a):
-    """Who has an account and what they have left this week. With --reset or --give, change one."""
+    """Who has an account and what they have left this week. With --give, hand results made without accounts to one of them."""
     from . import accounts
 
     try:
-        if a.reset:
-            print("Send them this link. It works once, for a day:\n  " + account_link("reset", accounts.reset_link(a.reset)))
-        elif a.give:
+        if a.give:
             slug, email = a.give
             if not pdir_of(slug).is_dir():
                 sys.exit(f"There is no people/{slug}.")
@@ -405,7 +401,6 @@ def main():
     p.add_argument("count", nargs="?", type=int, default=1)
     p.set_defaults(f=cmd_invite)
     p = sub.add_parser("accounts", help="who has an account, and what they have left this week")
-    p.add_argument("--reset", metavar="EMAIL", help="a link for them to choose a new password")
     p.add_argument("--give", nargs=2, metavar=("NAME", "EMAIL"), help="hand people/NAME, made without accounts, to this person")
     p.set_defaults(f=cmd_accounts)
     p = sub.add_parser("init", help="read a CV and set up the search")

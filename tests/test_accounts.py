@@ -1,26 +1,38 @@
 """Accounts: nobody reaches another person's files, limits hold, and without accounts nothing changes. Nothing goes online.
-Run: python tests/test_accounts.py"""
+Run: python tests/test_accounts.py
 
+That uses a stand-in for Amplify. To run the same tests against the real thing, which also tests migrations/, start a local backend in
+an empty folder of its own (amplify.jsonc and migrations/ copied there, then `aws amplifygen3 local run`), because its data is
+deleted, and set RADAR_TEST_AMPLIFY=http://localhost:3001."""
+
+import hashlib
 import http.client
+import io
 import json
+import os
 import re
-import sqlite3
+import shutil
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
+from urllib.parse import quote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT), str(ROOT / "engine")]
+sys.path[:0] = [str(ROOT), str(ROOT / "engine"), str(ROOT / "tests")]
 import switches  # noqa: E402
+from amplify_stand_in import StandIn  # noqa: E402
 
-from radar import accounts, app  # noqa: E402
+from radar import accounts, app, files  # noqa: E402
 
 PW = "a long password"
+REAL = os.environ.get("RADAR_TEST_AMPLIFY", "")
+MAIL = os.environ.get("RADAR_TEST_MAIL", "http://localhost:8025")
 PDF = b"%PDF-1.4 fake"
 
 
@@ -59,20 +71,44 @@ class Base(unittest.TestCase):
         started.clear()
         app.JOBS.clear()
         for m in (
-            mock.patch.object(accounts, "DB", Path(t.name) / "accounts.db"),
-            mock.patch.dict(accounts.SCRYPT, {"n": 2}),
+            mock.patch.object(accounts, "FRESH", 0),  # what changed counts at once
             mock.patch.object(app, "PEOPLE", self.people),
             mock.patch.object(app.Handler, "log_message", lambda *a: None),
             mock.patch.object(app.subprocess, "Popen", Proc),
-            mock.patch.dict("os.environ", {**self.env, "RADAR_PLAN": ""}),
+            mock.patch.dict("os.environ", {**self.env, "RADAR_PLAN": "", "AMPLIFY_BACKEND_URL": self.backend(), "AMPLIFY_BACKEND_PUBLISHABLE_KEY": ""}),
         ):
             m.start()
             self.addCleanup(m.stop)
+        accounts.SEEN.clear()
+        if REAL and self.env["RADAR_ACCOUNTS"]:
+            self.empty()
         self.srv = app.http.server.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
         self.addCleanup(lambda: [p.end(1) for p in started if p.code is None])
+
+    def backend(self):
+        if REAL:
+            return REAL
+        self.fake = StandIn()
+        self.addCleanup(self.fake.close)
+        return self.fake.url
+
+    def empty(self):
+        """Delete what earlier tests left. Only ever on this computer, and only if nobody but these tests used it."""
+        users = accounts.users()
+        assert urlparse(REAL).hostname in ("localhost", "127.0.0.1") and all(u["email"].endswith("@example.com") for u in users), "this backend has real data"
+        for u in users:
+            self.server("POST", "/auth/admin/remove-user", {"userId": u["id"]})
+        for old in ("usage?id=gt.0", "tries?who=like.*", "invites?code=like.*"):
+            self.server("DELETE", "/rest/" + old)
+
+    def server(self, method, path, data=None):
+        return accounts.ask(method, path, data, server=True)[0]
+
+    def uid(self, name):
+        return accounts.id_of(f"{name}@example.com")
 
     def ask(self, path, body=None, cookie="", kind="application/json", **headers):
         c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=10)
@@ -87,7 +123,7 @@ class Base(unittest.TestCase):
         return r
 
     def join(self, name):
-        r = self.ask("/api/signup", {"email": f"{name}@example.com", "name": name, "password": PW, "code": accounts.new_link("invite")})
+        r = self.ask("/api/signup", {"email": f"{name}@example.com", "name": name, "password": PW, "code": accounts.new_invite()})
         self.assertEqual(r.status, 200, r.text)
         return re.search(r"radar_session=([^;]+)", r.headers["Set-Cookie"])[1]
 
@@ -189,24 +225,66 @@ class Private(Base):
         self.assertEqual(self.ask("/api/signin", b"{}", kind="text/plain").status, 400)
 
 
+class Database(Base):
+    """What the database itself allows, for somebody who gets hold of its address and public key and skips the app."""
+
+    def direct(self, method, path, data=None, token=None):
+        try:
+            return accounts.ask(method, path, data, token=token)[0] or []
+        except accounts.Refused as e:
+            return e.status
+
+    def test_a_person_reads_only_their_own_list(self):
+        ann, _ = self.person("ann", "ann-1"), self.person("bob", "bob-1")
+        accounts.spend("ann-1", "run")
+        token = accounts.ask("GET", "/auth/token", session=ann)[0]["token"]
+        self.assertEqual([r["slug"] for r in self.direct("GET", "/rest/searches?select=slug,owner_id", token=token)], ["ann-1"])
+        self.assertEqual(self.direct("GET", "/rest/searches?select=slug&slug=eq.bob-1", token=token), [])
+        self.assertIn(self.direct("GET", "/rest/searches?select=slug"), (401, 403))
+        everything = {"p_owner": self.uid("ann"), "p_slug": None, "p_kind": "run", "p_of": 99, "p_all": 99, "p_take": True}
+        for who in (token, None):
+            for t in ("usage", "invites", "tries"):
+                self.assertIn(self.direct("GET", "/rest/" + t, token=who), (401, 403), t)
+            for what, data in (
+                ("searches", {"slug": "mine", "owner_id": self.uid("ann")}),
+                ("invites", {"code": "x", "expires": "2099-01-01"}),
+                ("rpc/radar_spend", everything),
+                ("rpc/radar_left", {"p_owner": self.uid("bob"), "p_kind": "run", "p_of": 3}),
+                ("rpc/radar_try", {"p_email": "x", "p_address": "y"}),
+            ):
+                self.assertIn(self.direct("POST", "/rest/" + what, data, who), (401, 403), what)
+            self.assertIn(self.direct("PATCH", "/rest/searches?slug=eq.bob-1", {"owner_id": self.uid("ann")}, who), (401, 403))
+            self.assertIn(self.direct("DELETE", "/rest/searches?slug=eq.bob-1", token=who), (401, 403))
+
+    def test_nobody_makes_an_account_without_the_app(self):
+        with self.assertRaises(accounts.Refused):
+            accounts.ask("POST", "/auth/sign-up/email", {"email": "x@example.com", "password": PW, "name": "x"})
+        with self.assertRaises(accounts.Refused):
+            accounts.ask("POST", "/auth/admin/create-user", {"email": "x@example.com", "password": PW, "name": "x"})
+        self.assertEqual(accounts.users(), [])
+
+
 class SigningIn(Base):
     def test_joining_needs_an_unused_invitation(self):
-        code = accounts.new_link("invite")
+        code = accounts.new_invite()
         me = {"email": "Ann@Example.com ", "name": "Ann", "password": PW}
         self.assertEqual(self.ask("/api/signup", me).status, 400)
         self.assertEqual(self.ask("/api/signup", {**me, "password": "short", "code": code}).status, 400)
-        self.assertEqual(self.ask("/api/signup", {**me, "code": accounts.new_link("reset")}).status, 400)
+        self.assertEqual(self.ask("/api/signup", {**me, "code": "made up"}).status, 400)
         r = self.ask("/api/signup", {**me, "code": code})  # the failed tries didn't use it up
         self.assertEqual(r.status, 200)
         for part in ("HttpOnly", "SameSite=Lax", "Path=/"):
             self.assertIn(part, r.headers["Set-Cookie"])
         self.assertEqual(self.ask("/api/signup", {**me, "email": "b@example.com", "code": code}).status, 400)
-        with mock.patch.object(accounts, "INVITE", -1):
-            late = accounts.new_link("invite", lasts=-1)
+        late = accounts.new_invite(lasts=-60)
         self.assertEqual(self.ask("/api/signup", {**me, "email": "b@example.com", "code": late}).status, 400)
+        again = accounts.new_invite()
+        r = self.ask("/api/signup", {**me, "code": again})  # somebody who has an account: said so, and the invitation is still good
+        self.assertIn("already an account", r.text)
+        self.assertEqual(self.ask("/api/signup", {**me, "email": "b@example.com", "code": again}).status, 200)
 
     def test_one_invitation_makes_one_account_even_at_the_same_time(self):
-        code = accounts.new_link("invite")
+        code = accounts.new_invite()
         with ThreadPoolExecutor(6) as pool:
             got = [
                 r.status
@@ -222,8 +300,7 @@ class SigningIn(Base):
         self.assertEqual((wrong.status, wrong.text), (unknown.status, unknown.text))  # doesn't say who has an account
         self.ask("/api/signout", b"{}", first)
         self.assertEqual([self.ask("/api/people", cookie=c).status for c in (first, second)], [401, 200])
-        with sqlite3.connect(accounts.DB) as c:
-            c.execute("update sessions set expires=1")
+        self.server("POST", "/auth/admin/revoke-user-sessions", {"userId": self.uid("ann")})
         self.assertEqual(self.ask("/api/people", cookie=second).status, 401)
 
     def test_guessing_is_slowed_down(self):
@@ -238,15 +315,48 @@ class SigningIn(Base):
         r = self.ask("/api/password", {"old": PW, "password": "another long one"}, ann)
         new = re.search(r"radar_session=([^;]+)", r.headers["Set-Cookie"])[1]
         self.assertEqual([self.ask("/api/people", cookie=c).status for c in (ann, new, bob)], [401, 200, 200])
-        code = accounts.reset_link("ann@example.com")
+
+    def test_a_forgotten_password(self):
+        ann = self.join("ann")
+        known, unknown = (self.ask("/api/forgot", {"email": e}) for e in ("ann@example.com", "nobody@example.com"))
+        self.assertEqual((known.status, known.text), (unknown.status, unknown.text))  # doesn't say who has an account
+        code = self.emailed("ann@example.com")
+        self.assertEqual(self.ask("/api/reset", {"code": "made up", "password": "a third long one"}).status, 400)
         self.assertEqual([self.ask("/api/reset", {"code": code, "password": "a third long one"}).status for _ in range(2)], [200, 400])
+        self.assertEqual(self.ask("/api/people", cookie=ann).status, 401)
+        self.assertEqual(self.ask("/api/signin", {"email": "ann@example.com", "password": PW}).status, 400)
         self.assertEqual(self.ask("/api/signin", {"email": "ann@example.com", "password": "a third long one"}).status, 200)
 
-    def test_nothing_that_opens_an_account_is_stored(self):
-        cookie, code = self.join("ann"), accounts.new_link("invite")
-        data = b"".join(p.read_bytes() for p in accounts.DB.parent.glob("accounts.db*"))
-        for secret in (cookie, code, PW):
-            self.assertNotIn(secret.encode(), data)
+    def emailed(self, email):
+        """The code in the link of the last email to this address."""
+        if not REAL:
+            return self.fake.mail[email]
+        for _ in range(50):
+            with urllib.request.urlopen(f"{MAIL}/api/v1/search?query={quote('to:' + email)}") as r:
+                found = json.loads(r.read())["messages"]
+            if found:
+                with urllib.request.urlopen(f"{MAIL}/api/v1/message/{found[0]['ID']}") as r:
+                    text = json.loads(r.read())["Text"]
+                link = re.search(r"https?://\S+reset-password\S+", text)
+                self.assertTrue(link, text)
+                return re.search(r"reset-password/([^?/\s]+)|[?&]token=([^&\s]+)", link[0]).group(1) or re.search(r"[?&]token=([^&\s]+)", link[0])[1]
+            time.sleep(0.1)
+        self.fail("no email")
+
+    def test_an_invitation_is_not_stored(self):
+        code = accounts.new_invite()
+        self.assertNotIn(code, json.dumps(self.server("GET", "/rest/invites")))
+
+    def test_amplify_not_answering_lets_nobody_in(self):
+        ann = self.person("ann", "ann-1")
+        with mock.patch.dict("os.environ", {"AMPLIFY_BACKEND_URL": "http://127.0.0.1:9"}):
+            for path in ("/api/people", "/p/ann-1/jobs.json", "/start"):
+                r = self.ask(path, cookie=ann)
+                self.assertEqual(r.status, 503, path)
+                self.assertNotIn("SECRET", r.text)
+            self.assertEqual(self.ask("/", cookie=ann).status, 200)
+            r = self.ask("/api/signin", {"email": "ann@example.com", "password": PW})
+            self.assertEqual((r.status, "isn't available" in r.text), (503, True))
 
     def test_closing_an_account_deletes_only_their_files(self):
         ann, bob = self.person("ann", "ann-1"), self.person("bob", "bob-1")
@@ -262,9 +372,6 @@ class SigningIn(Base):
 
 class Limits(Base):
     env = {"RADAR_ACCOUNTS": "1", "RADAR_LIMIT_SEARCHES": "2", "RADAR_LIMIT_CVS": "2", "RADAR_LIMIT_JOBS": "1", "RADAR_LIMIT_ALL": "3"}
-
-    def uid(self, name):
-        return accounts.id_of(f"{name}@example.com")
 
     def search(self, slug, cookie, code=0):
         r = self.ask(f"/api/retry/{slug}", b"{}", cookie)
@@ -288,8 +395,7 @@ class Limits(Base):
         self.assertRegex(r.text, r"You've used your 2 searches for this week\. The next one opens on \w+ \d+ \w+\.")
         self.assertEqual(self.ask("/api/answers/ann-1", {"roles": ["Other"]}, ann).status, 400)
         self.assertIn("SECRET", (self.people / "ann-1" / "data" / "answers.json").read_text())  # their answers weren't replaced
-        with sqlite3.connect(accounts.DB) as c:
-            c.execute("update usage set at=at-?", (accounts.WEEK,))
+        self.server("PATCH", "/rest/usage?id=gt.0", {"at": "2026-01-01T00:00:00Z"})  # as if a week had gone by
         self.assertEqual(self.search("ann-1", ann).status, 200)
 
     def test_failing_again_and_again_ends_too(self):
@@ -342,6 +448,86 @@ class Rules(Base):
         self.assertIn("used your 2", app.person_view("ann-1")["state"]["error"])
 
 
+class Bucket:
+    """The few calls of S3 that radar/files.py makes."""
+
+    def __init__(self):
+        self.has, self.puts, self.broken = {}, 0, False
+
+    def get_paginator(self, _):
+        return self
+
+    def paginate(self, Bucket, Prefix):
+        if self.broken:
+            raise OSError("no bucket")
+        return [{"Contents": [{"Key": k, "ETag": f'"{hashlib.md5(v).hexdigest()}"'}]} for k, v in self.has.items() if k.startswith(Prefix)] or [{}]
+
+    def put_object(self, Bucket, Key, Body):
+        self.puts += 1
+        self.has[Key] = Body
+
+    def get_object(self, Bucket, Key):
+        return {"Body": io.BytesIO(self.has[Key])}
+
+    def delete_objects(self, Bucket, Delete):
+        for o in Delete["Objects"]:
+            del self.has[o["Key"]]
+        return {}
+
+
+class Files(Base):
+    def setUp(self):
+        super().setUp()
+        self.s3 = Bucket()
+        for p in (mock.patch.dict("os.environ", {"RADAR_BUCKET": "test"}), mock.patch.object(files, "s3", lambda: self.s3)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def folder(self, slug):
+        return {p.relative_to(app.PEOPLE / slug).as_posix(): p.read_bytes() for p in (app.PEOPLE / slug).rglob("*") if p.is_file()}
+
+    def test_a_server_without_the_folder_gets_it_back(self):
+        ann, bob = self.person("ann", "ann-1"), self.person("bob", "bob-1")
+        (app.PEOPLE / "ann-1" / "cv.pdf").write_bytes(b"%PDF-ann")
+        files.save(app.PEOPLE, "ann-1")
+        before, puts = self.folder("ann-1"), self.s3.puts
+        files.save(app.PEOPLE, "ann-1")
+        self.assertEqual(self.s3.puts, puts)  # nothing changed, nothing sent
+        shutil.rmtree(app.PEOPLE / "ann-1")
+        self.assertEqual(self.ask("/p/ann-1/jobs.json", cookie=bob).status, 404)
+        self.assertFalse((app.PEOPLE / "ann-1").exists())  # somebody else's request doesn't even bring it here
+        self.assertEqual(self.ask("/p/ann-1/jobs.json", cookie=ann).status, 200)
+        self.assertEqual(self.folder("ann-1"), before)
+        next(p for p in (app.PEOPLE / "ann-1").rglob("*.json")).unlink()
+        files.save(app.PEOPLE, "ann-1")
+        self.assertEqual(len(self.s3.has), len(before) - 1)
+
+    def test_half_a_folder_never_replaces_the_whole_one(self):
+        ann = self.person("ann", "ann-1")
+        (app.PEOPLE / "ann-1" / "cv.pdf").write_bytes(b"%PDF-ann")
+        files.save(app.PEOPLE, "ann-1")
+        had = dict(self.s3.has)
+        shutil.rmtree(app.PEOPLE / "ann-1")
+        with mock.patch.object(self.s3, "get_object", side_effect=OSError), mock.patch("traceback.print_exc"):
+            self.assertEqual(self.ask("/p/ann-1/jobs.json", cookie=ann).status, 503)
+        self.assertEqual(list(app.PEOPLE.iterdir()), [])
+        files.save(app.PEOPLE, "ann-1")
+        self.assertEqual(self.s3.has, had)
+
+    def test_closing_an_account_empties_the_bucket_or_says_it_did_not(self):
+        ann = self.person("ann", "ann-1")
+        (app.PEOPLE / "ann-1" / "cv.pdf").write_bytes(b"%PDF-ann")
+        files.save(app.PEOPLE, "ann-1")
+        self.s3.broken = True
+        with mock.patch("traceback.print_exc"):
+            self.assertEqual(self.ask("/api/close", {"password": PW}, cookie=ann).status, 500)
+        self.assertTrue((app.PEOPLE / "ann-1").exists())
+        self.assertEqual(self.ask("/api/people", cookie=ann).status, 200)
+        self.s3.broken = False
+        self.assertEqual(self.ask("/api/close", {"password": PW}, cookie=ann).status, 200)
+        self.assertEqual(self.s3.has, {})
+
+
 class WithoutAccounts(Base):
     env = {"RADAR_ACCOUNTS": ""}
 
@@ -353,7 +539,7 @@ class WithoutAccounts(Base):
         self.assertEqual(json.loads(self.ask("/api/upload?name=Alex", PDF, kind="application/pdf").text), {"slug": "alex"})
         self.assertEqual(json.loads(self.ask("/api/account").text), {"accounts": False, "user": None})
         self.assertEqual(self.ask("/signin").headers["Location"], "/start")
-        self.assertFalse(accounts.DB.exists())
+        self.assertEqual(self.ask("/api/signin", b"{}").status, 404)
 
 
 if __name__ == "__main__":

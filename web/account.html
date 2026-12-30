@@ -66,7 +66,7 @@ details>form{margin-top:16px}
     <label class="f">Password<input type="password" name="password" autocomplete="current-password" required maxlength="200"></label>
     <p class="err" role="alert"></p>
     <button class="btn go">Sign in</button>
-    <p class="muted" style="margin:0">Forgot your password? Ask the person who invited you for a new link.</p>
+    <p class="swap" style="margin:0"><a href="/forgot">Forgot your password?</a></p>
   </form>
 </div></main>
 
@@ -77,18 +77,28 @@ details>form{margin-top:16px}
   <form class="card" data-do="signup">
     <label class="f">Your name<input type="text" name="name" autocomplete="name" required maxlength="60"></label>
     <label class="f">Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
-    <label class="f">Password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="200"><small>At least 10 characters</small></label>
+    <label class="f">Password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="128"><small>At least 10 characters</small></label>
     <p class="err" role="alert"></p>
     <button class="btn go">Create my account</button>
+  </form>
+</div></main>
+
+<main id="forgot" hidden><div class="wrap split">
+  <div><h1>Forgot your password?</h1><p class="lede">We'll email you a link to choose a new one.</p>
+    <p class="swap">Remembered it? <a href="/signin">Sign in</a></p></div>
+  <form class="card" data-do="forgot">
+    <label class="f">Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+    <p class="err" role="alert"></p><p class="ok" role="status"></p>
+    <button class="btn go">Email me a link</button>
   </form>
 </div></main>
 
 <main id="reset" hidden><div class="wrap split">
   <div><h1>Choose a new password.</h1><p class="lede">You'll be signed out everywhere else.</p></div>
   <form class="card" data-do="reset">
-    <label class="f">New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="200"><small>At least 10 characters</small></label>
+    <label class="f">New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="128"><small>At least 10 characters</small></label>
     <p class="err" role="alert"></p>
-    <button class="btn go">Save and sign in</button>
+    <button class="btn go">Save my new password</button>
   </form>
 </div></main>
 
@@ -99,7 +109,7 @@ details>form{margin-top:16px}
     <section class="card"><h2 style="font-size:24px">What you have left</h2><ul class="left" id="left"></ul></section>
     <details class="card"><summary>Change my password</summary>
       <form data-do="password"><label class="f">Current password<input type="password" name="old" autocomplete="current-password" required maxlength="200"></label>
-        <label class="f">New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="200"><small>At least 10 characters</small></label>
+        <label class="f">New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="128"><small>At least 10 characters</small></label>
         <p class="err" role="alert"></p><p class="ok" role="status"></p><button class="btn">Change password</button></form></details>
     <details class="card"><summary>Delete my account</summary>
       <form data-do="close"><p class="h" style="margin:0">This deletes your CV, answers, results and saved applications. It can't be undone.</p>
@@ -112,10 +122,11 @@ details>form{margin-top:16px}
 {
 const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),page=location.pathname.slice(1);
 const next=(()=>{try{const u=new URL(q.get("next")||"/start",location.origin);return u.origin===location.origin?u.pathname+u.search+u.hash:"/start"}catch(e){return "/start"}})(); // only ever a page of this site
-const TITLE={signin:"Sign in",join:"Create your account",reset:"Choose a new password",account:"Your account"};
+const code=q.get("code")||q.get("token"); // an invitation, or the link in the email for a new password
+const TITLE={signin:"Sign in",forgot:"Forgot your password",join:"Create your account",reset:"Choose a new password",account:"Your account"};
 document.title=TITLE[page]+" | Job radar";$("#"+page).hidden=false;
 if(page==="join"||page==="reset"){history.replaceState(null,"",location.pathname); // the code is used from here on, and doesn't stay in the address
-  if(!q.get("code")){const f=$("#"+page+" form");f.querySelector(".err").textContent=page==="join"?"You need an invitation to create an account. Open the link you were sent.":"Open the link you were sent to choose a new password.";f.querySelector(".go").disabled=true}}
+  if(!code){const f=$("#"+page+" form");f.querySelector(".err").textContent=page==="join"?"You need an invitation to create an account. Open the link you were sent.":"This link doesn't work any more. Ask for a new one on the sign-in page.";f.querySelector(".go").disabled=true}}
 const day=t=>new Date(t*1000).toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
 async function load(){const d=await(await fetch("/api/account")).json(),u=d.user;
   if(!u){location.replace("/signin");return}
@@ -123,12 +134,15 @@ async function load(){const d=await(await fetch("/api/account")).json(),u=d.user
   const L=[["run","Searches"],["init","CV uploads"],["add","Jobs you add yourself"]];
   $("#left").innerHTML=L.map(([k,l])=>{const x=u.left[k];return `<li><span>${l}</span><span>${x.left} of ${x.of}</span><small>${x.next?"The next one opens on "+day(x.next)+".":"Per week"}</small></li>`}).join("")}
 if(page==="account")load();
+if(page==="signin"&&q.get("new")){$("#signin .lede").textContent="Your new password is saved. Sign in with it."}
 for(const f of document.querySelectorAll("form"))f.onsubmit=async e=>{e.preventDefault();
   const b=f.querySelector("button"),err=f.querySelector(".err"),ok=f.querySelector(".ok"),a=Object.fromEntries(new FormData(f)),what=f.dataset.do;
-  if(q.get("code"))a.code=q.get("code");
+  if(code)a.code=code;
   b.disabled=true;err.textContent="";if(ok)ok.textContent="";
   try{const r=await fetch("/api/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(a)}),d=await r.json();
     if(!r.ok)throw new Error(d.error||"Something went wrong. Try again in a moment.");
+    if(what==="forgot"){ok.textContent="If there's an account with that email, the link is on its way. It works for an hour.";b.disabled=false;return}
+    if(what==="reset"){location.replace("/signin?new=1");return}
     if(what==="password"){f.reset();ok.textContent="Password changed. Other devices have been signed out.";b.disabled=false;return}
     if(what==="signout"||what==="close"){try{for(const k of Object.keys(localStorage))if(k.startsWith("sjr:"))localStorage.removeItem(k)}catch(e){} // nothing of theirs stays in a shared browser
       location.replace("/");return}

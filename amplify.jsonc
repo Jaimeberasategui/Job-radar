@@ -1,0 +1,22 @@
+// AWS Amplify: sign-in and database for when several people use Job radar. See "Several people, one app" in the README.
+// Comments are lost if you run `aws amplifygen3 local init` again; there is no need to.
+{
+  "name": "job-radar",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "backend": {
+    "auth": {
+      "appName": "Job radar",
+      "emailAndPassword": {
+        "enabled": true,
+        "minPasswordLength": 10,
+        // people join with an invitation: the app's server makes the account (radar/accounts.py)
+        "disableSignUp": true
+      },
+      "session": { "expiresIn": 2592000 },
+      "trustedOrigins": ["http://localhost:8770"]
+    }
+  }
+}

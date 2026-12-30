@@ -112,18 +112,32 @@ others are left out by the server, not hidden by the page. There is no payment i
 ### Several people, one app
 
 `python -m radar app --accounts` asks people to sign in. Each one sees only their own CV, searches and applications.
-Without `--accounts` the app works as before, with no sign-in.
+Without `--accounts` the app works as before, with no sign-in, and needs none of this.
+
+Sign-in and the database are [AWS Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/backend-local.html)'s. On your own
+computer they run in Docker, with no AWS account and no cost. You need Docker and the AWS command line (2.44 or later). In this
+folder, start them and leave them running, then start the app:
+
+```sh
+aws amplifygen3 local run
+python -m radar app --accounts
+```
 
 ```
 python -m radar invite 3                          three links, each makes one account within 14 days
 python -m radar accounts                          who has an account, and what they have left this week
-python -m radar accounts --reset alex@example.com a link to choose a new password
 python -m radar accounts --give alex alex@example.com   hand people/alex, made without accounts, to that person
 ```
 
 Each person may start 3 searches, 5 CV readings and 10 jobs of their own in 7 days, and everyone together 10 searches a day.
 Failed ones are given back. `.env.example` lists the settings that change this. LinkedIn and people lookups are always off
 with accounts on. The app still listens only on your own computer: putting it online also needs https and a server.
+
+- **Passwords** are kept by Amplify, never by this app. "Forgot your password?" sends an email. On your own computer no email
+  leaves it: open http://localhost:8025 to read them.
+- **Who may see what** is decided twice: by the app for every request, and by the database's own rules (`migrations/`).
+- **Files** stay in `people/`. With `RADAR_BUCKET` set, each person's folder is also kept in that private S3 bucket.
+- **To test the database rules** as well, see the top of `tests/test_accounts.py`. The usual checks use a stand-in for Amplify.
 
 ### Match levels and missing skills
 

@@ -31,7 +31,7 @@ import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
 
-from radar import accounts, open_jobs, own_jobs  # noqa: E402
+from radar import accounts, files, open_jobs, own_jobs  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
@@ -110,6 +110,13 @@ def start(slug, kind, *extra):
 
 
 def _pump(slug, proc, kind):
+    try:
+        _follow(slug, proc, kind)
+    finally:
+        files.changed(PEOPLE, slug)
+
+
+def _follow(slug, proc, kind):
     log = pdir(slug) / "data" / "app_log.txt"
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"\n=== {kind} {time.strftime('%Y-%m-%d %H:%M')} ===\n")
@@ -575,14 +582,14 @@ def person_view(slug):
 
 SLUG = r"[a-z0-9][a-z0-9_-]{0,40}"
 COOKIE = "radar_session"
-OPEN_PAGES = {"", "/", "/intro.html", "/signin", "/join", "/reset"}  # what anybody may see without signing in
-ACCOUNT_PAGES = {"/signin", "/join", "/reset", "/account"}
-OPEN_API = {"/api/account", "/api/signin", "/api/signup", "/api/reset"}
+OPEN_PAGES = {"", "/", "/intro.html", "/signin", "/join", "/forgot", "/reset"}  # what anybody may see without signing in
+ACCOUNT_PAGES = {"/signin", "/join", "/forgot", "/reset", "/account"}
+OPEN_API = {"/api/account", "/api/signin", "/api/signup", "/api/forgot", "/api/reset"}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = "radar"
-    user: dict = {}  # who is signed in: {id, email, name}
+    user: dict = {}  # who is signed in: {id, email, name, slugs}
 
     # ---------- accounts ----------
 
@@ -598,8 +605,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if path in ACCOUNT_PAGES:
                 self.go("/start")
             return path in ACCOUNT_PAGES
-        self.user = accounts.who(self.session()) or {}
         api = path.startswith("/api/")
+        try:
+            self.user = accounts.who(self.session()) or {}
+        except accounts.Down as e:  # nobody is let in, and nobody is told they were signed out
+            self.user = {}
+            if api or path not in OPEN_PAGES:
+                self.send_json({"error": str(e)}, 503)
+                return True
         if not self.user:
             if path in OPEN_API or not api and path in OPEN_PAGES and "p" not in parse_qs(urlparse(self.path).query):
                 return False
@@ -609,12 +622,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.go("/signin?next=" + quote(self.path, safe=""))
             return True
         m = re.match(rf"^/p/({SLUG})(?:/|$)", path) or re.match(rf"^/api/[a-z-]+/({SLUG})$", path)
-        if m and not accounts.owns(self.user["id"], m[1]):
+        if m and m[1] not in self.user["slugs"]:
             if api:
                 self.send_json({"error": "not found"}, 404)
             else:
                 self.send_error(404)
             return True
+        if m:
+            try:
+                files.fetch(PEOPLE, m[1])
+            except Exception:
+                traceback.print_exc()
+                self.send_json({"error": "Your files can't be reached right now. Try again in a few minutes."}, 503)
+                return True
         return False
 
     def go(self, where):
@@ -630,18 +650,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_json({"ok": True}, cookie=f"{COOKIE}={code}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{secure}")
 
     def account(self, action, a):
-        """POST /api/signin, signup, reset, signout, password, close."""
+        """POST /api/signin, signup, forgot, reset, signout, password, close."""
         text = {k: v if isinstance(v, str) else "" for k, v in a.items()}.get
         if action == "signin":
             return self.signed_in(accounts.sign_in(text("email"), text("password"), self.client_address[0]))
         if action == "signup":
             return self.signed_in(accounts.sign_up(text("email"), text("name"), text("password"), text("code")))
+        if action == "forgot":
+            accounts.send_reset(text("email"))
+            return self.send_json({"ok": True})
         if action == "reset":
-            return self.signed_in(accounts.reset_password(text("code"), text("password")))
-        if action == "password":
-            return self.signed_in(accounts.change_password(self.user["id"], text("old"), text("password")))
-        if action == "close":
-            accounts.delete(self.user["id"], text("password"), erase)
+            accounts.reset_password(text("code"), text("password"))
+        elif action == "password":
+            return self.signed_in(accounts.change_password(self.session(), self.user["id"], text("old"), text("password")))
+        elif action == "close":
+            accounts.delete(self.user, text("password"), erase)
         else:
             accounts.sign_out(self.session())
         return self.signed_in("")
@@ -657,7 +680,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if "\0" in p:
             return str(WEB / "__none__")
         m = re.match(rf"^/p/({SLUG})(/.*)?$", p)
-        if m and switches.accounts() and not (self.user and accounts.owns(self.user["id"], m[1])):
+        if m and switches.accounts() and not (self.user and m[1] in self.user["slugs"]):
             return str(WEB / "__none__")  # stopped() has already refused it; this is the second lock on the same door
         if m:
             base, rest = PEOPLE / m.group(1) / "site", m.group(2) or "/"
@@ -748,7 +771,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"found": found, "classic": [c[0] for c in roles.CLASSIC]})
             if u.path == "/api/people":
                 out = []
-                mine = accounts.slugs(self.user["id"]) if switches.accounts() else None
+                mine = self.user["slugs"] if switches.accounts() else None
                 for d in [PEOPLE / s for s in mine] if mine is not None else sorted(PEOPLE.iterdir()) if PEOPLE.exists() else []:
                     if not d.is_dir() or d.name in ("example", "_check") or not (d / "cv.pdf").exists():
                         continue
@@ -774,9 +797,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(person_view(m.group(1)))
             return self.send_json({"error": "not found"}, 404)
         except ValueError as e:
-            return self.send_json({"error": str(e)}, 400)
+            return self.send_json({"error": str(e)}, 503 if isinstance(e, accounts.Down) else 400)
 
     def do_POST(self):
+        self.post()
+        m = re.fullmatch(rf"/api/[a-z-]+/({SLUG})", urlparse(self.path).path)
+        if m and self.user and m[1] in self.user["slugs"] and not running(m[1]):  # a search saves when it ends
+            files.changed(PEOPLE, m[1])
+
+    def post(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         n = int(self.headers.get("Content-Length") or 0) if (self.headers.get("Content-Length") or "0").isdigit() else MAX_CV + 1
@@ -789,7 +818,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.stopped():
             return
         try:
-            m = re.fullmatch(r"/api/(signin|signup|reset|signout|password|close)", u.path)
+            m = re.fullmatch(r"/api/(signin|signup|forgot|reset|signout|password|close)", u.path)
             if m and switches.accounts():
                 a = json.loads(body or b"{}") if self.is_json(n) else None
                 if not isinstance(a, dict):
@@ -903,7 +932,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(person_view(slug))
             return self.send_json({"error": "unknown"}, 400)
         except (ValueError, json.JSONDecodeError) as e:
-            return self.send_json({"error": str(e)}, 400)
+            return self.send_json({"error": str(e)}, 503 if isinstance(e, accounts.Down) else 400)
         except Exception:  # the page must always get an answer; the details go to the app's window
             traceback.print_exc()
             return self.send_json({"error": "Something went wrong. Try again in a moment."}, 500)
@@ -939,6 +968,7 @@ def erase(slugs):
     if any(running(s) for s in slugs):
         raise accounts.AccountError("A search is running. Close your account when it finishes.")
     for s in slugs:
+        files.erase(s)
         if pdir(s).exists():
             shutil.rmtree(pdir(s))
         JOBS.pop(s, None)

@@ -3,36 +3,35 @@
 Off by default. `python -m radar app --accounts` (or RADAR_ACCOUNTS=1 in .env) turns it on. People join with an invitation
 (`python -m radar invite`), because every search costs the person who runs the app real money.
 
-Everything is in one small database, private/accounts.db, which never goes to GitHub. Passwords are kept as scrypt hashes;
-sessions, invitations and reset links only as SHA-256 of a random code, so a copy of the database opens nobody's account.
+Sign-in and the database are AWS Amplify's (amplify.jsonc, migrations/). No password is kept or seen by anything here beyond
+passing it on. The browser never talks to Amplify: this server does, in one of two ways.
+  as the person   with their session, to know who they are and to read the list of their own searches. The database's own rules
+                  decide which rows come back, so a mistake here can't show somebody else's.
+  as the server   signed with AWS credentials, for invitations, new accounts and counting searches.
+
+Where the backend is comes from AMPLIFY_BACKEND_URL and AMPLIFY_BACKEND_PUBLISHABLE_KEY, which Amplify sets. On your own computer
+they are read from amplify.local.json while `aws amplifygen3 local run` runs, and any credentials do.
 """
 
 import hashlib
-import hmac
+import json
 import os
 import re
 import secrets
-import sqlite3
+import threading
 import time
-from contextlib import contextmanager
+import urllib.error
+import urllib.request
 from pathlib import Path
+from urllib.parse import quote, urlparse
 
-DB = Path(os.environ.get("RADAR_ACCOUNTS_DB") or Path(__file__).resolve().parent.parent / "private" / "accounts.db")
-DAY = 86400
-WEEK = 7 * DAY
-SESSION = 30 * DAY
-RESET = DAY
-INVITE = 14 * DAY
-SCRYPT = {"n": 2**15, "r": 8, "p": 3, "maxmem": 64 * 1024 * 1024}
+ROOT = Path(__file__).resolve().parent.parent
+SESSION = 30 * 86400  # as in amplify.jsonc
+INVITE = 14 * 86400
+FRESH = 30  # seconds before asking Amplify again whether a session still counts
 KINDS = {"run": "searches", "init": "CV readings", "add": "added jobs"}
-TABLES = """
-create table if not exists users (id integer primary key, email text not null unique, name text not null, password blob not null, salt blob not null, created real not null);
-create table if not exists sessions (code text primary key, user integer not null references users on delete cascade, expires real not null);
-create table if not exists links (code text primary key, kind text not null, user integer references users on delete cascade, expires real not null, used real);
-create table if not exists searches (slug text primary key, user integer not null references users on delete cascade);
-create table if not exists usage (id integer primary key, user integer references users on delete set null, kind text not null, at real not null, failed integer not null default 0);
-create table if not exists tries (who text not null, at real not null);
-"""
+SEEN: dict = {}  # sha of a session -> (when, person)
+LOCK = threading.Lock()
 
 
 class AccountError(ValueError):
@@ -41,6 +40,18 @@ class AccountError(ValueError):
 
 class Limit(AccountError):
     """They have used what they may use for now."""
+
+
+class Down(AccountError):
+    """Amplify can't be reached or refused this server. Nothing the person can do."""
+
+
+class Refused(Exception):
+    """Amplify said no: its status and its code for why."""
+
+    def __init__(self, status, code, message=""):
+        super().__init__(f"{status} {code} {message}".strip())
+        self.status, self.code = status, code
 
 
 def limits():
@@ -58,32 +69,95 @@ def limits():
     }
 
 
-@contextmanager
-def db():
-    """One change at a time: `begin immediate` means two requests can't both take the last search."""
-    DB.parent.mkdir(parents=True, exist_ok=True)
-    c = sqlite3.connect(DB, timeout=15, isolation_level=None)
-    c.row_factory = sqlite3.Row
+# ---------- talking to Amplify ----------
+
+
+def backend():
+    """(address, public key) of the Amplify backend."""
+    url, key = os.environ.get("AMPLIFY_BACKEND_URL"), os.environ.get("AMPLIFY_BACKEND_PUBLISHABLE_KEY")
+    if not url:
+        try:
+            url = json.loads((ROOT / "amplify.local.json").read_text(encoding="utf-8"))["local"]["endpoint"]
+        except (OSError, ValueError, KeyError, TypeError):
+            raise Down("Sign-in isn't running. Start it with: aws amplifygen3 local run") from None
+    if not url.startswith("https://") and urlparse(url).hostname not in ("localhost", "127.0.0.1"):
+        raise Down("AMPLIFY_BACKEND_URL has to start with https://")
+    # by number: Windows first tries "localhost" where nothing listens, which adds two seconds to every request
+    return url.rstrip("/").replace("http://localhost", "http://127.0.0.1"), key or "hpk_v1.local"
+
+
+def site():
+    return os.environ.get("RADAR_URL", "http://localhost:8770").rstrip("/")
+
+
+def signature(method, url, body, headers):
+    """The headers that prove this is the server, made from its AWS credentials."""
+    from botocore.auth import SigV4Auth
+    from botocore.awsrequest import AWSRequest
+    from botocore.credentials import Credentials
+    from botocore.session import Session
+
+    if urlparse(url).scheme == "http":  # the local backend: it takes any signature
+        credentials, region = Credentials("local", "local"), "local"
+    else:
+        s = Session()
+        credentials, region = s.get_credentials(), os.environ.get("AWS_REGION") or s.get_config_variable("region")
+        if not credentials or not region:
+            raise Down("This server has no AWS credentials or region, so it can't reach Amplify.")
+        credentials = credentials.get_frozen_credentials()
+    r = AWSRequest(method, url, headers=headers, data=body)
+    SigV4Auth(credentials, "amplifygen3", region).add_auth(r)
+    return dict(r.headers)
+
+
+def ask(method, path, data=None, session=None, token=None, server=False):
+    """One request. Returns (answer, session cookie if it set one). Raises Refused or Down."""
+    base, key = backend()
+    url, body = base + path, None if data is None else json.dumps(data).encode()
+    headers = {"Content-Type": "application/json", "Accept": "application/json", "Prefer": "return=representation"}
+    if server:
+        headers = signature(method, url, body, headers)
+    else:
+        headers |= {"apikey": key, "Origin": site()}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if session:
+            headers["Cookie"] = f"{'__Host-' if url.startswith('https') else ''}amplifygen3.session_token={session}"
     try:
-        c.execute("pragma foreign_keys=on")
-        c.executescript(TABLES)
-        c.execute("begin immediate")
-        yield c
-        c.execute("commit")
-    except BaseException:
-        if c.in_transaction:
-            c.execute("rollback")
-        raise
-    finally:
-        c.close()
+        with urllib.request.urlopen(urllib.request.Request(url, body, headers, method=method), timeout=20) as r:
+            text, cookies = r.read(), r.headers.get_all("Set-Cookie") or []
+    except urllib.error.HTTPError as e:
+        try:
+            said = json.loads(e.read() or b"{}")
+        except ValueError:
+            said = {}
+        said = said if isinstance(said, dict) else {}
+        said = said["error"] if isinstance(said.get("error"), dict) else said
+        code = str(said.get("code") or "")
+        if e.code == 429:
+            raise AccountError("Too many attempts. Wait a few minutes and try again.") from None
+        if e.code >= 500 or code == "invalid_credential" and not session and not token:
+            raise Down("Sign-in isn't available right now. Try again in a few minutes.") from e
+        raise Refused(e.code, code, str(said.get("message") or said.get("error") or "")) from None
+    except OSError as e:
+        raise Down("Sign-in isn't available right now. Try again in a few minutes.") from e
+    new = next((m[1] for c in cookies if (m := re.match(r"(?:__(?:Host|Secure)-)?amplifygen3\.session_token=([^;]+)", c))), None)
+    return json.loads(text) if text else None, new
+
+
+def call(function, **args):
+    """A database function in migrations/, as the server."""
+    return ask("POST", f"/rest/rpc/{function}", args, server=True)[0]
 
 
 def sha(code):
     return hashlib.sha256(str(code).encode()).hexdigest()
 
 
-def hashed(password, salt):
-    return hashlib.scrypt(password.encode(), salt=salt, **SCRYPT)
+def forget(session=None, user=None):
+    with LOCK:
+        for k in [k for k, (_, p) in SEEN.items() if k == sha(session or "") or p["id"] == user]:
+            del SEEN[k]
 
 
 def clean_email(email):
@@ -94,50 +168,26 @@ def clean_email(email):
 
 
 def clean_password(password):
-    if not isinstance(password, str) or not 10 <= len(password) <= 200:
-        raise AccountError("Choose a password of at least 10 characters.")
+    if not isinstance(password, str) or not 10 <= len(password) <= 128:
+        raise AccountError("Choose a password of 10 to 128 characters.")
     return password
-
-
-# ---------- links: invitations and new passwords ----------
-
-
-def new_link(kind, user=None, lasts=INVITE):
-    code = secrets.token_urlsafe(24)
-    with db() as c:
-        c.execute("insert into links values (?,?,?,?,null)", (sha(code), kind, user, time.time() + lasts))
-    return code
-
-
-def reset_link(email):
-    """A code that lets this person choose a new password, once, within a day."""
-    with db() as c:
-        u = c.execute("select id from users where email=?", (clean_email(email),)).fetchone()
-    if not u:
-        raise AccountError("Nobody has an account with that email.")
-    return new_link("reset", u["id"], RESET)
-
-
-def use_link(c, code, kind):
-    """Marks the link as used and returns it. Works once."""
-    now = time.time()
-    if c.execute("update links set used=? where code=? and kind=? and used is null and expires>?", (now, sha(code), kind, now)).rowcount != 1:
-        raise AccountError(
-            "This invitation has been used or has expired. Ask for a new one."
-            if kind == "invite"
-            else "This link has been used or has expired. Ask for a new one."
-        )
-    return c.execute("select * from links where code=?", (sha(code),)).fetchone()
 
 
 # ---------- signing in and out ----------
 
 
-def new_session(c, user):
-    code = secrets.token_urlsafe(32)
-    c.execute("delete from sessions where expires<?", (time.time(),))
-    c.execute("insert into sessions values (?,?,?)", (sha(code), user, time.time() + SESSION))
+def new_invite(lasts=INVITE):
+    """A code that makes one account."""
+    code = secrets.token_urlsafe(24)
+    ask("POST", "/rest/invites", {"code": sha(code), "expires": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + lasts))}, server=True)
     return code
+
+
+def _session(path, data, **how):
+    session = ask("POST", path, data, **how)[1]
+    if not session:
+        raise Down("Sign-in isn't available right now. Try again in a few minutes.")
+    return session
 
 
 def sign_up(email, name, password, invite):
@@ -145,180 +195,192 @@ def sign_up(email, name, password, invite):
     name = " ".join(str(name or "").split())[:60]
     if not name:
         raise AccountError("Enter your name.")
-    salt = secrets.token_bytes(16)
-    with db() as c:
-        use_link(c, invite, "invite")  # undone with everything else if the account can't be made
-        if c.execute("select 1 from users where email=?", (email,)).fetchone():
-            raise AccountError("There is already an account with that email. Sign in instead.")
-        u = c.execute("insert into users (email,name,password,salt,created) values (?,?,?,?,?)", (email, name, hashed(password, salt), salt, time.time()))
-        return new_session(c, u.lastrowid)
-
-
-def too_many(c, *who):
-    """Slows down guessing: 10 wrong passwords for an email, or 50 from one address, in 15 minutes."""
-    c.execute("delete from tries where at<?", (time.time() - 900,))
-    for w, most in zip(who, (10, 50)):
-        if c.execute("select count(*) from tries where who=?", (w,)).fetchone()[0] >= most:
-            raise AccountError("Too many attempts. Wait 15 minutes and try again.")
+    now = quote(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    this = f"/rest/invites?code=eq.{sha(invite)}"
+    # marked as used first, in one step, so the same link can't make two accounts at once
+    if not ask("PATCH", f"{this}&used_at=is.null&expires=gt.{now}&select=code", {"used_at": "now"}, server=True)[0]:
+        raise AccountError("This invitation has been used or has expired. Ask for a new one.")
+    try:
+        ask("POST", "/auth/admin/create-user", {"email": email, "name": name, "password": password}, server=True)
+    except Exception as e:
+        ask("PATCH", this, {"used_at": None}, server=True)
+        if isinstance(e, Refused) and any(u["email"] == email for u in users(email)):
+            raise AccountError("There is already an account with that email. Sign in instead.") from None
+        raise
+    return _session("/auth/sign-in/email", {"email": email, "password": password})
 
 
 def sign_in(email, password, address=""):
-    email, password = clean_email(email), str(password or "")[:200]
-    who = ("e:" + email, "a:" + address)
-    with db() as c:
-        too_many(c, *who)
-        c.executemany("insert into tries values (?,?)", [(w, time.time()) for w in who])  # taken back below when it's right
-        u = c.execute("select * from users where email=?", (email,)).fetchone()
-    # an unknown email takes as long as a wrong password, so the answer doesn't tell who has an account
-    right = hmac.compare_digest(hashed(password, u["salt"] if u else b"0" * 16), u["password"] if u else b"0" * 64)
-    if not u or not right:
-        raise AccountError("That email and password don't match.")
-    with db() as c:
-        c.execute("delete from tries where who=?", (who[0],))
-        c.execute("delete from tries where rowid=(select max(rowid) from tries where who=?)", (who[1],))
-        return new_session(c, u["id"])
+    email = clean_email(email)
+    who = ["e:" + sha(email), "a:" + sha(address)]
+    if not call("radar_try", p_email=who[0], p_address=who[1]):
+        raise AccountError("Too many attempts. Wait 15 minutes and try again.")
+    try:
+        session = _session("/auth/sign-in/email", {"email": email, "password": str(password or "")[:200]})
+    except Refused:
+        raise AccountError("That email and password don't match.") from None
+    ask("DELETE", f"/rest/tries?who=in.({','.join(who)})", server=True)
+    return session
 
 
-def who(code):
-    """The person this session belongs to: {id, email, name}, or None."""
-    if not code:
+def who(session):
+    """The person this session belongs to: {id, email, name, slugs}, or None. Asked again every FRESH seconds."""
+    if not re.fullmatch(r"[\w.%~+/=-]{10,2000}", session or ""):
         return None
-    with db() as c:
-        u = c.execute(
-            "select u.id, u.email, u.name from sessions s join users u on u.id=s.user where s.code=? and s.expires>?", (sha(code), time.time())
-        ).fetchone()
-    return dict(u) if u else None
+    key = sha(session)
+    with LOCK:
+        when, person = SEEN.get(key) or (0, None)
+    if person and time.time() - when < FRESH:
+        return person
+    try:
+        got = (ask("GET", "/auth/get-session", session=session)[0] or {}).get("user")
+        if not got:
+            forget(session)
+            return None
+        token = ask("GET", "/auth/token", session=session)[0]["token"]
+        mine = ask("GET", "/rest/searches?select=slug&order=slug", token=token)[0]
+    except Refused:
+        forget(session)
+        return None
+    person = {"id": got["id"], "email": got["email"], "name": got.get("name") or got["email"], "slugs": [r["slug"] for r in mine]}
+    with LOCK:
+        for k in [k for k, (t, _) in SEEN.items() if time.time() - t > FRESH]:
+            del SEEN[k]
+        SEEN[key] = (time.time(), person)
+    return person
 
 
-def sign_out(code):
-    with db() as c:
-        c.execute("delete from sessions where code=?", (sha(code),))
+def sign_out(session):
+    forget(session)
+    try:
+        ask("POST", "/auth/sign-out", {}, session=session)
+    except Refused:
+        pass  # it had ended already
 
 
-def set_password(c, user, password):
+def change_password(session, user, old, new):
     """Every other device has to sign in again."""
-    salt = secrets.token_bytes(16)
-    c.execute("update users set password=?, salt=? where id=?", (hashed(password, salt), salt, user))
-    c.execute("delete from sessions where user=?", (user,))
-
-
-def check_password(c, user, password):
-    u = c.execute("select password, salt from users where id=?", (user,)).fetchone()
-    if not u or not hmac.compare_digest(hashed(str(password or "")[:200], u["salt"]), u["password"]):
-        raise AccountError("That isn't your current password.")
-
-
-def change_password(user, old, new):
-    with db() as c:
-        check_password(c, user, old)
-        set_password(c, user, clean_password(new))
-        return new_session(c, user)
-
-
-def reset_password(code, new):
     new = clean_password(new)
-    with db() as c:
-        user = use_link(c, code, "reset")["user"]
-        set_password(c, user, new)
-        return new_session(c, user)
+    try:
+        got = _session("/auth/change-password", {"currentPassword": str(old or ""), "newPassword": new, "revokeOtherSessions": True}, session=session)
+    except Refused:
+        raise AccountError("That isn't your current password.") from None
+    forget(session, user)
+    return got
 
 
-def delete(user, password, erase):
-    """Close the account. `erase(slugs)` removes the person's files first: if that fails, nothing here changes."""
-    with db() as c:
-        check_password(c, user, password)
-        erase([r["slug"] for r in c.execute("select slug from searches where user=?", (user,))])
-        c.execute("delete from users where id=?", (user,))
+def send_reset(email):
+    """Amplify emails a link to choose a new password. Says the same whether or not there is an account."""
+    ask("POST", "/auth/request-password-reset", {"email": clean_email(email), "redirectTo": site() + "/reset"})
+
+
+def reset_password(token, new):
+    new = clean_password(new)
+    try:
+        ask("POST", "/auth/reset-password", {"token": str(token or ""), "newPassword": new})
+    except Refused:
+        raise AccountError("This link has been used or has expired. Ask for a new one.") from None
+    with LOCK:
+        SEEN.clear()  # the answer doesn't say whose it was
+
+
+def delete(person, password, erase):
+    """Close the account. `erase(slugs)` removes the person's files first: if that fails, the account stays."""
+    try:
+        sign_in(person["email"], password)
+    except Down:
+        raise
+    except AccountError as e:
+        raise AccountError("That isn't your current password." if "match" in str(e) else str(e)) from None
+    erase([r["slug"] for r in ask("GET", f"/rest/searches?select=slug&owner_id=eq.{quote(person['id'])}", server=True)[0]])
+    ask("POST", "/auth/admin/remove-user", {"userId": person["id"]}, server=True)
+    forget(user=person["id"])
 
 
 # ---------- whose results are whose ----------
 
 
 def give(slug, user):
-    with db() as c:
-        c.execute("insert into searches values (?,?) on conflict (slug) do update set user=excluded.user", (slug, user))
-
-
-def slugs(user):
-    with db() as c:
-        return [r["slug"] for r in c.execute("select slug from searches where user=? order by slug", (user,))]
-
-
-def owns(user, slug):
-    with db() as c:
-        return bool(c.execute("select 1 from searches where slug=? and user=?", (slug, user)).fetchone())
+    """These results are this person's from now on."""
+    ask("DELETE", f"/rest/searches?slug=eq.{quote(slug)}", server=True)
+    ask("POST", "/rest/searches", {"slug": slug, "owner_id": user}, server=True)
+    with LOCK:
+        SEEN.clear()
 
 
 def new_slug(user, name):
     """A folder of their own. The random end keeps two people called Alex apart and says nothing to anybody who guesses."""
     slug = f"{re.sub(r'[^a-z0-9]+', '-', str(name).lower()).strip('-')[:20].strip('-') or 'me'}-{secrets.token_hex(5)}"
-    give(slug, user)
+    ask("POST", "/rest/searches", {"slug": slug, "owner_id": user}, server=True)
+    forget(user=user)
     return slug
 
 
 # ---------- how much each person may search ----------
 
 
-def _left(c, user, kind):
-    most, since = limits()[kind], time.time() - WEEK
-    rows = [r["at"] for r in c.execute("select at from usage where user=? and kind=? and at>? and failed=0 order by at", (user, kind, since))]
-    tried = c.execute("select count(*) from usage where user=? and kind=? and at>?", (user, kind, since)).fetchone()[0]
-    left = max(0, most - len(rows))
-    if tried >= most * 2 + 2:  # failed ones are given back, but not without end: they cost money too
-        left = 0
-        rows = rows or [r["at"] for r in c.execute("select at from usage where user=? and kind=? and at>? order by at", (user, kind, since))]
-    return {"left": left, "of": most, "next": rows[0] + WEEK if not left and rows else None}
-
-
 def left(user):
-    with db() as c:
-        return {k: _left(c, user, k) for k in KINDS}
+    most = limits()
+    return {k: call("radar_left", p_owner=user, p_kind=k, p_of=most[k]) for k in KINDS}
 
 
-def _may(c, user, kind):
-    got = _left(c, user, kind)
-    if not got["left"]:
-        when = time.strftime("%A %d %B", time.localtime(got["next"])).replace(" 0", " ") if got["next"] else ""
-        raise Limit(f"You've used your {got['of']} {KINDS[kind]} for this week." + (f" The next one opens on {when}." if when else ""))
-    if kind == "run":
-        today = c.execute("select count(*) from usage where kind='run' and at>?", (time.time() - DAY,)).fetchone()[0]
-        if today >= limits()["all"]:
-            raise Limit("Job radar has reached its searches for today. Try again tomorrow: yours is still there.")
+def _spend(kind, take, user=None, slug=None):
+    most = limits()
+    got = call("radar_spend", p_owner=user, p_slug=slug, p_kind=kind, p_of=most[kind], p_all=most["all"], p_take=take)
+    if got.get("limit") == "person":
+        opens = got["left"]["next"]
+        when = time.strftime("%A %d %B", time.localtime(opens)).replace(" 0", " ") if opens else ""
+        raise Limit(f"You've used your {most[kind]} {KINDS[kind]} for this week." + (f" The next one opens on {when}." if when else ""))
+    if got.get("limit") == "all":
+        raise Limit("Job radar has reached its searches for today. Try again tomorrow: yours is still there.")
+    if got.get("limit"):
+        raise AccountError("These results don't belong to any account.")
+    return got["use"]
 
 
 def may(user, *kinds):
     """Raises Limit when one of these can't be started now. Takes nothing."""
-    with db() as c:
-        for k in kinds:
-            _may(c, user, k)
+    for k in kinds:
+        _spend(k, False, user=user)
 
 
 def spend(slug, kind):
     """Take one from the person these results belong to. Returns what `failed` needs to give it back."""
-    with db() as c:
-        s = c.execute("select user from searches where slug=?", (slug,)).fetchone()
-        if not s:
-            raise AccountError("These results don't belong to any account.")
-        _may(c, s["user"], kind)
-        return c.execute("insert into usage (user,kind,at) values (?,?,?)", (s["user"], kind, time.time())).lastrowid
+    return _spend(kind, True, slug=slug)
 
 
 def failed(use):
     """It didn't work out: the person gets it back."""
-    with db() as c:
-        c.execute("update usage set failed=1 where id=?", (use,))
+    ask("PATCH", f"/rest/usage?id=eq.{int(use)}", {"failed": True}, server=True)
+
+
+# ---------- for whoever runs the app ----------
+
+
+def users(email=""):
+    out = []
+    while True:
+        got = ask(
+            "GET",
+            f"/auth/admin/list-users?limit=100&offset={len(out)}&sortBy=email" + (f"&searchField=email&searchValue={quote(email)}" if email else ""),
+            server=True,
+        )[0]
+        out += got["users"]
+        if not got["users"] or len(out) >= got.get("total", 0):
+            return out
 
 
 def people():
-    """Everyone with an account and what they used in 7 days, for `python -m radar accounts`."""
-    with db() as c:
-        users = [dict(u) for u in c.execute("select id, email, name, created from users order by created")]
-    return [{**u, "slugs": slugs(u["id"]), "left": left(u["id"])} for u in users]
+    """Everyone with an account and what they have left, for `python -m radar accounts`."""
+    slugs: dict = {}
+    for r in ask("GET", "/rest/searches?select=slug,owner_id&order=slug", server=True)[0]:
+        slugs.setdefault(r["owner_id"], []).append(r["slug"])
+    return [{"id": u["id"], "email": u["email"], "slugs": slugs.get(u["id"], []), "left": left(u["id"])} for u in users()]
 
 
 def id_of(email):
-    with db() as c:
-        u = c.execute("select id from users where email=?", (clean_email(email),)).fetchone()
-    if not u:
+    email = clean_email(email)
+    found = next((u["id"] for u in users(email) if u["email"] == email), None)
+    if not found:
         raise AccountError("Nobody has an account with that email.")
-    return u["id"]
+    return found
