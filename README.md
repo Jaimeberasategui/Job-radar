@@ -39,7 +39,8 @@ You pay the services directly. A typical search costs about **$0.45**:
 Reading your CV is paid once, when you upload it. Each search ends with what every step cost, also kept in
 `people/<you>/data/costs.jsonl`. These are estimates from list prices; your accounts show the exact amounts.
 
-Claude Opus picks the jobs and tailors the CVs; Claude Haiku, about 20 times cheaper, sorts the companies. Change them with
+Claude Opus picks the jobs and tailors the CVs; Claude Haiku, about 40 times cheaper, sorts the companies and reads
+the job pages Firecrawl finds. Change them with
 `RADAR_MODEL` and `RADAR_SMALL_MODEL` in `.env`.
 
 Shared caches (`shared/`) make later runs cheaper: companies already researched aren't looked up again.

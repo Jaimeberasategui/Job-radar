@@ -6,12 +6,13 @@ python tests/test_places_strict.py
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 import places  # noqa: E402
 
-from radar import steps  # noqa: E402
+from radar import llm, steps, web_jobs  # noqa: E402
 
 CV = {"locations": [], "queries_core": ["x"], "queries_hubs": ["x"]}
 
@@ -85,6 +86,14 @@ class Strict(unittest.TestCase):
         self.assertEqual(places.tidy(w, "Bilbao, Granada, Madrid & Valencia"), "Madrid (and 3 other places)")
         for same in ("Madrid, Spain", "Carrer de la Marina 16-18, 08005 Barcelona, Catalunya, ES", "Paris; London", "", None):
             self.assertEqual(places.tidy(w, same), same)
+
+
+class WebPages(unittest.TestCase):
+    def test_job_pages_are_read_by_the_small_model(self):
+        P = {"locations": [{"label": "Madrid", "linkedin": "Madrid, Spain", "bucket": "es"}]}
+        with mock.patch.object(llm, "ask_json", return_value={"jobs": []}) as ask:
+            web_jobs.read_pages(P, [{"url": "https://a.co/1", "title": "Analyst", "markdown": "text"}])
+        self.assertEqual(ask.call_args.kwargs["model"], llm.SMALL_MODEL)
 
 
 if __name__ == "__main__":
