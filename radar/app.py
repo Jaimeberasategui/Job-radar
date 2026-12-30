@@ -3,6 +3,7 @@
   python -m radar app            -> http://localhost:8770
 
 Runs only on this computer (bound to 127.0.0.1). Each person's files stay in people/<name>/.
+With accounts on (radar/accounts.py), people sign in and reach only their own files; Handler.stopped() decides that for every request.
 Steps run one at a time per person as `python -m radar init|run`, so the app and the command line do the same thing.
 """
 
@@ -19,7 +20,7 @@ import time
 import traceback
 import webbrowser
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -30,7 +31,7 @@ import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
 
-from radar import open_jobs, own_jobs  # noqa: E402
+from radar import accounts, open_jobs, own_jobs  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
@@ -38,7 +39,7 @@ MAX_CV = 10 * 1024 * 1024
 LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
-VERSION = 7  # raise when web/ needs something new from this file: the page then asks for a restart
+VERSION = 8  # raise when web/ needs something new from this file: the page then asks for a restart
 WEB_JOBS = "Searching employers' own job pages"
 OPEN_JOBS = "Searching employers' hiring systems"
 TOGETHER = [
@@ -98,11 +99,12 @@ def start(slug, kind, *extra):
         j = JOBS.get(slug)
         if j and j["proc"] and j["proc"].poll() is None:
             return False
+        use = accounts.spend(slug, kind) if switches.accounts() else None
         args = [sys.executable, "-u", "-m", "radar", kind, slug, *extra]
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
         proc = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env)
-        JOBS[slug] = {"proc": proc, "kind": kind, "lines": [], "started": time.time()}
-        set_state(slug, stage="reading" if kind == "init" else "running", error=None)
+        JOBS[slug] = {"proc": proc, "kind": kind, "lines": [], "started": time.time(), "use": use}
+        set_state(slug, stage="reading" if kind == "init" else "running", error=None, limit=None)
     threading.Thread(target=_pump, args=(slug, proc, kind), daemon=True).start()
     return True
 
@@ -119,6 +121,8 @@ def _pump(slug, proc, kind):
     lines = JOBS[slug]["lines"]
     st = read_json(state_path(slug), {}) or {}
     if code:
+        if JOBS[slug].get("use"):  # only what worked counts towards their limit
+            accounts.failed(JOBS[slug]["use"])
         msg = next((l for l in reversed(lines) if l.strip()), f"stopped (exit {code})")
         if kind == "init" and st.get("renewing"):  # the new CV couldn't be read: put the earlier one back
             restore_cv(pdir(slug), st["renewing"])
@@ -144,7 +148,10 @@ def _pump(slug, proc, kind):
             from radar.steps import apply_answers
 
             apply_answers(d, a)
-            start(slug, "run", *run_flags(a), *(["--skip-scan"] if then == "same" and (d / "data" / "raw.json").exists() else []))
+            try:
+                start(slug, "run", *run_flags(a), *(["--skip-scan"] if then == "same" and (d / "data" / "raw.json").exists() else []))
+            except accounts.AccountError as e:
+                set_state(slug, stage="error", error=str(e), failed="run", limit=True)
     else:
         set_state(slug, stage="done", finished=time.time())
 
@@ -482,7 +489,13 @@ def own_job(slug, a):
     else:
         a = own_jobs.clean(a)  # what can be put right is said at once, before anything is spent
         fields = [f"--{k}={a[k]}" for k in own_jobs.FIELDS if a[k]]
-        one_step(slug, "add", slug, *fields, text=a["text"], failed="Couldn't add this job. Try again in a minute.")
+        use = accounts.spend(slug, "add") if switches.accounts() else None
+        try:
+            one_step(slug, "add", slug, *fields, text=a["text"], failed="Couldn't add this job. Try again in a minute.")
+        except ValueError:
+            if use:
+                accounts.failed(use)
+            raise
     return (read_json(d / "site" / "jobs.json", {}) or {}).get("own", [])
 
 
@@ -519,12 +532,18 @@ def suggested_places(P):
     return out
 
 
+# messages meant for whoever runs the app, not for the people using it
+INSIDE = re.compile(r"API|ant auth|\.env|\.py\b|\.json|treg|Firecrawl|Error\b|Exception|Traceback|exit \d|[A-Za-z]:[\\/]|/home/|radar run|billing|credit", re.I)
+
+
 def person_view(slug):
     d = pdir(slug)
     P = read_json(d / "data" / "profile.json", {}) or {}
     st = read_json(state_path(slug), {}) or {}
     if not st and (d / "site" / "index.html").exists():
         st = {"stage": "done"}
+    if switches.accounts() and st.get("error") and not st.get("limit") and INSIDE.search(st["error"]):  # app_log.txt has the details
+        st["error"] = "Something went wrong on our side. Try again in a few minutes."
     return {
         "slug": slug,
         "state": st,
@@ -554,8 +573,78 @@ def person_view(slug):
     }
 
 
+SLUG = r"[a-z0-9][a-z0-9_-]{0,40}"
+COOKIE = "radar_session"
+OPEN_PAGES = {"", "/", "/intro.html", "/signin", "/join", "/reset"}  # what anybody may see without signing in
+ACCOUNT_PAGES = {"/signin", "/join", "/reset", "/account"}
+OPEN_API = {"/api/account", "/api/signin", "/api/signup", "/api/reset"}
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = "radar"
+    user: dict = {}  # who is signed in: {id, email, name}
+
+    # ---------- accounts ----------
+
+    def session(self):
+        return next((v for k, _, v in (c.strip().partition("=") for c in (self.headers.get("Cookie") or "").split(";")) if k == COOKIE), "")
+
+    def stopped(self):
+        """True when this request may not go on; the answer has been sent. With accounts on, everything needs a sign-in except the
+        lists above, and anything that names a person's folder needs to be the owner's. Others get the same answer as for
+        a folder that doesn't exist."""
+        path = unquote(urlparse(self.path).path)
+        if not switches.accounts():
+            if path in ACCOUNT_PAGES:
+                self.go("/start")
+            return path in ACCOUNT_PAGES
+        self.user = accounts.who(self.session()) or {}
+        api = path.startswith("/api/")
+        if not self.user:
+            if path in OPEN_API or not api and path in OPEN_PAGES and "p" not in parse_qs(urlparse(self.path).query):
+                return False
+            if api:
+                self.send_json({"error": "Sign in to go on."}, 401)
+            else:
+                self.go("/signin?next=" + quote(self.path, safe=""))
+            return True
+        m = re.match(rf"^/p/({SLUG})(?:/|$)", path) or re.match(rf"^/api/[a-z-]+/({SLUG})$", path)
+        if m and not accounts.owns(self.user["id"], m[1]):
+            if api:
+                self.send_json({"error": "not found"}, 404)
+            else:
+                self.send_error(404)
+            return True
+        return False
+
+    def go(self, where):
+        self.send_response(302)
+        self.send_header("Location", where)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def signed_in(self, code):
+        """Answer with the session's cookie. Scripts can't read it, and other sites can't make the browser send it with a change."""
+        secure = "; Secure" if os.environ.get("RADAR_HTTPS") == "1" else ""
+        age = accounts.SESSION if code else 0
+        self.send_json({"ok": True}, cookie=f"{COOKIE}={code}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{secure}")
+
+    def account(self, action, a):
+        """POST /api/signin, signup, reset, signout, password, close."""
+        text = {k: v if isinstance(v, str) else "" for k, v in a.items()}.get
+        if action == "signin":
+            return self.signed_in(accounts.sign_in(text("email"), text("password"), self.client_address[0]))
+        if action == "signup":
+            return self.signed_in(accounts.sign_up(text("email"), text("name"), text("password"), text("code")))
+        if action == "reset":
+            return self.signed_in(accounts.reset_password(text("code"), text("password")))
+        if action == "password":
+            return self.signed_in(accounts.change_password(self.user["id"], text("old"), text("password")))
+        if action == "close":
+            accounts.delete(self.user["id"], text("password"), erase)
+        else:
+            accounts.sign_out(self.session())
+        return self.signed_in("")
 
     def log_message(self, fmt, *args):
         if "/api/" in self.path and "state" in self.path:
@@ -567,7 +656,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         p = unquote(u.path)
         if "\0" in p:
             return str(WEB / "__none__")
-        m = re.match(r"^/p/([a-z0-9][a-z0-9_-]{0,40})(/.*)?$", p)
+        m = re.match(rf"^/p/({SLUG})(/.*)?$", p)
+        if m and switches.accounts() and not (self.user and accounts.owns(self.user["id"], m[1])):
+            return str(WEB / "__none__")  # stopped() has already refused it; this is the second lock on the same door
         if m:
             base, rest = PEOPLE / m.group(1) / "site", m.group(2) or "/"
             if v := re.search(r"^(?:/past/[^/]+)?/vendor/([\w.-]+)$", rest):  # the map library, the same for everyone
@@ -581,6 +672,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 rest = old.group(2)
         else:
             # "/" is the intro; "/start" (and older "/?p=name" links) is the app itself
+            if p in ACCOUNT_PAGES:
+                return str(WEB / "account.html")
             home = "/app.html" if "p" in parse_qs(u.query) else "/intro.html"
             base, rest = WEB, {"/": home, "": home, "/start": "/app.html"}.get(p, p)
             if rest.lstrip("/") not in ("app.html", "intro.html"):
@@ -595,12 +688,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return str(WEB / "index.html")
         return str(target)
 
-    def send_json(self, obj, code=200):
+    def send_json(self, obj, code=200, cookie=None):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
@@ -609,8 +704,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return (self.headers.get("Content-Type") or "").startswith("application/json") and n <= 2_000_000
 
     def end_headers(self):
-        if self.path.startswith("/p/") and self.path.split("?")[0].endswith(("jobs.json", ".html", "/")):
-            self.send_header("Cache-Control", "no-store")
+        path = self.path.split("?")[0]
+        if path.startswith("/p/") and (path.endswith(("jobs.json", ".html", "/")) or switches.accounts() and not re.search(r"/(vendor|geo)/", path)):
+            self.send_header("Cache-Control", "no-store")  # with accounts, a CV must not stay in a shared browser after signing out
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
         super().end_headers()
 
     def send_page(self):
@@ -627,6 +725,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_error(405)
 
     def do_GET(self):
+        if self.stopped():
+            return
         u = urlparse(self.path)
         if u.path == "/p" or re.fullmatch(rf"/p/[^/]+(/past/{past.ID})?", u.path):
             self.send_response(301)
@@ -636,6 +736,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not u.path.startswith("/api/"):
             return self.send_page()
         try:
+            if u.path == "/api/account":
+                me = None if not self.user else {"email": self.user["email"], "name": self.user["name"], "left": accounts.left(self.user["id"])}
+                return self.send_json({"accounts": switches.accounts(), "user": me})
             if u.path == "/api/setup":
                 return self.send_json(setup_status())
             if u.path == "/api/suggest":
@@ -645,20 +748,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"found": found, "classic": [c[0] for c in roles.CLASSIC]})
             if u.path == "/api/people":
                 out = []
-                for d in sorted(PEOPLE.iterdir()) if PEOPLE.exists() else []:
+                mine = accounts.slugs(self.user["id"]) if switches.accounts() else None
+                for d in [PEOPLE / s for s in mine] if mine is not None else sorted(PEOPLE.iterdir()) if PEOPLE.exists() else []:
                     if not d.is_dir() or d.name in ("example", "_check") or not (d / "cv.pdf").exists():
                         continue
-                    if True:
-                        P = read_json(d / "data" / "profile.json", {}) or {}
-                        st = read_json(d / "data" / "app_state.json", {}) or {}
-                        out.append(
-                            {
-                                "slug": d.name,
-                                "name": P.get("name") or d.name,
-                                "has_site": (d / "site" / "index.html").exists(),
-                                "stage": st.get("stage") or ("done" if (d / "site" / "index.html").exists() else ""),
-                            }
-                        )
+                    P = read_json(d / "data" / "profile.json", {}) or {}
+                    st = read_json(d / "data" / "app_state.json", {}) or {}
+                    out.append(
+                        {
+                            "slug": d.name,
+                            "name": P.get("name") or (d.name if mine is None else "Your CV"),
+                            "has_site": (d / "site" / "index.html").exists(),
+                            "stage": st.get("stage") or ("done" if (d / "site" / "index.html").exists() else ""),
+                        }
+                    )
                 return self.send_json({"people": out})
             m = re.fullmatch(r"/api/tracker/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
@@ -676,15 +779,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
-        n = int(self.headers.get("Content-Length") or 0)
+        n = int(self.headers.get("Content-Length") or 0) if (self.headers.get("Content-Length") or "0").isdigit() else MAX_CV + 1
         if n > MAX_CV:
             return self.send_json({"error": "The file is over 10 MB."}, 413)
         body = self.rfile.read(n)
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != self.headers.get("Host"):  # another website asking in this person's name
+            return self.send_json({"error": "This can only be done from Job radar itself."}, 403)
+        if self.stopped():
+            return
         try:
+            m = re.fullmatch(r"/api/(signin|signup|reset|signout|password|close)", u.path)
+            if m and switches.accounts():
+                a = json.loads(body or b"{}") if self.is_json(n) else None
+                if not isinstance(a, dict):
+                    return self.send_json({"error": "expected JSON"}, 400)
+                return self.account(m[1], a)
             if u.path == "/api/upload":
                 if not body.startswith(b"%PDF"):
                     return self.send_json({"error": "That isn't a PDF. Export your CV as PDF and try again."}, 400)
-                slug = slug_of((q.get("name") or ["me"])[0])
+                name = (q.get("name") or ["me"])[0]
+                if switches.accounts():
+                    accounts.may(self.user["id"], "init")  # said before anything is saved
+                slug = accounts.new_slug(self.user["id"], name) if switches.accounts() else slug_of(name)
                 d = pdir(slug)
                 if JOBS.get(slug) and JOBS[slug]["proc"] and JOBS[slug]["proc"].poll() is None:
                     return self.send_json({"error": f"{slug} is already running."}, 409)
@@ -710,6 +827,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "That isn't a PDF. Export your CV as PDF and try again."}, 400)
                 if running(slug):
                     return self.send_json({"error": "A search is running. Update your CV when it finishes."}, 409)
+                if switches.accounts():
+                    accounts.may(self.user["id"], "init", *(["run"] if (pdir(slug) / "data" / "answers.json").exists() else []))
                 renew_cv(slug, body, "same" if (q.get("then") or [""])[0] == "same" else "new")
                 return self.send_json(person_view(slug))
             m = re.fullmatch(r"/api/(cv|people|email)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
@@ -762,6 +881,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     raise ValueError("expected answers")
                 if not [r for r in a.get("roles") or [] if str(r).strip()]:
                     raise ValueError("Choose at least one role.")  # never searched for on their behalf
+                if switches.accounts():
+                    accounts.may(self.user["id"], "run")
                 (d / "data" / "answers.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
                 reading = slug in JOBS and JOBS[slug]["kind"] == "init" and JOBS[slug]["proc"].poll() is None
                 st = set_state(slug, answered=True, **({} if reading else {"read": (d / "data" / "profile.json").exists()}))
@@ -813,6 +934,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self.send_json({"entry": people_for(d, [{"id": a["id"]}]).get(a["id"])})
 
 
+def erase(slugs):
+    """Delete everything of these people: CV, answers, results and applications. For someone closing their account."""
+    if any(running(s) for s in slugs):
+        raise accounts.AccountError("A search is running. Close your account when it finishes.")
+    for s in slugs:
+        if pdir(s).exists():
+            shutil.rmtree(pdir(s))
+        JOBS.pop(s, None)
+
+
 PEOPLE_LOCK = threading.Lock()  # one paid lookup at a time, so a double click can't pay twice
 
 
@@ -822,6 +953,8 @@ def serve(port=8770, open_browser=True):
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://localhost:{port}/"
     print(f"Job radar running at {url}  (Ctrl+C to stop)")
+    if switches.accounts():
+        print("Accounts are on. Invite someone with: python -m radar invite")
     if open_browser:
         webbrowser.open(url)
     try:

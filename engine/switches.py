@@ -4,6 +4,9 @@ RADAR_LINKEDIN=1  search LinkedIn through treg. LinkedIn's terms forbid automate
                   version other people use.
 RADAR_CONTACTS=1  look up people to write to. That is personal data about people who never agreed to it (GDPR).
 
+RADAR_ACCOUNTS=1  several people use this copy: they sign in, and see only their own results (radar/accounts.py). The two sources
+                  above are then always off, whatever .env says.
+
 RADAR_PLAN=free   show only the first FREE_JOBS roles of each search, the way a free account would see it. No payment is built.
 """
 
@@ -13,11 +16,15 @@ from pathlib import Path
 
 
 def linkedin():
-    return os.environ.get("RADAR_LINKEDIN") == "1"
+    return os.environ.get("RADAR_LINKEDIN") == "1" and not accounts()
 
 
 def contacts():
-    return os.environ.get("RADAR_CONTACTS") == "1"
+    return os.environ.get("RADAR_CONTACTS") == "1" and not accounts()
+
+
+def accounts():
+    return os.environ.get("RADAR_ACCOUNTS") == "1"
 
 
 FREE_JOBS = 15

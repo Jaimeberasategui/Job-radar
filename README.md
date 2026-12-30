@@ -109,6 +109,22 @@ places you chose". Narrow searches can still find fewer than 50 roles: the page 
 `RADAR_PLAN=free` in `.env` shows the page as a free account would see it: the first 15 roles, and the number of the others. The
 others are left out by the server, not hidden by the page. There is no payment in the project.
 
+### Several people, one app
+
+`python -m radar app --accounts` asks people to sign in. Each one sees only their own CV, searches and applications.
+Without `--accounts` the app works as before, with no sign-in.
+
+```
+python -m radar invite 3                          three links, each makes one account within 14 days
+python -m radar accounts                          who has an account, and what they have left this week
+python -m radar accounts --reset alex@example.com a link to choose a new password
+python -m radar accounts --give alex alex@example.com   hand people/alex, made without accounts, to that person
+```
+
+Each person may start 3 searches, 5 CV readings and 10 jobs of their own in 7 days, and everyone together 10 searches a day.
+Failed ones are given back. `.env.example` lists the settings that change this. LinkedIn and people lookups are always off
+with accounts on. The app still listens only on your own computer: putting it online also needs https and a server.
+
 ### Match levels and missing skills
 
 **Strong match**, **Good match** and **Stretch** say how many of an ad's must-haves your CV shows, by text rules with no AI. A
@@ -244,6 +260,7 @@ engine/           the mechanical steps:
   build_cities.py   one-off: rebuilds shared/cities.tsv from GeoNames
 web/intro.html    the front page: slogan with jobs orbiting a globe, offers sifted by themselves, features, who it's for, how it works, questions, Try it free
 web/app.html      the app: CV upload, questions, progress
+web/account.html  sign in, create an account, what is left, delete everything
 web/index.html    the results page (plain HTML/JS, no build step)
 shared/           company caches and map files every person reuses
 people/<name>/    one folder per person: cv.pdf, data/, output/, site/  (ignored by git, except people/example/)

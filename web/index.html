@@ -305,7 +305,7 @@ footer p{margin:4px 0;max-width:80ch}
 </style>
 </head>
 <body>
-<div class="site"><div class="wrap"><a class="home" href="/">Job radar</a><nav aria-label="Your results" id="nav"><a href="#topBand">Picks</a><a href="#ownSec">Add a job</a><a href="#peSec">People</a><a href="#outSec">Applications<i id="navN" hidden></i></a><a href="#mxSec">Match matrix</a><a href="#doSec">Skills</a><a href="#mapSec">Companies</a><a href="#listSec">All roles</a></nav></div></div>
+<div class="site"><div class="wrap"><a class="home" href="/">Job radar</a><nav aria-label="Your results" id="nav"><a href="#topBand">Picks</a><a href="#ownSec">Add a job</a><a href="#peSec">People</a><a href="#outSec">Applications<i id="navN" hidden></i></a><a href="#mxSec">Match matrix</a><a href="#doSec">Skills</a><a href="#mapSec">Companies</a><a href="#listSec">All roles</a></nav><a class="acct" id="acct" href="/account" hidden>Account</a></div></div>
 <header class="hero"><div class="wrap">
   <p class="kicker" id="kicker"></p>
   <h1 id="headline">Finding roles that fit your CV…</h1>
@@ -996,6 +996,7 @@ $("#mxH").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)re
 $("#mxMore").onclick=()=>{MXALL=!MXALL;renderMatrix()};
 {const m=location.pathname.match(/^\/p\/([a-z0-9_-]+)\//);if(m){const a=$("#editAns");a.href=`/start?p=${m[1]}&edit=1`}}
 if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
+  fetch("/api/account").then(r=>r.json()).then(d=>{$("#acct").hidden=!d.user}).catch(()=>{});
   fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=6)){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
   fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
     if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}

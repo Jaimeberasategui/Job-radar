@@ -6,6 +6,8 @@
   python -m radar more  <name>                        read the next matches of the last search and show more roles
   python -m radar serve <name> [--port 8770]          open your results at http://localhost:8770
   python -m radar outcomes <name>                     replies, interviews and offers from your tracker
+  python -m radar app --accounts                       several people use it: they sign in and see only their own results
+  python -m radar invite [how many]                   links for people to make an account
   python -m radar check                               check keys and tools
 
 <name> is a short folder name for the person, e.g. "alex". Everything for them lives in people/<name>/.
@@ -327,9 +329,44 @@ def cmd_people(a):
 
 
 def cmd_app(a):
+    if a.accounts:
+        os.environ["RADAR_ACCOUNTS"] = "1"
     from .app import serve
 
     serve(a.port, not a.no_browser)
+
+
+def account_link(kind, code):
+    return f"{os.environ.get('RADAR_URL', 'http://localhost:8770').rstrip('/')}/{kind}?code={code}"
+
+
+def cmd_invite(a):
+    from . import accounts
+
+    print("Each link makes one account, within 14 days:")
+    for _ in range(max(1, min(a.count, 50))):
+        print("  " + account_link("join", accounts.new_link("invite")))
+
+
+def cmd_accounts(a):
+    """Who has an account and what they have left this week. With --reset or --give, change one."""
+    from . import accounts
+
+    try:
+        if a.reset:
+            print("Send them this link. It works once, for a day:\n  " + account_link("reset", accounts.reset_link(a.reset)))
+        elif a.give:
+            slug, email = a.give
+            if not pdir_of(slug).is_dir():
+                sys.exit(f"There is no people/{slug}.")
+            accounts.give(slug, accounts.id_of(email))
+            print(f"people/{slug} now belongs to {email}.")
+        else:
+            for u in accounts.people():
+                used = ", ".join(f"{v['left']} of {v['of']} {accounts.KINDS[k]} left" for k, v in u["left"].items())
+                print(f"{u['email']}  {used}  [{', '.join(u['slugs'])}]")
+    except accounts.AccountError as e:
+        sys.exit(str(e))
 
 
 def cmd_outcomes(a):
@@ -362,7 +399,15 @@ def main():
     p = sub.add_parser("app", help="open the app: upload a CV, answer a few questions, see results")
     p.add_argument("--port", type=int, default=8770)
     p.add_argument("--no-browser", action="store_true")
+    p.add_argument("--accounts", action="store_true", help="several people use it: they sign in and see only their own results")
     p.set_defaults(f=cmd_app)
+    p = sub.add_parser("invite", help="links for people to make an account")
+    p.add_argument("count", nargs="?", type=int, default=1)
+    p.set_defaults(f=cmd_invite)
+    p = sub.add_parser("accounts", help="who has an account, and what they have left this week")
+    p.add_argument("--reset", metavar="EMAIL", help="a link for them to choose a new password")
+    p.add_argument("--give", nargs=2, metavar=("NAME", "EMAIL"), help="hand people/NAME, made without accounts, to this person")
+    p.set_defaults(f=cmd_accounts)
     p = sub.add_parser("init", help="read a CV and set up the search")
     p.add_argument("name")
     p.add_argument("--cv", required=True)

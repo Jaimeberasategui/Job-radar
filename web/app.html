@@ -17,7 +17,7 @@ body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpa
 .wrap{width:min(1180px,100% - 40px);margin:0 auto}
 .site{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;font-weight:800}
 .site a{color:var(--ink);text-decoration:none;padding:10px 0}
-.site a+a{color:var(--mute);font-weight:600;font-size:15px}.site a+a:hover{color:var(--ink)}
+.site .acts{gap:0 22px}.site .acts a{color:var(--mute);font-weight:600;font-size:15px}.site .acts a:hover{color:var(--ink)}
 main{padding:clamp(16px,5vh,56px) 0 clamp(64px,11vh,120px)}
 h1{margin:0;font-weight:800;font-size:clamp(36px,4.8vw,64px);line-height:1.03;letter-spacing:-.03em;text-wrap:balance}
 h1:focus,h2:focus{outline:none}
@@ -116,7 +116,7 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
 </style>
 </head>
 <body>
-<header class="wrap site"><a href="/">Job radar</a><a href="/start" id="mine" hidden>My searches</a></header>
+<header class="wrap site"><a href="/">Job radar</a><span class="acts"><a href="/start" id="mine" hidden>My searches</a><a href="/account" id="acct" hidden>Account</a></span></header>
 
 <!-- 1. Upload -->
 <main id="vIntro"><div class="wrap">
@@ -252,6 +252,7 @@ details p{margin:6px 0 0;color:var(--mute);font-size:15px;overflow-wrap:anywhere
     <button type="button" class="btn go" id="next">Next</button>
     <button type="button" class="btn go" id="go">Find my matches</button>
     <p class="err" id="qErr" role="alert"></p>
+    <p class="muted" id="left" style="margin:0;flex-basis:100%" hidden></p>
   </div>
 </div></div></main>
 
@@ -317,7 +318,15 @@ drop2.onsubmit=async e=>{e.preventDefault();if(!file2)return;$("#up2").disabled=
     renewing=false;editing=false;S=d;history.replaceState(null,"","/start?p="+slug);render();poll()}
   catch(err){$("#upErr2").textContent=err.message;$("#up2").disabled=false}};
 
-fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=7))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
+/* ---------- accounts: how many searches are left ---------- */
+const day=t=>new Date(t*1000).toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+async function account(){try{const u=(await(await fetch("/api/account")).json()).user;if(!u)return;
+  $("#acct").hidden=false;const x=u.left.run,c=u.left.init;
+  $("#left").textContent=x.left?`You have ${x.left} of ${x.of} searches left this week.`:`You've used your searches for this week.${x.next?` The next one opens on ${day(x.next)}.`:""}`;
+  $("#go").disabled=!x.left;$("#left").hidden=$("#go").hidden;
+  if(!c.left&&!$("#upErr").textContent)$("#upErr").textContent=`You've uploaded as many CVs as you can this week.${c.next?` The next one opens on ${day(c.next)}.`:""}`}catch(e){}}
+account();
+fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=8))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
 
 /* ---------- questions ---------- */
 const QS=[...document.querySelectorAll("#vQ .q")];let step=0,far=0;
@@ -328,7 +337,7 @@ function goQ(n,focus=true){step=Math.max(0,Math.min(QS.length-1,n));far=Math.max
   QS.forEach((q,i)=>q.hidden=i!==step);
   $("#qbar").innerHTML=QS.map((q,i)=>`<li class="${i<=far?"done":""}"><button type="button" data-q="${i}"${i>far?" disabled":""}${i===step?' aria-current="step"':""}><span>${q.dataset.t}</span></button></li>`).join("");
   $("#qKick").textContent=last?"Last details":`Question ${step+1} of ${QS.length-1}`;
-  $("#back").hidden=!step;$("#next").hidden=last;$("#go").hidden=!last;
+  $("#back").hidden=!step;$("#next").hidden=last;$("#go").hidden=!last;$("#left").hidden=true;if(last)account();
   $("#qErr").textContent="";if(focus){QS[step].querySelector("h2").focus({preventScroll:true});window.scrollTo(0,0)}}
 $("#qbar").onclick=e=>{const b=e.target.closest("[data-q]");if(b&&ok(+b.dataset.q))goQ(+b.dataset.q)};
 const ok=to=>{const t=QS[step].dataset.t,no=to>step&&missing(t);$("#qErr").textContent=no?NEED[t]:"";return !no};
@@ -453,7 +462,7 @@ function render(){const st=S.state||{};
   }else{show("vRun");drawRun(S)}
 }
 async function poll(){clearTimeout(timer);
-  try{const r=await fetch("/api/state/"+slug);if(r.status===404){history.replaceState(null,"","/start");show("vIntro");return}S=await r.json();render()}catch(e){console.warn(e)}
+  try{const r=await fetch("/api/state/"+slug);if(r.status===401){location.href="/signin?next="+encodeURIComponent(location.pathname+location.search);return}if(r.status===404){history.replaceState(null,"","/start");show("vIntro");return}S=await r.json();render()}catch(e){console.warn(e)}
   const st=S?.state||{};if(st.stage==="error"||(st.stage==="done"))return; // finished: nothing left to wait for
   timer=setTimeout(poll,1500);
 }

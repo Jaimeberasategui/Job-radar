@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Your account | Job radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Overpass draws "·" off centre, touching the next word: take that one character from the system font */
+@font-face{font-family:Dot;src:local("Arial"),local("Helvetica"),local("Liberation Sans"),local("Roboto");unicode-range:U+00B7}
+/* same look as the front page (intro.html) */
+:root{color-scheme:dark;--black:#000;--ink:#f4f7f8;--mute:#9fb0b8;--line:#26323a;--edge:#3a4852;--card:#0b1115;--field:#151d22;--pink:#ff5cad;--sky:#bfe3ee;--ok:#4fd1a5}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpass,system-ui,sans-serif}
+.wrap{width:min(1180px,100% - 40px);margin:0 auto}
+.site{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;font-weight:800}
+.site a{color:var(--ink);text-decoration:none;padding:10px 0}
+.site a+a{color:var(--mute);font-weight:600;font-size:15px}.site a+a:hover{color:var(--ink)}
+main{padding:clamp(16px,5vh,56px) 0 clamp(64px,11vh,120px)}
+h1{margin:0;font-weight:800;font-size:clamp(36px,4.8vw,64px);line-height:1.03;letter-spacing:-.03em;text-wrap:balance}
+h1:focus,h2:focus{outline:none}
+h2{margin:0;font-weight:800;font-size:clamp(28px,3.4vw,44px);line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+h3{margin:0;font-weight:800;font-size:18px;line-height:1.3}
+.lede,.h{margin:18px 0 0;max-width:52ch;color:var(--mute);font-size:18px;text-wrap:pretty}
+.h{margin-top:12px;font-size:17px}
+.muted{color:var(--mute);font-size:15px}
+.err{color:var(--pink);font-weight:600;margin:0}.err:empty{display:none}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(32px,6vw,96px);align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(22px,2.6vw,34px)}
+.btn{font:600 15px Dot,Overpass,sans-serif;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background-color .15s,border-color .15s,transform .15s}
+.btn:hover{background:var(--field)}
+.btn:active{transform:scale(.96)}
+.btn.go{min-height:52px;padding:0 30px;border-radius:26px;background:var(--pink);border-color:var(--pink);color:#000;font-weight:800;font-size:17px}
+.btn.go:hover{background:var(--ink);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+input{font:inherit;font-size:16px;width:100%;padding:0 14px;min-height:48px;border-radius:10px;border:1px solid var(--edge);background:var(--field);color:var(--ink)}
+input::placeholder{color:#7f9099}
+label.f{display:grid;gap:8px;font-weight:600;font-size:15px}
+form{display:grid;gap:22px}
+label.f small{color:var(--mute);font-weight:400}
+.swap{margin:22px 0 0;color:var(--mute)}.swap a{color:var(--ink);font-weight:600;display:inline-block;padding:10px 0}
+.left{list-style:none;margin:22px 0 0;padding:0}
+.left li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 20px;padding:16px 0;border-top:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
+.left small{grid-column:1/-1;color:var(--mute);font-size:15px;font-weight:400}
+.stack{display:grid;gap:20px}
+.ok{color:#4fd1a5;font-weight:600;margin:0}.ok:empty{display:none}
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details>form{margin-top:16px}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+[hidden]{display:none!important}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<header class="wrap site"><a href="/">Job radar</a><a href="/start" id="mine" hidden>My searches</a></header>
+
+<main id="signin" hidden><div class="wrap split">
+  <div><h1>Sign in.</h1><p class="lede">Your CV, searches and applications are where you left them.</p>
+    <p class="swap">New here? You need an invitation: open the link you were sent.</p></div>
+  <form class="card" data-do="signin">
+    <label class="f">Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+    <label class="f">Password<input type="password" name="password" autocomplete="current-password" required maxlength="200"></label>
+    <p class="err" role="alert"></p>
+    <button class="btn go">Sign in</button>
+    <p class="muted" style="margin:0">Forgot your password? Ask the person who invited you for a new link.</p>
+  </form>
+</div></main>
+
+<main id="join" hidden><div class="wrap split">
+  <div><h1>Create your account.</h1><p class="lede">Upload your CV once and come back to your matches from any browser.</p>
+    <p class="lede">Other people using Job radar can't see your CV, your answers or your results. Claude, an AI model made by Anthropic, reads your CV, and the person running this test can reach the files if something needs fixing. You can delete everything at any time.</p>
+    <p class="swap">Already have an account? <a href="/signin">Sign in</a></p></div>
+  <form class="card" data-do="signup">
+    <label class="f">Your name<input type="text" name="name" autocomplete="name" required maxlength="60"></label>
+    <label class="f">Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+    <label class="f">Password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="200"><small>At least 10 characters</small></label>
+    <p class="err" role="alert"></p>
+    <button class="btn go">Create my account</button>
+  </form>
+</div></main>
+
+<main id="reset" hidden><div class="wrap split">
+  <div><h1>Choose a new password.</h1><p class="lede">You'll be signed out everywhere else.</p></div>
+  <form class="card" data-do="reset">
+    <label class="f">New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="200"><small>At least 10 characters</small></label>
+    <p class="err" role="alert"></p>
+    <button class="btn go">Save and sign in</button>
+  </form>
+</div></main>
+
+<main id="account" hidden><div class="wrap split">
+  <div><h1 id="hi">Your account</h1><p class="lede" id="mail"></p>
+    <form data-do="signout" style="margin-top:28px;justify-items:start"><p class="err" role="alert"></p><button class="btn">Sign out</button></form></div>
+  <div class="stack">
+    <section class="card"><h2 style="font-size:24px">What you have left</h2><ul class="left" id="left"></ul></section>
+    <details class="card"><summary>Change my password</summary>
+      <form data-do="password"><label class="f">Current password<input type="password" name="old" autocomplete="current-password" required maxlength="200"></label>
+        <label class="f">New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="200"><small>At least 10 characters</small></label>
+        <p class="err" role="alert"></p><p class="ok" role="status"></p><button class="btn">Change password</button></form></details>
+    <details class="card"><summary>Delete my account</summary>
+      <form data-do="close"><p class="h" style="margin:0">This deletes your CV, answers, results and saved applications. It can't be undone.</p>
+        <label class="f">Your password<input type="password" name="password" autocomplete="current-password" required maxlength="200"></label>
+        <p class="err" role="alert"></p><button class="btn">Delete everything</button></form></details>
+  </div>
+</div></main>
+
+<script>
+{
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),page=location.pathname.slice(1);
+const next=(()=>{try{const u=new URL(q.get("next")||"/start",location.origin);return u.origin===location.origin?u.pathname+u.search+u.hash:"/start"}catch(e){return "/start"}})(); // only ever a page of this site
+const TITLE={signin:"Sign in",join:"Create your account",reset:"Choose a new password",account:"Your account"};
+document.title=TITLE[page]+" | Job radar";$("#"+page).hidden=false;
+if(page==="join"||page==="reset"){history.replaceState(null,"",location.pathname); // the code is used from here on, and doesn't stay in the address
+  if(!q.get("code")){const f=$("#"+page+" form");f.querySelector(".err").textContent=page==="join"?"You need an invitation to create an account. Open the link you were sent.":"Open the link you were sent to choose a new password.";f.querySelector(".go").disabled=true}}
+const day=t=>new Date(t*1000).toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+async function load(){const d=await(await fetch("/api/account")).json(),u=d.user;
+  if(!u){location.replace("/signin");return}
+  $("#mine").hidden=false;$("#hi").textContent="Hi, "+u.name.split(" ")[0]+".";$("#mail").textContent="You're signed in as "+u.email+".";
+  const L=[["run","Searches"],["init","CV uploads"],["add","Jobs you add yourself"]];
+  $("#left").innerHTML=L.map(([k,l])=>{const x=u.left[k];return `<li><span>${l}</span><span>${x.left} of ${x.of}</span><small>${x.next?"The next one opens on "+day(x.next)+".":"Per week"}</small></li>`}).join("")}
+if(page==="account")load();
+for(const f of document.querySelectorAll("form"))f.onsubmit=async e=>{e.preventDefault();
+  const b=f.querySelector("button"),err=f.querySelector(".err"),ok=f.querySelector(".ok"),a=Object.fromEntries(new FormData(f)),what=f.dataset.do;
+  if(q.get("code"))a.code=q.get("code");
+  b.disabled=true;err.textContent="";if(ok)ok.textContent="";
+  try{const r=await fetch("/api/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(a)}),d=await r.json();
+    if(!r.ok)throw new Error(d.error||"Something went wrong. Try again in a moment.");
+    if(what==="password"){f.reset();ok.textContent="Password changed. Other devices have been signed out.";b.disabled=false;return}
+    if(what==="signout"||what==="close"){try{for(const k of Object.keys(localStorage))if(k.startsWith("sjr:"))localStorage.removeItem(k)}catch(e){} // nothing of theirs stays in a shared browser
+      location.replace("/");return}
+    location.replace(what==="signin"?next:"/start")}
+  catch(x){err.textContent=x.message==="Failed to fetch"?"Can't reach Job radar. Check your connection and try again.":x.message;b.disabled=false}};
+}
+</script>
+</body>
+</html>
