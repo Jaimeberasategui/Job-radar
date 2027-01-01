@@ -192,7 +192,7 @@ class Added(unittest.TestCase):
         (j,) = self.own()
         cv, pdf = self.d / "site" / j["pick"]["cv"], Path(j["pick"]["pdf"])
         self.assertTrue(cv.is_file() and pdf.is_file())
-        self.assertEqual(app.own_job("zed", {"remove": j["id"]}), [])
+        self.assertEqual(app.own_job("zed", {"remove": j["id"]}), {"own": []})
         self.assertFalse(cv.exists() or pdf.exists())
         self.assertTrue((self.d / "site/cv/base.pdf").exists())
 

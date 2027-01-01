@@ -28,11 +28,11 @@ on your computer.
 
 ## What it costs you
 
-You pay the services directly. A typical search costs about **$0.45**:
+You pay the services directly. A typical search costs about **$0.30**:
 
 | Service | Used for | Typical cost per run |
 |---|---|---|
-| [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.40 |
+| [Claude API](https://platform.claude.com) | reading your CV, classifying companies, picking the 15 and tailoring | ~$0.20 |
 | [Stapply's open job dataset](https://github.com/kalil0321/ats-scrapers) (no account) | about 4.5 million open jobs, 2.1 million of them in the US and 1.6 million in Europe: 82 hiring systems and career sites employers use, such as Greenhouse, Workday, SmartRecruiters and SuccessFactors, plus [EURES](https://eures.europa.eu), the EU's job portal | free |
 | [treg](https://treg.to) (optional) | company headcount growth | a few cents |
 | [Firecrawl](https://www.firecrawl.dev) (optional) | employers' job pages outside those systems | up to ~100 credits, plus Claude reading the pages |
@@ -40,9 +40,9 @@ You pay the services directly. A typical search costs about **$0.45**:
 Reading your CV is paid once, when you upload it. Each search ends with what every step cost, also kept in
 `people/<you>/data/costs.jsonl`. These are estimates from list prices; your accounts show the exact amounts.
 
-Claude Opus picks the jobs and tailors the CVs; Claude Haiku, about 40 times cheaper, sorts the companies and reads
-the job pages Firecrawl finds. Change them with
-`RADAR_MODEL` and `RADAR_SMALL_MODEL` in `.env`.
+Claude Opus reads your CV; Claude Sonnet, at half the price, picks the jobs and tailors the CVs; Claude Haiku, about 40
+times cheaper than Opus, sorts the companies and reads the job pages Firecrawl finds. Change them with `RADAR_MODEL`,
+`RADAR_PICK_MODEL` and `RADAR_SMALL_MODEL` in `.env`.
 
 Shared caches (`shared/`) make later runs cheaper: companies already researched aren't looked up again.
 
@@ -137,6 +137,12 @@ with accounts on. The app still listens only on your own computer: putting it on
   leaves it: open http://localhost:8025 to read them.
 - **Who may see what** is decided twice: by the app for every request, and by the database's own rules (`migrations/`).
 - **Files** stay in `people/`. With `RADAR_BUCKET` set, each person's folder is also kept in that private S3 bucket.
+- **The admin page**, `/admin`, is only for the account whose email is in `RADAR_ADMIN`; for anybody else it doesn't exist. It
+  shows who joined, how much they use it, how searches end and what they cost, makes and cancels invitations, changes a person's
+  weekly limit and pauses new searches. It never shows a CV, answers or which jobs somebody opened. The page where people join
+  tells them this.
+- **On AWS** the same app runs as two Lambda functions from one image (`Dockerfile`, `radar/cloud.py`): one answers the pages, the
+  other does the searches, so closing the page doesn't stop one. Files are then kept in S3 and progress in the database.
 - **To test the database rules** as well, see the top of `tests/test_accounts.py`. The usual checks use a stand-in for Amplify.
 
 ### Match levels and missing skills

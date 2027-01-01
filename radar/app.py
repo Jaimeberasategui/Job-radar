@@ -9,6 +9,7 @@ Steps run one at a time per person as `python -m radar init|run`, so the app and
 
 import http.server
 import importlib.util
+import io
 import json
 import os
 import re
@@ -25,17 +26,19 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "engine"))
+import costs  # noqa: E402
 import past  # noqa: E402
 import places  # noqa: E402
 import requirements  # noqa: E402
 import roles  # noqa: E402
 import switches  # noqa: E402
 
-from radar import accounts, files, open_jobs, own_jobs  # noqa: E402
+from radar import accounts, admin, files, open_jobs, outcomes, own_jobs  # noqa: E402
 
 WEB = ROOT / "web"
 PEOPLE = ROOT / "people"
-MAX_CV = 10 * 1024 * 1024
+MAX_MB = int(os.environ.get("RADAR_MAX_CV_MB") or 10)  # AWS Lambda takes less
+MAX_CV = MAX_MB * 1024 * 1024
 LINKEDIN = "Searching LinkedIn for roles"
 CONTACTS = "Finding who is hiring for each role"
 PEOPLE_STEP = "Finding people to reach out to"
@@ -93,43 +96,145 @@ def set_state(slug, **kw):
     return st
 
 
+def remote():
+    """The AWS Lambda function that runs the searches, when they don't run on this server (radar/cloud.py)."""
+    return os.environ.get("RADAR_WORKER", "")
+
+
+def current(slug):
+    """The last reading or search started for this person: {kind, lines, started, going, ok}, or None."""
+    if remote():
+        row = next((r for r in accounts.jobs(slug) if r["kind"] in ("run", "init")), None)
+        return row and {
+            "kind": row["kind"],
+            "lines": row["lines"],
+            "started": accounts.seconds(row["at"]),
+            "going": accounts.going(row),
+            "ok": row["state"] == "done",
+        }
+    j = JOBS.get(slug)
+    if not j:
+        return None
+    going = bool(j["proc"] and j["proc"].poll() is None)
+    return {"kind": j["kind"], "lines": j["lines"], "started": j["started"], "going": going, "ok": not going and j["proc"].returncode == 0}
+
+
 def start(slug, kind, *extra):
     """Run `python -m radar <kind> <slug> ...` in the background and keep its output."""
+    stage = {"stage": "reading" if kind == "init" else "running", "error": None, "failed": None, "limit": None}
+    if remote():
+        if running(slug):
+            return False
+        hand_over(slug, kind, [kind, slug, *extra], stage)
+        return True
     with LOCK:
         j = JOBS.get(slug)
         if j and j["proc"] and j["proc"].poll() is None:
             return False
-        use = accounts.spend(slug, kind) if switches.accounts() else None
-        args = [sys.executable, "-u", "-m", "radar", kind, slug, *extra]
-        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
-        proc = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env)
-        JOBS[slug] = {"proc": proc, "kind": kind, "lines": [], "started": time.time(), "use": use}
-        set_state(slug, stage="reading" if kind == "init" else "running", error=None, limit=None)
-    threading.Thread(target=_pump, args=(slug, proc, kind), daemon=True).start()
+        launch(slug, kind, [kind, slug, *extra], accounts.begin(slug, kind) if switches.accounts() else None)
+        set_state(slug, **stage)
+    threading.Thread(target=_pump, args=(slug,), daemon=True).start()
     return True
 
 
-def _pump(slug, proc, kind):
+def hand_over(slug, kind, args, stage=None, **more):
+    """Have the other Lambda function do it. What it needs is in the bucket before it is asked."""
+    import boto3
+
+    use = accounts.begin(slug, kind)
     try:
-        _follow(slug, proc, kind)
-    finally:
-        files.changed(PEOPLE, slug)
+        if stage:
+            set_state(slug, **stage)
+        files.save(PEOPLE, slug)
+        job = {"use": use, "slug": slug, "kind": kind, "args": args, **more}
+        boto3.client("lambda").invoke(FunctionName=remote(), InvocationType="Event", Payload=json.dumps(job).encode())
+    except BaseException:
+        accounts.end(use, False, error="It could not be started.")
+        raise
+    return use
 
 
-def _follow(slug, proc, kind):
+def launch(slug, kind, args, use):
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+    proc = subprocess.Popen(
+        [sys.executable, "-u", "-m", "radar", *args],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    before = len(costs.rows(pdir(slug) / "data"))
+    JOBS[slug] = {"proc": proc, "kind": kind, "lines": [], "started": time.time(), "use": use, "before": before}
+
+
+def steps_in(lines):
+    """Only the lines progress() reads: which steps started and finished. The rest stays in the person's own log."""
+    return [line[:200] for line in lines if any(m in line for m, _ in STEPS) or any(re.search(rx, line) for rx, _ in FOUND)][-60:]
+
+
+def keep_telling(j):
+    """While a step runs, say in the database that it is alive and how far it is."""
+    said, when = None, 0.0
+    while j["proc"].poll() is None:
+        now = steps_in(j["lines"])
+        if now != said or time.time() - when > 20:
+            try:
+                accounts.beat(j["use"], now)
+                said, when = now, time.time()
+            except Exception as e:  # the search itself goes on
+                print(f"  couldn't note the progress: {type(e).__name__}", file=sys.stderr)
+        time.sleep(2)
+
+
+def _pump(slug):
+    """Follow what launch() started to its end, save everything, and start what comes next."""
+    j, then, error = JOBS[slug], None, None
+    if j["use"]:
+        threading.Thread(target=keep_telling, args=(j,), daemon=True).start()
+    try:
+        code = _follow(slug, j)
+        for left in (2, 1, 0):  # they may have answered the questions meanwhile, in another copy of the app
+            files.fetch(PEOPLE, slug)
+            then, error = _finish(slug, j["kind"], code, j["lines"])
+            try:
+                files.save(PEOPLE, slug)
+                break
+            except files.Changed:
+                if not left:
+                    raise
+    except Exception:
+        traceback.print_exc()
+        then, error = None, "Its results couldn't be saved."
+    if j["use"]:
+        paid = costs.rows(pdir(slug) / "data")[j["before"] :]
+        done = steps_in(j["lines"])
+        accounts.end(j["use"], error is None, done, error, sum(r["usd"] for r in paid), sum(r.get("credits") or 0 for r in paid))
+    if then is not None:
+        try:
+            start(slug, "run", *then)
+        except accounts.AccountError as e:
+            set_state(slug, stage="error", error=str(e), failed="run", limit=True)
+            files.save(PEOPLE, slug)
+
+
+def _follow(slug, j):
     log = pdir(slug) / "data" / "app_log.txt"
     with open(log, "a", encoding="utf-8") as f:
-        f.write(f"\n=== {kind} {time.strftime('%Y-%m-%d %H:%M')} ===\n")
-        for line in proc.stdout:
-            JOBS[slug]["lines"].append(line.rstrip())
+        f.write(f"\n=== {j['kind']} {time.strftime('%Y-%m-%d %H:%M')} ===\n")
+        for line in j["proc"].stdout:
+            j["lines"].append(line.rstrip())
             f.write(line)
             f.flush()
-    code = proc.wait()
-    lines = JOBS[slug]["lines"]
+    return j["proc"].wait()
+
+
+def _finish(slug, kind, code, lines):
+    """Write down how it ended. Returns (how to start the search that comes next, or None; what went wrong, or None)."""
     st = read_json(state_path(slug), {}) or {}
     if code:
-        if JOBS[slug].get("use"):  # only what worked counts towards their limit
-            accounts.failed(JOBS[slug]["use"])
         msg = next((l for l in reversed(lines) if l.strip()), f"stopped (exit {code})")
         if kind == "init" and st.get("renewing"):  # the new CV couldn't be read: put the earlier one back
             restore_cv(pdir(slug), st["renewing"])
@@ -141,26 +246,40 @@ def _follow(slug, proc, kind):
                 notice="Your new CV couldn't be read, so your earlier CV is still in use. "
                 + ("Export it as a PDF again and try once more." if re.match(r"[\w.]+(Error|Exception)\b", msg) else msg[-200:]),
             )
-            return
-        set_state(slug, stage="error", error=msg[-400:], failed=kind)
-        return
-    if kind == "init":
-        d, then = pdir(slug), st.get("then")
-        if st.get("renewing") and read_json(d / "data" / "top15.json"):
-            print_cvs(slug)  # the results already on the page now use the new CV; changes made to the old one no longer apply
-            sync_site(d)
-        st = set_state(slug, stage="questions", read=True, renewing=None, then=None)
-        if st.get("answered"):
-            a = read_json(d / "data" / "answers.json", {}) or {}
-            from radar.steps import apply_answers
-
-            apply_answers(d, a)
-            try:
-                start(slug, "run", *run_flags(a), *(["--skip-scan"] if then == "same" and (d / "data" / "raw.json").exists() else []))
-            except accounts.AccountError as e:
-                set_state(slug, stage="error", error=str(e), failed="run", limit=True)
-    else:
+        else:
+            set_state(slug, stage="error", error=msg[-400:], failed=kind)
+        odd = re.match(r"([\w.]+(?:Error|Exception))\b", msg)  # its text may quote their CV, and the admin page shows this
+        return None, f"{odd[1]} (the details are in this person's app_log.txt)" if odd else msg[-300:]
+    if kind != "init":
         set_state(slug, stage="done", finished=time.time())
+        return None, None
+    d, then = pdir(slug), st.get("then")
+    if st.get("renewing") and read_json(d / "data" / "top15.json"):
+        print_cvs(slug)  # the results already on the page now use the new CV; changes made to the old one no longer apply
+        sync_site(d)
+    st = set_state(slug, stage="questions", read=True, renewing=None, then=None)
+    if not st.get("answered"):
+        return None, None
+    a = read_json(d / "data" / "answers.json", {}) or {}
+    from radar.steps import apply_answers
+
+    apply_answers(d, a)
+    return [*run_flags(a), *(["--skip-scan"] if then == "same" and (d / "data" / "raw.json").exists() else [])], None
+
+
+def work(job):
+    """What hand_over() asked for, from start to end, on the server made for it."""
+    if not accounts.claim(job["use"]):
+        return
+    slug = job["slug"]
+    files.fetch(PEOPLE, slug, "*")
+    if job["kind"] in ("run", "init"):
+        launch(slug, job["kind"], job["args"], job["use"])
+        return _pump(slug)
+    try:
+        step_and_note(slug, job["use"], job["args"], job.get("text"), job["failed"])
+    except ValueError:
+        pass  # noted in the database, where the page is waiting for it
 
 
 def run_flags(a):
@@ -215,6 +334,8 @@ MORE = set()  # people whose list is being extended right now
 
 
 def running(slug):
+    if remote():
+        return any(accounts.going(r) for r in accounts.jobs(slug))
     j = JOBS.get(slug)
     return slug in MORE or bool(j and j["proc"] and j["proc"].poll() is None)
 
@@ -250,21 +371,25 @@ def place_again(d, site):
 def update_old_results():
     """Results made before this version get the requirements check too, without a new search."""
     for d in PEOPLE.iterdir():
-        path = d / "site" / "jobs.json"
-        try:
+        update_old_result(d)
+
+
+def update_old_result(d):
+    path = d / "site" / "jobs.json"
+    try:
+        with SITE_LOCK:
+            site = read_json(path)
+            if site and site.get("reqs") != REQS:
+                check_requirements(d, site)
+                save_site(path, site)
+        for one in (path, *(d / "past").glob("*/jobs.json")):
             with SITE_LOCK:
-                site = read_json(path)
-                if site and site.get("reqs") != REQS:
-                    check_requirements(d, site)
-                    save_site(path, site)
-            for one in (path, *(d / "past").glob("*/jobs.json")):
-                with SITE_LOCK:
-                    site = read_json(one)
-                    if site and site.get("geo_v") != places.VERSION:
-                        place_again(d, site)
-                        save_site(one, site)
-        except Exception:  # one person's odd file must not stop the app from starting
-            traceback.print_exc()
+                site = read_json(one)
+                if site and site.get("geo_v") != places.VERSION:
+                    place_again(d, site)
+                    save_site(one, site)
+    except Exception:  # one person's odd file must not stop the app from starting
+        traceback.print_exc()
 
 
 def save_site(path, site):
@@ -382,6 +507,7 @@ def setup_status():
 
     return {
         "version": VERSION,
+        "max_mb": MAX_MB,
         "packages": all(importlib.util.find_spec(m) for m in ("anthropic", "fitz", "duckdb")),
         "claude": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or shutil.which("ant")),
         "treg": bool(switches.treg()),
@@ -409,8 +535,8 @@ def detail(lines):
     return ""
 
 
-def progress(slug):
-    j = JOBS.get(slug)
+def progress(slug, j):
+    """How far current(slug) is, as the page shows it."""
     lines = j["lines"] if j else []
     text = "\n".join(lines)
     seen = [i for i, (marker, _) in enumerate(STEPS) if marker in text]
@@ -418,7 +544,8 @@ def progress(slug):
     # steps in the same group run together: each is done when it says so, or when a later step has started
     group = lambda i: next((g for g in TOGETHER if STEPS[i][0] in g), {STEPS[i][0]})  # noqa: E731
     over = {i for i in seen if f"[done] {STEPS[i][0]}" in text or (i < last and group(i) is not group(last) and STEPS[last][0] not in group(i))}
-    finished = not (j and j["proc"] and j["proc"].poll() is None) and j and j["proc"].returncode == 0
+    going = bool(j and j["going"])
+    finished = bool(j and j["ok"])
     done = [l for i, (_, l) in enumerate(STEPS) if i in over or (finished and i <= last)]
     a = read_json(pdir(slug) / "data" / "answers.json", {}) or {}
     skip = set() if a.get("contacts") and switches.contacts() else {CONTACTS}
@@ -433,7 +560,6 @@ def progress(slug):
     steps = [l for _, l in STEPS if l not in skip]
     done = [l for l in done if l in steps]
     now = [] if finished else [STEPS[i][1] for i in seen if i not in over and STEPS[i][1] in steps]
-    going = bool(j and j["proc"] and j["proc"].poll() is None)
     if j and going and j["kind"] == "run" and not now:  # between two steps, or before the first: it is getting the next one ready
         now = [l for l in steps if l not in done][:1]
     return {
@@ -448,12 +574,37 @@ def progress(slug):
 
 
 def one_step(slug, *args, text=None, failed):
-    """Run `python -m radar ...` for this person and wait for it. Nothing else may change their results meanwhile.
-    Raises ValueError with a message for the person: the step's own when it exits with 3, else `failed`."""
+    """Run `python -m radar ...` for this person. Nothing else may change their results meanwhile. On this server it waits for the
+    end and returns None. When the other Lambda function does it, returns the number to ask /api/wait about."""
+    if remote():
+        return hand_over(slug, args[0], list(args), text=text, failed=failed)
     with LOCK:
         if running(slug):
             raise ValueError("Something else is running. Try again when it finishes.")
         MORE.add(slug)
+    try:
+        step_and_note(slug, accounts.begin(slug, args[0]) if switches.accounts() else None, args, text, failed)
+    finally:
+        MORE.discard(slug)
+
+
+def step_and_note(slug, use, args, text, failed):
+    before, error = len(costs.rows(pdir(slug) / "data")), failed
+    try:
+        step(args, text, failed)
+        files.save(PEOPLE, slug)
+        error = None
+    except ValueError as e:
+        error = str(e)
+        raise
+    finally:
+        if use:
+            paid = costs.rows(pdir(slug) / "data")[before:]
+            accounts.end(use, error is None, (), error, sum(r["usd"] for r in paid), sum(r.get("credits") or 0 for r in paid))
+
+
+def step(args, text, failed):
+    """Raises ValueError with a message for the person: the step's own when it exits with 3, else `failed`."""
     try:
         p = subprocess.run(
             [sys.executable, "-m", "radar", *args],
@@ -466,24 +617,22 @@ def one_step(slug, *args, text=None, failed):
             timeout=240,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
-        if p.returncode == 3:
-            raise ValueError(p.stdout.strip().splitlines()[-1])
-        if p.returncode:
-            print(p.stdout[-1500:], p.stderr[-1500:], file=sys.stderr)
-            raise ValueError(failed)
     except subprocess.TimeoutExpired:
         raise ValueError("That took too long. Try again in a minute.") from None
-    finally:
-        MORE.discard(slug)
+    if p.returncode == 3:
+        raise ValueError(p.stdout.strip().splitlines()[-1])
+    if p.returncode:
+        print(p.stdout[-1500:], p.stderr[-1500:], file=sys.stderr)
+        raise ValueError(failed)
 
 
 def show_more(slug):
     """Add the next roles of the last search to the results page."""
-    one_step(slug, "more", slug, failed="Couldn't load more roles. Try again in a minute.")
+    return one_step(slug, "more", slug, failed="Couldn't load more roles. Try again in a minute.")
 
 
 def own_job(slug, a):
-    """Add a job from the ad's text, or take one off the list. Returns the person's own jobs as the page shows them."""
+    """Add a job from the ad's text, or take one off the list. Returns what the page is told: their own jobs, or what to wait for."""
     d = pdir(slug)
     if "remove" in a:
         if running(slug):
@@ -496,14 +645,22 @@ def own_job(slug, a):
     else:
         a = own_jobs.clean(a)  # what can be put right is said at once, before anything is spent
         fields = [f"--{k}={a[k]}" for k in own_jobs.FIELDS if a[k]]
-        use = accounts.spend(slug, "add") if switches.accounts() else None
-        try:
-            one_step(slug, "add", slug, *fields, text=a["text"], failed="Couldn't add this job. Try again in a minute.")
-        except ValueError:
-            if use:
-                accounts.failed(use)
-            raise
-    return (read_json(d / "site" / "jobs.json", {}) or {}).get("own", [])
+        use = one_step(slug, "add", slug, *fields, text=a["text"], failed="Couldn't add this job. Try again in a minute.")
+        if use:
+            return {"wait": use}
+    return {"own": (read_json(d / "site" / "jobs.json", {}) or {}).get("own", [])}
+
+
+def waited(slug, use):
+    """How something handed over is going: (answer, status). 202 while there is nothing to tell yet."""
+    row = next((r for r in accounts.jobs(slug) if str(r["id"]) == use), None)
+    if not row:
+        return {"error": "not found"}, 404
+    if accounts.going(row):
+        return {"wait": row["id"]}, 202
+    if row["state"] != "done":
+        return {"error": row["error"] if row["state"] == "failed" and row["error"] else "That took too long. Try again in a minute."}, 400
+    return {"ok": True, "own": (read_json(pdir(slug) / "site" / "jobs.json", {}) or {}).get("own", [])}, 200
 
 
 def for_plan(site):
@@ -543,19 +700,34 @@ def suggested_places(P):
 INSIDE = re.compile(r"API|ant auth|\.env|\.py\b|\.json|treg|Firecrawl|Error\b|Exception|Traceback|exit \d|[A-Za-z]:[\\/]|/home/|radar run|billing|credit", re.I)
 
 
-def person_view(slug):
-    d = pdir(slug)
+def stopped_early(slug, j):
+    """A search on another server that ended without a word, such as one cut off by AWS's time limit. Say so, so they can try again."""
+    st = read_json(state_path(slug), {}) or {}
+    if j and not j["going"] and not j["ok"] and st.get("stage") in ("reading", "running"):
+        j = current(slug)  # asked again: they may just have started another one
+        if j and not j["going"] and not j["ok"]:
+            set_state(slug, stage="error", failed=j["kind"], error="It stopped before finishing. Try again: this one doesn't count.")
+            try:
+                files.save(PEOPLE, slug)
+            except files.Changed:  # something newer is known: the page asks again in a moment
+                files.fetch(PEOPLE, slug)
+
+
+def person_view(slug, j=None):
+    d, j = pdir(slug), j or current(slug)
     P = read_json(d / "data" / "profile.json", {}) or {}
     st = read_json(state_path(slug), {}) or {}
     if not st and (d / "site" / "index.html").exists():
         st = {"stage": "done"}
-    if switches.accounts() and st.get("error") and not st.get("limit") and INSIDE.search(st["error"]):  # app_log.txt has the details
-        st["error"] = "Something went wrong on our side. Try again in a few minutes."
+    if st.get("error") and not st.get("limit") and INSIDE.search(st["error"]):  # app_log.txt has the details
+        st["ours"] = True  # so the page doesn't blame the person's CV
+        if switches.accounts():
+            st["error"] = "Something went wrong on our side. Try again in a few minutes."
     return {
         "slug": slug,
         "state": st,
         "cv_date": time.strftime("%Y-%m-%d", time.localtime((d / "cv.pdf").stat().st_mtime)) if (d / "cv.pdf").exists() else None,
-        "progress": progress(slug),
+        "progress": progress(slug, j),
         "has_site": (d / "site" / "index.html").exists(),
         "free": switches.free_plan(),
         "has_scan": (d / "data" / "raw.json").exists(),
@@ -581,6 +753,7 @@ def person_view(slug):
 
 
 SLUG = r"[a-z0-9][a-z0-9_-]{0,40}"
+LIGHT = re.compile(r"^/api/(tracker|seen|answers|retry|more)/")  # changes that don't need the printed CVs here
 COOKIE = "radar_session"
 OPEN_PAGES = {"", "/", "/intro.html", "/signin", "/join", "/forgot", "/reset"}  # what anybody may see without signing in
 ACCOUNT_PAGES = {"/signin", "/join", "/forgot", "/reset", "/account"}
@@ -590,6 +763,9 @@ OPEN_API = {"/api/account", "/api/signin", "/api/signup", "/api/forgot", "/api/r
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = "radar"
     user: dict = {}  # who is signed in: {id, email, name, slugs}
+    job: dict | None = None
+    body: bytes | None = None
+    did: list = []  # what they did in this request, for the admin page
 
     # ---------- accounts ----------
 
@@ -621,7 +797,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 self.go("/signin?next=" + quote(self.path, safe=""))
             return True
-        m = re.match(rf"^/p/({SLUG})(?:/|$)", path) or re.match(rf"^/api/[a-z-]+/({SLUG})$", path)
+        m = re.match(rf"^/p/({SLUG})(?:/(.*)|$)", path) or re.match(rf"^/api/[a-z-]+/({SLUG})()$", path)
+        if remote() and (path == "/api/people" or m and m[1] not in self.user["slugs"]):  # it may have been made in another copy of the app
+            accounts.forget(self.session())
+            self.user = accounts.who(self.session()) or self.user
         if m and m[1] not in self.user["slugs"]:
             if api:
                 self.send_json({"error": "not found"}, 404)
@@ -630,7 +809,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return True
         if m:
             try:
-                files.fetch(PEOPLE, m[1])
+                if remote() and path.startswith("/api/state/"):
+                    self.job = current(m[1])  # before the files, so an end is never seen without its results
+                rest = m[2] or ""
+                files.fetch(PEOPLE, m[1], "*" if self.command == "POST" and not LIGHT.match(path) else rest if rest.startswith("past/") else "site/" + rest)
+                if remote() and path.endswith("/jobs.json"):
+                    update_old_result(PEOPLE / m[1])
             except Exception:
                 traceback.print_exc()
                 self.send_json({"error": "Your files can't be reached right now. Try again in a few minutes."}, 503)
@@ -643,6 +827,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def address(self):
+        """Where the request comes from. On AWS only radar/cloud.py can reach this server, and it says so in a header of its own."""
+        return self.headers.get("X-Radar-Address") if remote() else self.client_address[0]
+
     def signed_in(self, code):
         """Answer with the session's cookie. Scripts can't read it, and other sites can't make the browser send it with a change."""
         secure = "; Secure" if os.environ.get("RADAR_HTTPS") == "1" else ""
@@ -653,7 +841,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         """POST /api/signin, signup, forgot, reset, signout, password, close."""
         text = {k: v if isinstance(v, str) else "" for k, v in a.items()}.get
         if action == "signin":
-            return self.signed_in(accounts.sign_in(text("email"), text("password"), self.client_address[0]))
+            return self.signed_in(accounts.sign_in(text("email"), text("password"), self.address()))
         if action == "signup":
             return self.signed_in(accounts.sign_up(text("email"), text("name"), text("password"), text("code")))
         if action == "forgot":
@@ -697,6 +885,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # "/" is the intro; "/start" (and older "/?p=name" links) is the app itself
             if p in ACCOUNT_PAGES:
                 return str(WEB / "account.html")
+            if p == "/admin":  # for anybody else it doesn't exist
+                return str(WEB / ("admin.html" if switches.accounts() and accounts.is_admin(self.user) else "__none__"))
             home = "/app.html" if "p" in parse_qs(u.query) else "/intro.html"
             base, rest = WEB, {"/": home, "": home, "/start": "/app.html"}.get(p, p)
             if rest.lstrip("/") not in ("app.html", "intro.html"):
@@ -760,7 +950,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_page()
         try:
             if u.path == "/api/account":
-                me = None if not self.user else {"email": self.user["email"], "name": self.user["name"], "left": accounts.left(self.user["id"])}
+                me = (
+                    None
+                    if not self.user
+                    else {"email": self.user["email"], "name": self.user["name"], "left": accounts.left(self.user["id"]), "admin": accounts.is_admin(self.user)}
+                )
                 return self.send_json({"accounts": switches.accounts(), "user": me})
             if u.path == "/api/setup":
                 return self.send_json(setup_status())
@@ -794,24 +988,65 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"past": past.searches(pdir(m.group(1))), "latest": past.latest(pdir(m.group(1)))})
             m = re.fullmatch(r"/api/state/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m and pdir(m.group(1)).exists():
-                return self.send_json(person_view(m.group(1)))
+                if self.job:
+                    stopped_early(m.group(1), self.job)
+                return self.send_json(person_view(m.group(1), self.job))
+            m = re.fullmatch(r"/api/wait/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m and remote():
+                return self.send_json(*waited(m[1], (parse_qs(u.query).get("id") or [""])[0]))
+            if u.path == "/api/admin" and accounts.is_admin(self.user):
+                return self.send_json(admin.overview())
             return self.send_json({"error": "not found"}, 404)
         except ValueError as e:
             return self.send_json({"error": str(e)}, 503 if isinstance(e, accounts.Down) else 400)
 
     def do_POST(self):
-        self.post()
+        """Do it, save it, and only then answer: on AWS this copy may stop the moment the answer is out, and the next request may
+        reach another one."""
         m = re.fullmatch(rf"/api/[a-z-]+/({SLUG})", urlparse(self.path).path)
-        if m and self.user and m[1] in self.user["slugs"] and not running(m[1]):  # a search saves when it ends
-            files.changed(PEOPLE, m[1])
+        if not (m and files.bucket()):
+            self.post()
+            return self.tell()
+        out, self.wfile = self.wfile, io.BytesIO()
+        for left in (2, 1, 0):
+            self.did = []
+            try:
+                self.post()
+                if self.user and m[1] in self.user["slugs"] and (remote() or not running(m[1])):  # a search here saves when it ends
+                    files.save(PEOPLE, m[1])
+                break
+            except files.Changed:  # another copy of the app changed the same file: do it again on top of that
+                self.wfile = io.BytesIO()
+                self._headers_buffer = []
+                if not left:
+                    self.did = []
+                    self.send_json({"error": "Something else changed at the same time. Reload the page and try again."}, 409)
+            except Exception:
+                traceback.print_exc()
+                self.wfile, self._headers_buffer, self.did = io.BytesIO(), [], []
+                self.send_json({"error": "Your change couldn't be saved. Try again in a few minutes."}, 503)
+                break
+        answer, self.wfile = self.wfile.getvalue(), out
+        self.tell()
+        self.wfile.write(answer)
+
+    def tell(self):
+        """Note what they did for the admin page. It never gets in their way."""
+        try:
+            if self.did and self.user:
+                accounts.events(self.user["id"], self.did)
+        except Exception as e:
+            print(f"  couldn't note an event: {type(e).__name__}", file=sys.stderr)
 
     def post(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         n = int(self.headers.get("Content-Length") or 0) if (self.headers.get("Content-Length") or "0").isdigit() else MAX_CV + 1
         if n > MAX_CV:
-            return self.send_json({"error": "The file is over 10 MB."}, 413)
-        body = self.rfile.read(n)
+            return self.send_json({"error": f"The file is over {MAX_MB} MB."}, 413)
+        if self.body is None:
+            self.body = self.rfile.read(n)
+        body = self.body
         origin = self.headers.get("Origin")
         if origin and urlparse(origin).netloc != self.headers.get("Host"):  # another website asking in this person's name
             return self.send_json({"error": "This can only be done from Job radar itself."}, 403)
@@ -824,6 +1059,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not isinstance(a, dict):
                     return self.send_json({"error": "expected JSON"}, 400)
                 return self.account(m[1], a)
+            if u.path == "/api/admin" and switches.accounts():
+                if not accounts.is_admin(self.user):
+                    return self.send_json({"error": "not found"}, 404)
+                a = json.loads(body or b"{}") if self.is_json(n) else None
+                if not isinstance(a, dict):
+                    return self.send_json({"error": "expected JSON"}, 400)
+                return self.send_json(admin.act(a))
             if u.path == "/api/upload":
                 if not body.startswith(b"%PDF"):
                     return self.send_json({"error": "That isn't a PDF. Export your CV as PDF and try again."}, 400)
@@ -832,7 +1074,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     accounts.may(self.user["id"], "init")  # said before anything is saved
                 slug = accounts.new_slug(self.user["id"], name) if switches.accounts() else slug_of(name)
                 d = pdir(slug)
-                if JOBS.get(slug) and JOBS[slug]["proc"] and JOBS[slug]["proc"].poll() is None:
+                if running(slug):
                     return self.send_json({"error": f"{slug} is already running."}, 409)
                 (d / "data").mkdir(parents=True, exist_ok=True)
                 (d / "cv.pdf").write_bytes(body)
@@ -846,7 +1088,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "not found"}, 404)
                 if not self.is_json(n):
                     return self.send_json({"error": "expected JSON under 2 MB"}, 400)
-                return self.send_json({"tracker": merge_tracker(d, json.loads(body or b"{}"))})
+                a, had = json.loads(body or b"{}"), read_json(d / "data" / "tracker.json", {}) or {}
+                now = merge_tracker(d, a)
+                self.did = outcomes.news(had, now) if switches.accounts() else []
+                return self.send_json({"tracker": now})
+            m = re.fullmatch(r"/api/seen/([a-z0-9][a-z0-9_-]{0,40})", u.path)
+            if m and switches.accounts():
+                a = json.loads(body or b"{}") if self.is_json(n) else None
+                if isinstance(a, dict) and a.get("kind") in ("open", "cv"):
+                    self.did = [a["kind"]]
+                return self.send_json({"ok": True})
             m = re.fullmatch(r"/api/renew/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m:
                 slug = m.group(1)
@@ -885,8 +1136,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "expected JSON"}, 400)
                 if switches.free_plan():
                     return self.send_json({"error": "More roles are part of the full plan."}, 403)
-                show_more(m[1])
-                return self.send_json({"ok": True})
+                use = show_more(m[1])
+                return self.send_json({"wait": use}, 202) if use else self.send_json({"ok": True})
             m = re.fullmatch(r"/api/own/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if m:
                 if m[1] == "example" or not (pdir(m[1]) / "site" / "jobs.json").exists():
@@ -896,7 +1147,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 a = json.loads(body or b"{}")
                 if not isinstance(a, dict):
                     return self.send_json({"error": "expected a job"}, 400)
-                return self.send_json({"own": own_job(m[1], a)})
+                got = own_job(m[1], a)
+                return self.send_json(got, 202 if "wait" in got else 200)
             m = re.fullmatch(r"/api/(answers|rerun|retry)/([a-z0-9][a-z0-9_-]{0,40})", u.path)
             if not m or not pdir(m.group(2)).exists():
                 return self.send_json({"error": "not found"}, 404)
@@ -913,7 +1165,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if switches.accounts():
                     accounts.may(self.user["id"], "run")
                 (d / "data" / "answers.json").write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
-                reading = slug in JOBS and JOBS[slug]["kind"] == "init" and JOBS[slug]["proc"].poll() is None
+                j = current(slug)
+                reading = bool(j and j["going"] and j["kind"] == "init")
                 st = set_state(slug, answered=True, **({} if reading else {"read": (d / "data" / "profile.json").exists()}))
                 if st.get("read") and (d / "data" / "profile.json").exists():
                     from radar.steps import apply_answers
@@ -931,6 +1184,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     start(slug, "run", *run_flags(a), *(["--skip-scan"] if (d / "data" / "raw.json").exists() and q.get("skip") else []))
                 return self.send_json(person_view(slug))
             return self.send_json({"error": "unknown"}, 400)
+        except files.Changed:
+            raise
         except (ValueError, json.JSONDecodeError) as e:
             return self.send_json({"error": str(e)}, 503 if isinstance(e, accounts.Down) else 400)
         except Exception:  # the page must always get an answer; the details go to the app's window

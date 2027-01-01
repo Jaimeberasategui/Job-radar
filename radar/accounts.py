@@ -22,6 +22,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -67,6 +68,11 @@ def limits():
         "add": number("RADAR_LIMIT_JOBS", 10),
         "all": number("RADAR_LIMIT_ALL", 10),
     }
+
+
+def is_admin(person):
+    """The person who runs the app, named by email in RADAR_ADMIN. Make that account before inviting anybody else."""
+    return (person or {}).get("email", "").lower() in {e.strip().lower() for e in os.environ.get("RADAR_ADMIN", "").split(",") if e.strip()}
 
 
 # ---------- talking to Amplify ----------
@@ -154,6 +160,11 @@ def sha(code):
     return hashlib.sha256(str(code).encode()).hexdigest()
 
 
+def sha_only(v):
+    """One of our own hashes, as it goes into an address, or nothing that matches."""
+    return v if re.fullmatch(r"[0-9a-f]{64}", str(v or "")) else "none"
+
+
 def forget(session=None, user=None):
     with LOCK:
         for k in [k for k, (_, p) in SEEN.items() if k == sha(session or "") or p["id"] == user]:
@@ -176,10 +187,14 @@ def clean_password(password):
 # ---------- signing in and out ----------
 
 
-def new_invite(lasts=INVITE):
+def stamp(ahead=0):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + ahead))
+
+
+def new_invite(lasts=INVITE, note=None):
     """A code that makes one account."""
     code = secrets.token_urlsafe(24)
-    ask("POST", "/rest/invites", {"code": sha(code), "expires": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + lasts))}, server=True)
+    ask("POST", "/rest/invites", {"code": sha(code), "expires": stamp(lasts), "note": note}, server=True)
     return code
 
 
@@ -195,7 +210,7 @@ def sign_up(email, name, password, invite):
     name = " ".join(str(name or "").split())[:60]
     if not name:
         raise AccountError("Enter your name.")
-    now = quote(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    now = quote(stamp())
     this = f"/rest/invites?code=eq.{sha(invite)}"
     # marked as used first, in one step, so the same link can't make two accounts at once
     if not ask("PATCH", f"{this}&used_at=is.null&expires=gt.{now}&select=code", {"used_at": "now"}, server=True)[0]:
@@ -293,6 +308,8 @@ def delete(person, password, erase):
     except AccountError as e:
         raise AccountError("That isn't your current password." if "match" in str(e) else str(e)) from None
     erase([r["slug"] for r in ask("GET", f"/rest/searches?select=slug&owner_id=eq.{quote(person['id'])}", server=True)[0]])
+    # what it cost stays in the totals, without saying whose it was
+    ask("PATCH", f"/rest/usage?owner_id=eq.{quote(person['id'])}", {"slug": None, "lines": [], "error": None}, server=True)
     ask("POST", "/auth/admin/remove-user", {"userId": person["id"]}, server=True)
     forget(user=person["id"])
 
@@ -324,13 +341,16 @@ def left(user):
     return {k: call("radar_left", p_owner=user, p_kind=k, p_of=most[k]) for k in KINDS}
 
 
-def _spend(kind, take, user=None, slug=None):
-    most = limits()
-    got = call("radar_spend", p_owner=user, p_slug=slug, p_kind=kind, p_of=most[kind], p_all=most["all"], p_take=take)
+def _allowed(got, kind):
+    """What the database answered, or the reason why not in the person's words."""
     if got.get("limit") == "person":
         opens = got["left"]["next"]
         when = time.strftime("%A %d %B", time.localtime(opens)).replace(" 0", " ") if opens else ""
-        raise Limit(f"You've used your {most[kind]} {KINDS[kind]} for this week." + (f" The next one opens on {when}." if when else ""))
+        raise Limit(f"You've used your {got['left']['of']} {KINDS[kind]} for this week." + (f" The next one opens on {when}." if when else ""))
+    if got.get("limit") == "paused":
+        raise Limit("New searches are paused for now. Your results are still here.")
+    if got.get("limit") == "busy":
+        raise AccountError("Something else is running. Try again when it finishes.")
     if got.get("limit") == "all":
         raise Limit("Job radar has reached its searches for today. Try again tomorrow: yours is still there.")
     if got.get("limit"):
@@ -341,17 +361,54 @@ def _spend(kind, take, user=None, slug=None):
 def may(user, *kinds):
     """Raises Limit when one of these can't be started now. Takes nothing."""
     for k in kinds:
-        _spend(k, False, user=user)
+        most = limits()
+        _allowed(call("radar_spend", p_owner=user, p_slug=None, p_kind=k, p_of=most[k], p_all=most["all"], p_take=False), k)
 
 
-def spend(slug, kind):
-    """Take one from the person these results belong to. Returns what `failed` needs to give it back."""
-    return _spend(kind, True, slug=slug)
+# ---------- what is running ----------
 
 
-def failed(use):
-    """It didn't work out: the person gets it back."""
-    ask("PATCH", f"/rest/usage?id=eq.{int(use)}", {"failed": True}, server=True)
+def begin(slug, kind):
+    """Take one from the person these results belong to and mark it as waiting to start. Returns its number."""
+    most = limits()
+    return _allowed(call("radar_begin", p_slug=slug, p_kind=kind, p_of=most.get(kind, 0), p_all=most["all"]), kind)
+
+
+def claim(use):
+    """False when another copy has already started this one: AWS may deliver the same request twice."""
+    return bool(ask("PATCH", f"/rest/usage?id=eq.{int(use)}&state=eq.queued&select=id", {"state": "running", "beat": stamp()}, server=True)[0])
+
+
+def beat(use, lines):
+    """It is still going, and this far."""
+    ask("PATCH", f"/rest/usage?id=eq.{int(use)}&state=in.(queued,running)", {"state": "running", "beat": stamp(), "lines": lines}, server=True)
+
+
+def end(use, ok, lines=(), error=None, usd=0, credits=0):
+    """It finished. When it didn't work out, the person gets it back."""
+    row = {"state": "done" if ok else "failed", "failed": not ok, "finished": stamp(), "beat": stamp(), "error": (error or "")[:300] or None}
+    ask("PATCH", f"/rest/usage?id=eq.{int(use)}", {**row, "lines": list(lines), "usd": round(usd, 5), "credits": credits}, server=True)
+
+
+def jobs(slug):
+    """The last things started for this person, newest first."""
+    return ask("GET", f"/rest/usage?slug=eq.{quote(slug)}&order=id.desc&limit=10", server=True)[0]
+
+
+def going(row):
+    return row["state"] in ("queued", "running") and time.time() - seconds(row["beat"]) < 180
+
+
+def seconds(when):
+    """A time from the database, as seconds. Python before 3.11 needs all six decimals and no Z."""
+    when = re.sub(r"\.(\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), str(when).replace("Z", "+00:00"))
+    return datetime.fromisoformat(re.sub(r"([+-]\d\d)$", r"\1:00", when)).timestamp()
+
+
+def events(user, kinds):
+    """What a person did, for the admin page: that they opened a job or applied, never which one."""
+    if kinds:
+        ask("POST", "/rest/events", [{"owner_id": user, "kind": k} for k in kinds], server=True)
 
 
 # ---------- for whoever runs the app ----------

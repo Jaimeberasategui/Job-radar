@@ -108,12 +108,35 @@ class Answers(unittest.TestCase):
 
     def test_names_in_other_languages_are_asked_for_once(self):
         _, d = answered(roles=["Zookeeper"], places=["Madrid, Spain"], mode="office")
-        with mock.patch("radar.llm.ask_json", return_value={"roles": [{"role": "Zookeeper", "names": ["Cuidador de animales"]}]}) as ask:
+        with mock.patch(
+            "radar.llm.ask_json", return_value={"roles": [{"role": "Zookeeper", "names": [{"name": "Cuidador de animales", "is": "the same job"}]}]}
+        ) as ask:
             steps.name_roles(d)
             steps.name_roles(d)
         self.assertEqual(ask.call_count, 1)
         P = json.loads((d / "data" / "profile.json").read_text(encoding="utf-8"))
         self.assertTrue(re.search(P["role_families"][0][1], "cuidadora de animales"))
+
+    def test_other_names_never_widen_a_role(self):
+        _, d = answered(roles=["Production Manager"], places=["Madrid, Spain"], mode="office")
+        same, wider = "the same job", "a wider job"
+        names = [("Jefe de Producción", same), ("Operations Manager", same), ("Plant Manager", wider), ("Responsable de Producción", same)]
+        said = {"roles": [{"role": "Production Manager", "names": [{"name": n, "is": i} for n, i in names]}]}
+        with mock.patch("radar.llm.ask_json", return_value=said):
+            steps.name_roles(d)
+        rx = json.loads((d / "data" / "profile.json").read_text(encoding="utf-8"))["role_families"][0][1]
+        found = [t for t in ("production manager", "jefe de produccion", "operations manager", "hr operations manager", "plant manager") if re.search(rx, t)]
+        self.assertEqual(found, ["production manager", "jefe de produccion"])
+
+    def test_a_role_in_a_language_the_rules_dont_know_keeps_its_names(self):
+        drivers = ["Driver", "Conductor", "Delivery Driver"]
+        self.assertEqual(roles.same_job("Chofer", drivers), drivers)
+        self.assertEqual(roles.same_job("Nurse", ["Enfermera", "Registered Nurse"]), ["Enfermera", "Registered Nurse"])
+
+    def test_a_job_of_a_few_months_is_told_to_claude(self):
+        said = steps.work_text({"years_experience": 0, "work_so_far": "Associate at a firm since August 2026 (4 months)"})
+        self.assertIn("since August 2026 (4 months)", said)
+        self.assertIn(time.strftime("%B %Y"), said)
 
     def test_fifteen_picks_however_many_areas(self):
         top = [{"id": f"{b}{i}", "bucket": b, "rank": i} for b in "ab" for i in range(1, 9)]

@@ -21,7 +21,7 @@ def stamp(v):
 class StandIn:
     def __init__(self):
         self.lock, self.users, self.sessions, self.mail = threading.RLock(), {}, {}, {}
-        self.tables: dict = {"searches": [], "usage": [], "invites": [], "tries": []}
+        self.tables: dict = {"searches": [], "usage": [], "invites": [], "tries": [], "events": [], "limits": [], "settings": []}
         outer = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -139,12 +139,20 @@ class StandIn:
             keys = {"searches": "slug", "invites": "code"}
             if what in keys and any(r[keys[what]] == a[keys[what]] for r in rows):
                 return 409, {"code": "23505"}, None
-            rows.append({"used_at": None, **a} if what == "invites" else a)
-            return 201, [a], None
+            new = [
+                {"used_at": None, "note": None, **x}
+                if what == "invites"
+                else {"at": datetime.now(timezone.utc), "id": len(rows) + 1, **x}
+                if what == "events"
+                else x
+                for x in (a if isinstance(a, list) else [a])
+            ]
+            rows += new
+            return 201, new, None
 
         def fits(r):
             for k, (v, *_) in q.items():
-                if k in ("select", "order"):
+                if k in ("select", "order", "limit", "offset"):
                     continue
                 op, _, x = v.partition(".")
                 x, had = unquote(x), r[k]
@@ -162,6 +170,11 @@ class StandIn:
             return True
 
         got = [r for r in rows if fits(r) and (server or r["owner_id"] == me)]
+        if q.get("order") == ["id.desc"]:
+            got = got[::-1]
+        if method == "GET" and "limit" in q:
+            at = int(q.get("offset", ["0"])[0])
+            got = got[at : at + int(q["limit"][0])]
         if method == "PATCH":
             for r in got:
                 r.update(a)
@@ -172,15 +185,18 @@ class StandIn:
     # ---------- what migrations/ does in SQL ----------
 
     def radar_left(self, p_owner, p_kind, p_of):
+        p_of = next((r["most"] for r in self.tables["limits"] if r["owner_id"] == p_owner and r["kind"] == p_kind), p_of)
         week = [r for r in self.tables["usage"] if r["owner_id"] == p_owner and r["kind"] == p_kind and stamp(r["at"]) > time.time() - 7 * 86400]
         good = [stamp(r["at"]) for r in week if not r["failed"]]
         n = 0 if len(week) >= p_of * 2 + 2 else max(0, p_of - len(good))
-        return {"left": n, "of": p_of, "next": None if n else min(good or [stamp(r["at"]) for r in week]) + 7 * 86400}
+        return {"left": n, "of": p_of, "next": None if n else (min(good or [stamp(r["at"]) for r in week], default=0) + 7 * 86400) if p_of else None}
 
     def radar_spend(self, p_owner, p_slug, p_kind, p_of, p_all, p_take):
         o = p_owner or next((r["owner_id"] for r in self.tables["searches"] if r["slug"] == p_slug), None)
         if not o:
             return {"limit": "nobody"}
+        if any(r["name"] == "paused" and r["value"] == "1" for r in self.tables["settings"]):
+            return {"limit": "paused"}
         left = self.radar_left(o, p_kind, p_of)
         if not left["left"]:
             return {"limit": "person", "left": left}
@@ -188,8 +204,27 @@ class StandIn:
             return {"limit": "all"}
         if not p_take:
             return {"use": None}
-        self.tables["usage"].append({"id": len(self.tables["usage"]) + 1, "owner_id": o, "kind": p_kind, "at": datetime.now(timezone.utc), "failed": False})
-        return {"use": len(self.tables["usage"])}
+        return {"use": self.used(o, p_kind)}
+
+    def used(self, o, kind):
+        new = {"slug": None, "state": "done", "beat": None, "finished": None, "lines": [], "error": None, "usd": 0, "credits": 0, "failed": False}
+        self.tables["usage"].append({"id": len(self.tables["usage"]) + 1, "owner_id": o, "kind": kind, "at": datetime.now(timezone.utc), **new})
+        return len(self.tables["usage"])
+
+    def radar_begin(self, p_slug, p_kind, p_of, p_all):
+        for r in self.tables["usage"]:
+            if r["state"] in ("queued", "running") and stamp(r["beat"]) < time.time() - 180:
+                r.update(state="failed", failed=True, finished=datetime.now(timezone.utc), error="It stopped without saying why.")
+        if any(r["slug"] == p_slug and r["state"] in ("queued", "running") for r in self.tables["usage"]):
+            return {"limit": "busy"}
+        if p_kind == "more":
+            o = next((r["owner_id"] for r in self.tables["searches"] if r["slug"] == p_slug), None)
+            got = {"use": self.used(o, "more")} if o else {"limit": "nobody"}
+        else:
+            got = self.radar_spend(None, p_slug, p_kind, p_of, p_all, True)
+        if got.get("use"):
+            self.tables["usage"][got["use"] - 1].update(slug=p_slug, state="queued", beat=datetime.now(timezone.utc))
+        return got
 
     def radar_try(self, p_email, p_address):
         t = self.tables["tries"] = [r for r in self.tables["tries"] if stamp(r["at"]) > time.time() - 900]

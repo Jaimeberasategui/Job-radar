@@ -3,7 +3,9 @@
 python tests/test_places_strict.py
 """
 
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -94,6 +96,21 @@ class WebPages(unittest.TestCase):
         with mock.patch.object(llm, "ask_json", return_value={"jobs": []}) as ask:
             web_jobs.read_pages(P, [{"url": "https://a.co/1", "title": "Analyst", "markdown": "text"}])
         self.assertEqual(ask.call_args.kwargs["model"], llm.SMALL_MODEL)
+
+
+class Models(unittest.TestCase):
+    def test_the_jobs_are_picked_by_the_cheaper_model(self):
+        example = Path(__file__).resolve().parent.parent / "people" / "example"
+        with tempfile.TemporaryDirectory() as t:
+            pdir = Path(t)
+            (pdir / "data").mkdir()
+            shutil.copy(example / "cv.pdf", pdir)
+            for n in ("cv_base.json", "profile.json"):
+                shutil.copy(example / "data" / n, pdir / "data")
+            with mock.patch.object(llm, "ask_json", return_value={"picks": []}) as ask:
+                steps.pick(pdir)
+        self.assertEqual(ask.call_args.kwargs["model"], llm.PICK_MODEL)
+        self.assertIn("sonnet", llm.PICK_MODEL)
 
 
 if __name__ == "__main__":

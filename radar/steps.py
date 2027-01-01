@@ -11,6 +11,7 @@ import difflib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -127,6 +128,7 @@ PROFILE_SCHEMA = obj(
         "looking_for": S,
         "level": S,
         "years_experience": I,
+        "work_so_far": S,
         "languages": arr(S),
         "languages_label": S,
         "places_label": S,
@@ -159,7 +161,9 @@ PROFILE_SCHEMA = obj(
 PROFILE_SYSTEM = f"""You set up a job search from a CV, for any field and any country. {NO_FACTS}
 - looking_for: one line, the kind of roles this person fits (e.g. "Intensive-care nursing roles at hospitals and
   clinics", "Mechanical design engineering roles in automotive"). level: e.g. "About 1 year of experience".
-  years_experience: full-time years.
+  years_experience: whole years of full-time work, the current job included, counted up to today; internships don't count.
+  work_so_far: one line with every job and internship and how long each lasted, up to today, e.g. "Associate at a consulting
+  firm since August 2026 (4 months), and a 2-month data internship in 2024". "None" only when the CV lists none.
 - languages: ISO 639-1 codes the person can work in (fluent or better). languages_label: e.g. "Spanish, English".
 - role_labels: 3-6 short role families in English. role_families: the same families, each with a Python regex
   (lowercase) that matches job TITLES of that family in the languages of the places searched, e.g.
@@ -185,6 +189,20 @@ PROFILE_SYSTEM = f"""You set up a job search from a CV, for any field and any co
   the CV is mainly software engineering."""
 
 
+def today():
+    return time.strftime("%d %B %Y")
+
+
+def work_text(P):
+    """What Claude is told about the person's experience when it judges a job. "0 years" alone hid a job of a few months."""
+    return (
+        f"Today is {today()}. Whole years of full-time work on the CV: {P.get('years_experience') or 0}.\n"
+        f"Jobs and internships: {P.get('work_so_far') or 'see the CV'}.\n"
+        "A job or internship of some months is experience: never write that the CV shows no experience when it lists any; say what it "
+        "is and how long. Never call a job an internship, nor an internship a job. Compare the CV's dates with today: a degree expected before today is most likely finished."
+    )
+
+
 def extract(pdir):
     from .llm import ask_json, pdf_block
 
@@ -200,7 +218,11 @@ def extract(pdir):
     save(pdir / "data" / "cv_base.json", cv)
     print("  setting up the search...")
     p = ask_json(
-        PROFILE_SYSTEM, [pdf_block(pdf), {"type": "text", "text": "Set up the job search for this CV."}], PROFILE_SCHEMA, effort="medium", label="profile"
+        PROFILE_SYSTEM,
+        [pdf_block(pdf), {"type": "text", "text": f"Today is {today()}. Set up the job search for this CV."}],
+        PROFILE_SCHEMA,
+        effort="medium",
+        label="profile",
     )
     save(pdir / "data" / "profile.json", _clean_profile(p))
 
@@ -494,7 +516,9 @@ def apply_answers(pdir, a):
     return P
 
 
-NAMES_SCHEMA = obj({"roles": arr(obj({"role": S, "names": arr(S)}))})
+NAMES_SCHEMA = obj(
+    {"roles": arr(obj({"role": S, "names": arr(obj({"name": S, "is": {"type": "string", "enum": ["the same job", "a wider job", "a neighbouring job"]}}))}))}
+)
 
 
 def name_roles(pdir):
@@ -516,7 +540,9 @@ def name_roles(pdir):
             out = ask_json(
                 "For each job role, give the 2 to 8 titles employers most use for that same job in job ads in these countries, in the "
                 "languages used there and in English. Titles of 1 to 4 words, without level words such as junior or senior, both genders "
-                "where they differ. Only names of the same job, never a neighbouring one or a single generic word such as manager.",
+                "where they differ. For each title say what it is: the same job (its ads describe the same daily work), a wider job (its ads "
+                "also cover other work: operations manager for production manager) or a neighbouring job (other work in the same field). "
+                "Two exact names are better than eight loose ones, and never a single generic word such as manager.",
                 f"Countries: {where}\nRoles: {json.dumps(todo, ensure_ascii=False)}",
                 NAMES_SCHEMA,
                 effort="low",
@@ -529,9 +555,10 @@ def name_roles(pdir):
             return
         for r in out["roles"]:
             if r["role"] in todo:
-                known[f"{r['role']} | {where}"] = _texts(r["names"], 8, 50)
+                known[f"{r['role']} | {where}"] = _texts([n["name"] for n in r["names"] if n["is"] == "the same job"], 8, 50)
     P["role_families"] = [
-        roles.family(f[0], terms=known.get(f"{f[0]} | {where}", [])) if len(f) > 2 and f[2] == roles.EXACT else f for f in P.get("role_families", [])
+        roles.family(f[0], terms=roles.same_job(f[0], known.get(f"{f[0]} | {where}", []))) if len(f) > 2 and f[2] == roles.EXACT else f
+        for f in P.get("role_families", [])
     ]
     save(path, P)
 
@@ -742,7 +769,7 @@ def safe_tailoring(U, cv, p):
 
 
 def pick(pdir):
-    from .llm import ask_json
+    from .llm import PICK_MODEL, ask_json
 
     prof = load(pdir / "data" / "profile.json")
     short = load(pdir / "data" / "shortlist.json", {})
@@ -777,10 +804,11 @@ def pick(pdir):
             )
     areas = ", ".join(f'"{b["id"]}" ({b["label"]})' for b in prof["buckets"])
     msg = (
-        f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\nYears of experience on the CV: {prof.get('years_experience') or 0}.\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
+        f"Areas: {areas}. Pick {PICKS} in all, about {per} per area.\n{work_text(prof)}\n{preferences_text(prof)}\nSalary benchmarks (EUR thousands/year): {json.dumps(salary)}\n\n"
         f"{cvtxt}\n\nShortlist, one JSON per line:\n" + "\n".join(lines)
     )
-    out = ask_json(pick_system(per, bool(U)), msg, PICK_SCHEMA if U else OLD_PICK_SCHEMA, effort="high", max_tokens=64000, label="pick 15")
+    schema = PICK_SCHEMA if U else OLD_PICK_SCHEMA
+    out = ask_json(pick_system(per, bool(U)), msg, schema, effort="high", max_tokens=64000, label="pick 15", model=PICK_MODEL)
     top, used = [], set()
     for p in out["picks"]:
         if p["id"] not in jobs:

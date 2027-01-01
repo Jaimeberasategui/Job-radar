@@ -128,6 +128,15 @@ def family(role, from_cv=(), terms=()):
     return [role, "|".join(dict.fromkeys(rules)), EXACT] if rules else None
 
 
+def same_job(role, names):
+    """The other names of a role, without those that belong to another field ("Operations Manager" for a production manager).
+    A field counts as the role's own when its name says so, or when most of the names do: "chofer" isn't in the rules, "driver" is."""
+    fields = lambda s: {n for n, rx in CLASSIC if re.search(rx, plain(s))}  # noqa: E731
+    found = [(n, fields(n)) for n in names]
+    own = fields(role) | {f for f in {f for _, fs in found for f in fs} if 2 * sum(f in fs for _, fs in found) > len(found)}
+    return [n for n, fs in found if fs <= own]
+
+
 def plain_regex(rx):
     """Titles are compared without accents, so the rule must not have any either. Its case stays: \\W is not \\w."""
     out = "".join(c for c in unicodedata.normalize("NFD", rx) if not unicodedata.combining(c))

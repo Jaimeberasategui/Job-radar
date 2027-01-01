@@ -287,8 +287,9 @@ fetch("/api/people").then(r=>r.json()).then(d=>{
     ?`<a class="btn" href="/start?p=${s}&edit=1">Change answers</a><a class="btn" href="/start?p=${s}&cv=1">Update CV</a><a class="btn go" href="/p/${s}/">Results</a>`
     :`<a class="btn go" href="/start?p=${s}">Continue</a>`}</span></li>`}).join("");
 });
+let MB=10;const big=f=>f.size>MB*1048576?`That file is over ${MB} MB. Export your CV as a smaller PDF and try again.`:"";
 const isPdf=f=>f.type==="application/pdf"||(!f.type&&/\.pdf$/i.test(f.name)),NOPDF="That isn't a PDF. Export your CV as PDF and try again.";
-const setFile=f=>{if(!f)return;const ok=isPdf(f);file=ok?f:null;$("#fname").textContent=f.name;$("#fname").classList.toggle("muted",!ok);$("#well").classList.toggle("has",ok);$("#upErr").textContent=ok?"":NOPDF;check()};
+const setFile=f=>{if(!f)return;const ok=isPdf(f)&&!big(f);file=ok?f:null;$("#fname").textContent=f.name;$("#fname").classList.toggle("muted",!ok);$("#well").classList.toggle("has",ok);$("#upErr").textContent=ok?"":big(f)||NOPDF;check()};
 const check=()=>{$("#up").disabled=!(file&&$("#name").value.trim())};
 $("#pick").onclick=()=>$("#cv").click();
 $("#cv").onchange=e=>setFile(e.target.files[0]);
@@ -305,7 +306,7 @@ drop.onsubmit=async e=>{e.preventDefault();$("#up").disabled=true;$("#upErr").te
 
 /* ---------- a newer CV ---------- */
 let file2=null;
-const setFile2=f=>{if(!f)return;const ok=isPdf(f);$("#fname2").textContent=f.name;$("#fname2").classList.toggle("muted",!ok);$("#well2").classList.toggle("has",ok);$("#upErr2").textContent=ok?"":NOPDF;file2=ok?f:null;$("#up2").disabled=!ok};
+const setFile2=f=>{if(!f)return;const ok=isPdf(f)&&!big(f);$("#fname2").textContent=f.name;$("#fname2").classList.toggle("muted",!ok);$("#well2").classList.toggle("has",ok);$("#upErr2").textContent=ok?"":big(f)||NOPDF;file2=ok?f:null;$("#up2").disabled=!ok};
 $("#pick2").onclick=()=>$("#cv2").click();
 $("#cv2").onchange=e=>setFile2(e.target.files[0]);
 const drop2=$("#drop2");
@@ -326,7 +327,7 @@ async function account(){try{const u=(await(await fetch("/api/account")).json())
   $("#go").disabled=!x.left;$("#left").hidden=$("#go").hidden;
   if(!c.left&&!$("#upErr").textContent)$("#upErr").textContent=`You've uploaded as many CVs as you can this week.${c.next?` The next one opens on ${day(c.next)}.`:""}`}catch(e){}}
 account();
-fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=8))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
+fetch("/api/setup").then(r=>r.json()).then(s=>{MB=s.max_mb||MB;if(!(s.version>=8))$("#qErr").textContent=$("#upErr").textContent="Job radar was updated while it was open. Close it, start it again, and reload this page.";else if(!s.claude||!s.packages)$("#upErr").textContent="Job radar can't read CVs yet: its setup isn't finished.";$("#webWrap").hidden=!s.firecrawl;$("#contactsWrap").hidden=!s.contacts}).catch(()=>{});
 
 /* ---------- questions ---------- */
 const QS=[...document.querySelectorAll("#vQ .q")];let step=0,far=0;
@@ -435,8 +436,8 @@ setInterval(tick,1000);
 function drawRun(s){const pr=s.progress,st=s.state||{},A=s.answers,READ="Reading your CV",reading=st.stage==="reading",err=st.stage==="error";
   const steps=st.answered&&(reading||!st.read)?[READ,...pr.steps]:reading||st.failed==="init"?[READ]:pr.steps;
   const now=reading?[READ]:pr.now||(pr.current?[pr.current]:[]),is=l=>pr.done.includes(l)?"done":!err&&now.includes(l)?"now":"todo";
-  $("#runTitle").textContent=err?(st.failed==="init"?"Your CV couldn't be read":"The search stopped early"):reading&&!st.answered?READ:"Finding your matches";
-  $("#runLede").textContent=err?(st.failed==="init"?"Try again, or export the PDF once more from Word or Google Docs and start with that one.":jobsFound(s)?"The jobs already found are kept, so trying again is quicker.":"Nothing was lost. Trying again starts the search over."):"Usually 5–10 minutes. Leave this tab open or come back later: your results open here when they're ready.";
+  $("#runTitle").textContent=err?(st.failed==="init"?(st.ours?"Something went wrong":"Your CV couldn't be read"):"The search stopped early"):reading&&!st.answered?READ:"Finding your matches";
+  $("#runLede").textContent=err?(st.failed==="init"?st.ours?"It isn't your CV: the problem is on our side. Try again in a few minutes.":"Try again, or export the PDF once more from Word or Google Docs and start with that one.":jobsFound(s)?"The jobs already found are kept, so trying again is quicker.":"Nothing was lost. Trying again starts the search over."):"Usually 5–10 minutes. Leave this tab open or come back later: your results open here when they're ready.";
   for(const l of now)since[l]??=Date.now();
   const first=l=>l===steps.find(x=>is(x)==="now");
   setHTML($("#steps"),steps.map(l=>{const c=is(l);return `<li class="${c}">${c==="now"?'<span class="spin"></span>':""}<span>${esc(l)}${c==="now"?`<small>${first(l)&&pr.detail?esc(pr.detail)+" ":""}<span data-since="${esc(l)}"></span></small>`:""}</span></li>`}).join(""));

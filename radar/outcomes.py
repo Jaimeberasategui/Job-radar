@@ -17,6 +17,18 @@ def reached(t, stage):
     return bool((t.get("hist") or {}).get(stage)) or RANK.get(t.get("status"), 0) >= RANK[stage] or (stage == "applied" and t.get("status") == "rejected")
 
 
+def news(before, after):
+    """What somebody has just done: saved a role, applied, got a reply... One word each, without saying for which role."""
+    out = []
+    for jid, t in after.items():
+        old = before.get(jid) or {}
+        if t.get("saved") and not old.get("saved"):
+            out.append("saved")
+        if t.get("status") in RANK and t["status"] != old.get("status"):
+            out.append(t["status"])
+    return out
+
+
 def summary(tracker, top15=()):
     tops = {str(t["id"]): t for t in top15}
     rows = []

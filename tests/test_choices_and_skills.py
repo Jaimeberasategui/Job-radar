@@ -126,7 +126,7 @@ class Progress(unittest.TestCase):
     def at(self, *lines):
         app.JOBS["nobody"] = {"proc": mock.Mock(poll=lambda: None), "lines": lines, "kind": "run", "started": 0}
         self.addCleanup(app.JOBS.pop, "nobody", None)
-        return app.progress("nobody")
+        return app.progress("nobody", app.current("nobody"))
 
     def test_something_is_always_running(self):
         self.assertEqual(self.at()["now"], [self.at()["steps"][0]])

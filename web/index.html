@@ -676,7 +676,15 @@ const RESTART="Job radar was updated while it was open. Close it, start it again
 let cvT=null,cvBusy=false;
 const post=async(path,body)=>{let q;try{q=await fetch(path+SLUG,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){throw new Error("The app isn't answering. Try again in a minute.")}
   const d=await q.json().catch(()=>({}));if(q.status===404&&d.error==="not found")throw new Error(RESTART); // the page is newer than the app that is running
-  if(!q.ok)throw new Error(d.error||"Something went wrong ("+q.status+").");return d};
+  if(!q.ok)throw new Error(d.error||"Something went wrong ("+q.status+").");
+  if(!d.wait)return d;
+  for(let lost=0;;){await new Promise(r=>setTimeout(r,2000)); // it is being done apart from this page: ask until it's ready
+    let w,e;try{w=await fetch(`/api/wait/${SLUG}?id=${d.wait}`);e=await w.json();lost=0}catch(x){if(++lost>5)throw new Error("The app isn't answering. Reload the page in a minute.");continue}
+    if(w.status===202)continue;if(!w.ok)throw new Error(e.error);return e}};
+let SEEN=false; // with accounts: note that a job or a CV was opened, never which one
+document.addEventListener("click",e=>{const a=SEEN&&SLUG&&e.target.closest("a[href]");if(!a)return;
+  const kind=a.hasAttribute("data-applyto")?"open":a.id==="cvOpen"?"cv":"";
+  if(kind)fetch("/api/seen/"+SLUG,{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({kind})}).catch(()=>{})},true);
 function drawCV(){const t=cvT,ad=isAdapted(t),isPdf=/\.pdf$/.test(t.cv),v="?v="+Date.now();
   $("#cvTitle").textContent=`${ad?"Adapted CV":"Your CV"} · ${t.company} – ${t.title}`;
   $("#cvFrame").title=ad?"Adapted CV, changes highlighted":"Your CV";
@@ -996,7 +1004,7 @@ $("#mxH").addEventListener("click",e=>{const th=e.target.closest("th");if(!th)re
 $("#mxMore").onclick=()=>{MXALL=!MXALL;renderMatrix()};
 {const m=location.pathname.match(/^\/p\/([a-z0-9_-]+)\//);if(m){const a=$("#editAns");a.href=`/start?p=${m[1]}&edit=1`}}
 if(LIVE){$("#mycv").hidden=false;$("#renew").href=`/start?p=${SLUG}&cv=1`;
-  fetch("/api/account").then(r=>r.json()).then(d=>{$("#acct").hidden=!d.user}).catch(()=>{});
+  fetch("/api/account").then(r=>r.json()).then(d=>{$("#acct").hidden=!d.user;SEEN=!!d.user}).catch(()=>{});
   fetch("/api/setup").then(r=>r.json()).then(s=>{if(!(s.version>=6)){$("#notice").textContent=RESTART;$("#notice").hidden=false}}).catch(()=>{});
   fetch("/api/state/"+SLUG).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;if(s.cv_date)$("#cvDate").textContent=`Using the CV you uploaded on ${fmtD(s.cv_date)}.`;
     if(s.state?.notice){$("#notice").textContent=s.state.notice;$("#notice").hidden=false}}).catch(()=>{})}

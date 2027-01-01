@@ -13,7 +13,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 import places as geo  # noqa: E402
 
-from .steps import NO_FACTS, OLD_PICK_SCHEMA, OLD_TAILORING, PDF_TAILORING, PICK_SCHEMA, B, S, cv_for_claude, load, obj, preferences_text, safe_tailoring, save
+from .steps import (
+    NO_FACTS,
+    OLD_PICK_SCHEMA,
+    OLD_TAILORING,
+    PDF_TAILORING,
+    PICK_SCHEMA,
+    B,
+    S,
+    cv_for_claude,
+    load,
+    obj,
+    preferences_text,
+    safe_tailoring,
+    save,
+    work_text,
+)
 
 SHORTEST, LONGEST = 300, 20_000  # characters of an ad
 FIELDS = {"title": 160, "company": 120, "location": 120, "url": 600}
@@ -119,7 +134,7 @@ def add(pdir, a):
     U, cv, cvtxt = cv_for_claude(pdir)
     said = "".join(f"\n{k}: {a[k]}" for k in ("title", "company", "location") if a[k])
     msg = (
-        f"Years of experience on the CV: {P.get('years_experience') or 0}.\n{preferences_text(P)}\n\n{cvtxt}\n\n"
+        f"{work_text(P)}\n{preferences_text(P)}\n\n{cvtxt}\n\n"
         + (f"What the person wrote about the job:{said}\n\n" if said else "")
         + f"<ad>\n{re.sub(r'</?ad>', '', a['text'], flags=re.I)}\n</ad>"
     )

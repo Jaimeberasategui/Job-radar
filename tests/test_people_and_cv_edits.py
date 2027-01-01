@@ -299,7 +299,7 @@ class Api(unittest.TestCase):
     def test_steps_that_run_together_are_both_shown_as_running(self):
         def at(*lines):
             app.JOBS["zed"] = {"proc": mock.Mock(poll=lambda: None), "lines": lines, "kind": "run", "started": 0}
-            p = app.progress("zed")
+            p = app.progress("zed", app.current("zed"))
             return p["now"], len(p["done"])
 
         self.assertEqual(at("> fetch_jobs.py")[0], ["Searching LinkedIn for roles"])
@@ -327,8 +327,9 @@ class Api(unittest.TestCase):
         self.assertIn("error", got)
 
     def finish(self, code):
-        app.JOBS["zed"] = {"proc": mock.Mock(poll=lambda: code, returncode=code), "lines": ["ValueError: bad"], "kind": "init", "started": 0}
-        app._pump("zed", mock.Mock(stdout=[], wait=lambda: code), "init")
+        proc = mock.Mock(poll=lambda: code, returncode=code, stdout=[], wait=lambda: code)
+        app.JOBS["zed"] = {"proc": proc, "lines": ["ValueError: bad"], "kind": "init", "started": 0, "use": None, "before": 0}
+        app._pump("zed")
         return json.loads((self.z / "data/app_state.json").read_text(encoding="utf-8"))
 
     def test_a_cv_that_cannot_be_read_puts_the_old_one_back(self):

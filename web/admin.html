@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | Job radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Overpass draws "·" off centre, touching the next word: take that one character from the system font */
+@font-face{font-family:Dot;src:local("Arial"),local("Helvetica"),local("Liberation Sans"),local("Roboto");unicode-range:U+00B7}
+/* same look as the front page (intro.html) */
+:root{color-scheme:dark;--black:#000;--ink:#f4f7f8;--mute:#9fb0b8;--line:#26323a;--edge:#3a4852;--card:#0b1115;--field:#151d22;--pink:#ff5cad;--sky:#bfe3ee;--ok:#4fd1a5}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--black);color:var(--ink);font:17px/1.55 Dot,Overpass,system-ui,sans-serif}
+.wrap{width:min(1180px,100% - 40px);margin:0 auto}
+.site{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;font-weight:800}
+.site a{color:var(--ink);text-decoration:none;padding:10px 0}
+.site a+a{color:var(--mute);font-weight:600;font-size:15px}.site a+a:hover{color:var(--ink)}
+main{padding:clamp(16px,5vh,56px) 0 clamp(64px,11vh,120px)}
+h1{margin:0;font-weight:800;font-size:clamp(36px,4.8vw,64px);line-height:1.03;letter-spacing:-.03em;text-wrap:balance}
+h1:focus,h2:focus{outline:none}
+h2{margin:0;font-weight:800;font-size:clamp(28px,3.4vw,44px);line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+h3{margin:0;font-weight:800;font-size:18px;line-height:1.3}
+.lede,.h{margin:18px 0 0;max-width:52ch;color:var(--mute);font-size:18px;text-wrap:pretty}
+.h{margin-top:12px;font-size:17px}
+.muted{color:var(--mute);font-size:15px}
+.err{color:var(--pink);font-weight:600;margin:0}.err:empty{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(22px,2.6vw,34px)}
+.btn{font:600 15px Dot,Overpass,sans-serif;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background-color .15s,border-color .15s,transform .15s}
+.btn:hover{background:var(--field)}
+.btn:active{transform:scale(.96)}
+.btn.go{min-height:52px;padding:0 30px;border-radius:26px;background:var(--pink);border-color:var(--pink);color:#000;font-weight:800;font-size:17px}
+.btn.go:hover{background:var(--ink);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+input{font:inherit;font-size:16px;width:100%;padding:0 14px;min-height:48px;border-radius:10px;border:1px solid var(--edge);background:var(--field);color:var(--ink)}
+input::placeholder{color:#7f9099}
+.ok{color:#4fd1a5;font-weight:600;margin:0}.ok:empty{display:none}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+main{display:grid;gap:clamp(48px,7vh,80px)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 40px}
+.sum{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 32px;margin:28px 0 0;padding:0;border-top:1px solid var(--line)}
+.sum li{padding:18px 0 0;color:var(--mute);font-size:15px}
+.sum b{display:block;color:var(--ink);font-size:clamp(26px,2.6vw,36px);line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pause{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:28px}
+.pause p{margin:0}.warn{color:var(--pink);font-weight:600}
+section>h2{font-size:28px}section>.muted{margin:8px 0 0;max-width:68ch}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:16px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:14px;padding:0 16px 10px 0;white-space:nowrap}
+td{padding:14px 16px 14px 0;border-top:1px solid var(--line);vertical-align:top}
+th:last-child,td:last-child{padding-right:0}
+.n{text-align:right}td small{display:block;font-weight:400;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.num{width:76px;min-height:44px;padding:0 8px;text-align:right}
+.lim{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.bad{color:var(--pink)}.good{color:var(--ok)}.live{color:var(--sky)}
+.new{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:end}.new label{display:grid;gap:8px;font-weight:600;font-size:15px;width:min(340px,100%)}
+.link{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}.link input{flex:1 1 340px}
+.none{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--mute)}
+@media(max-width:860px){.sum{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+  table,tbody,tr,td{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tr{padding:16px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 24px}
+  td,td.n{border:0;padding:4px 0;text-align:left;display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:baseline}
+  td::before{content:attr(data-l);color:var(--mute);font-size:14px}td:first-child,td:has(.lim),#people td:nth-child(2),#runs td,#invites td{grid-column:1/-1}td:first-child{display:block;font-weight:600}td:first-child::before{content:none}td:empty{display:none}td.go1{display:block}td.go1::before{content:none}}
+</style>
+</head>
+<body>
+<header class="wrap site"><a href="/">Job radar</a><a href="/account">Account</a></header>
+<main class="wrap">
+  <section aria-labelledby="h">
+    <h1 id="h">This month</h1>
+    <ul class="sum" id="sum"></ul>
+    <div class="pause"><button class="btn" id="pause" disabled>Pause new searches</button><p class="muted" id="pauseT"></p></div>
+    <p class="err" id="err" role="alert" style="margin-top:16px"></p>
+  </section>
+  <section><h2>People</h2><p class="muted">Activity is from the last 30 days. You see how much people use Job radar, not their CV, their answers or which jobs they open.</p><div id="people"></div></section>
+  <section><h2>Searches</h2><p class="muted">The last 60 things people started. Costs are estimates from list prices; your Claude and Firecrawl accounts have the exact figures.</p><div id="runs"></div></section>
+  <section><h2>Invitations</h2><p class="muted">Each link makes one account and works for 14 days.</p>
+    <form class="new" id="inv"><label>Who is it for? (optional)<input name="note" maxlength="60" autocomplete="off"></label><button class="btn go">Create a link</button></form>
+    <div class="link" id="link" hidden><input readonly aria-label="Invitation link"><button class="btn" id="copy">Copy</button><p class="muted" role="status" id="linkT">Copy it now: it isn't shown again.</p></div>
+    <div id="invites"></div></section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const usd=n=>"$"+n.toFixed(2),plural=(n,w)=>`${n} ${w}${n===1?"":w.endsWith("ch")?"es":"s"}`;
+const when=t=>t?new Date(t*1000).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Never",date=t=>t?new Date(t*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"";
+const long=s=>s==null?"":s<60?`${s} s`:`${Math.floor(s/60)} min ${s%60} s`;
+const KIND={run:"Search",init:"CV reading",add:"Added job",more:"More roles"},STATE={queued:["Waiting","live"],running:["Running","live"],done:["Finished","good"],failed:["Failed","bad"]};
+const table=(heads,rows,empty)=>rows.length?`<table><thead><tr>${heads.map(h=>`<th scope="col"${h[1]?' class="n"':""}>${h[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${heads[i][0]}" class="${heads[i][1]?"n":""}${heads[i][0]?"":" go1"}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="none">${empty}</p>`;
+let D=null,timer=0;
+function draw(){const m=D.month,n=k=>p=>p.did[k]||0;
+  $("#sum").innerHTML=[[usd(m.usd),"Claude and company data"],[m.credits.toLocaleString("en-GB"),"Firecrawl credits"],[m.searches,"searches finished"],[m.failed,"failed"]].map(([v,l])=>`<li><b>${v}</b>${l}</li>`).join("");
+  $("#pause").disabled=false;$("#pause").textContent=D.paused?"Allow searches again":"Pause new searches";
+  $("#pauseT").className=D.paused?"warn":"muted";$("#pauseT").textContent=D.paused?"Paused: nobody can start anything new. Running searches finish.":`${D.today} of ${D.limits.all} searches started in the last 24 hours, everyone together.`;
+  if(!$("#people").contains(document.activeElement)||document.activeElement.tagName!=="INPUT")
+  $("#people").innerHTML=table([["Person"],["Last search"],["Searches",1],["Opened jobs",1],["CVs",1],["Applied",1],["Replies",1],["Cost",1],["This week"]],D.people.map(p=>[`${esc(p.name)}${p.you?" (you)":""}<small>${esc(p.email)}${p.joined?`, joined ${date(p.joined)}`:""}</small>`,when(p.last),p.searches,n("open")(p),n("cv")(p),n("applied")(p),n("replied")(p)+n("interview")(p)+n("offer")(p),usd(p.usd),
+    `<form class="lim" data-id="${esc(p.id)}"><span>${p.used} of</span><input class="num" type="number" min="0" max="100" value="${p.most}" aria-label="Searches a week for ${esc(p.name)}"><button class="btn">Save</button></form>`]),"Nobody has an account yet.");
+  $("#runs").innerHTML=table([["Who"],["What"],["Started"],["Took"],["Cost",1],["Credits",1],["Status"]],D.runs.map(r=>[esc(r.who),KIND[r.kind],when(r.at),long(r.seconds),usd(r.usd),r.credits||0,`<span class="${STATE[r.state][1]}">${STATE[r.state][0]}</span>${r.step||r.error?`<small>${esc(r.step||r.error)}</small>`:""}`]),"No searches yet.");
+  const now=Date.now()/1000;
+  $("#invites").innerHTML=table([["For"],["Status"],["Works until"],[""]],D.invites.map(i=>[esc(i.note||"No name"),i.used?"Used":i.expires<now?"Expired":'<span class="live">Not used yet</span>',i.used?"":date(i.expires),i.used||i.expires<now?"":`<button class="btn" data-un="${esc(i.id)}">Cancel it</button>`]),"No invitations yet.")}
+async function load(){clearTimeout(timer);
+  try{const r=await fetch("/api/admin");if(r.status===401){location.replace("/signin?next=/admin");return}const d=await r.json();if(!r.ok)throw new Error(d.error);D=d;$("#err").textContent="";draw()}
+  catch(e){$("#err").textContent="Couldn't load the figures. Trying again in a moment."}
+  timer=setTimeout(load,D?.runs.some(r=>r.state==="running"||r.state==="queued")?5000:30000)}
+async function act(a,b){b.disabled=true;$("#err").textContent="";
+  try{const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(a)}),d=await r.json();if(!r.ok)throw new Error(d.error);return d}
+  catch(e){$("#err").textContent=e.message;$("#err").scrollIntoView({block:"center"});return null}finally{b.disabled=false}}
+$("#pause").onclick=async e=>{if(await act({do:"pause",on:!D.paused},e.currentTarget))load()};
+$("#inv").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,d=await act({do:"invite",note:f.note.value},f.querySelector("button"));if(!d)return;
+  f.reset();$("#link").hidden=false;$("#link input").value=d.link;$("#linkT").textContent="Copy it now: it isn't shown again.";$("#link input").select();load()};
+$("#copy").onclick=async()=>{try{await navigator.clipboard.writeText($("#link input").value);$("#linkT").textContent="Copied."}catch(e){$("#link input").select();$("#linkT").textContent="Select it and copy it."}};
+$("#people").addEventListener("submit",async e=>{e.preventDefault();const f=e.target;if(await act({do:"limit",id:f.dataset.id,most:Number(f.querySelector("input").value)},f.querySelector("button"))){document.activeElement.blur();load()}});
+$("#invites").addEventListener("click",async e=>{const b=e.target.closest("[data-un]");if(b&&await act({do:"uninvite",id:b.dataset.un},b))load()});
+load();
+}
+</script>
+</body>
+</html>

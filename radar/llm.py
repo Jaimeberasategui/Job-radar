@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine"))
 import costs  # noqa: E402
 
 MODEL = os.environ.get("RADAR_MODEL", "claude-opus-5-5")
+PICK_MODEL = os.environ.get("RADAR_PICK_MODEL", "claude-sonnet-5-5")  # for choosing the jobs and tailoring: as good as Opus here, half the price
 SMALL_MODEL = os.environ.get("RADAR_SMALL_MODEL", "claude-haiku-5-5")  # for simple sorting, like classifying companies
 # USD per million tokens: input, output, cache write (5 min), cache read. https://platform.claude.com/docs/en/about-claude/pricing
 PRICES = {
@@ -92,7 +93,7 @@ def ask_json(system, content, schema, effort="high", max_tokens=32000, label="ca
     except anthropic.APIConnectionError:
         raise LLMError("Can't reach the Claude API. Check your internet connection.") from None
     record(msg, label)
-    if msg.stop_reason == "refusal" and model != MODEL:  # Haiku has no server-side fallback: ask the main model
+    if msg.stop_reason == "refusal" and model != MODEL:  # last resort: ask the main model
         return ask_json(system, content, schema, effort, max_tokens, label)
     if msg.stop_reason == "refusal":
         cat = getattr(msg.stop_details, "category", None) if msg.stop_details else None

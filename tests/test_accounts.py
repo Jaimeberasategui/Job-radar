@@ -19,6 +19,7 @@ import time
 import unittest
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote, urlparse
@@ -101,7 +102,7 @@ class Base(unittest.TestCase):
         assert urlparse(REAL).hostname in ("localhost", "127.0.0.1") and all(u["email"].endswith("@example.com") for u in users), "this backend has real data"
         for u in users:
             self.server("POST", "/auth/admin/remove-user", {"userId": u["id"]})
-        for old in ("usage?id=gt.0", "tries?who=like.*", "invites?code=like.*"):
+        for old in ("usage?id=gt.0", "tries?who=like.*", "invites?code=like.*", "settings?name=like.*"):
             self.server("DELETE", "/rest/" + old)
 
     def server(self, method, path, data=None):
@@ -236,7 +237,7 @@ class Database(Base):
 
     def test_a_person_reads_only_their_own_list(self):
         ann, _ = self.person("ann", "ann-1"), self.person("bob", "bob-1")
-        accounts.spend("ann-1", "run")
+        accounts.begin("ann-1", "run")
         token = accounts.ask("GET", "/auth/token", session=ann)[0]["token"]
         self.assertEqual([r["slug"] for r in self.direct("GET", "/rest/searches?select=slug,owner_id", token=token)], ["ann-1"])
         self.assertEqual(self.direct("GET", "/rest/searches?select=slug&slug=eq.bob-1", token=token), [])
@@ -317,15 +318,16 @@ class SigningIn(Base):
         self.assertEqual([self.ask("/api/people", cookie=c).status for c in (ann, new, bob)], [401, 200, 200])
 
     def test_a_forgotten_password(self):
-        ann = self.join("ann")
-        known, unknown = (self.ask("/api/forgot", {"email": e}) for e in ("ann@example.com", "nobody@example.com"))
+        name = f"ann{time.time_ns()}"  # Amplify holds back a second email to the same address for a while
+        ann = self.join(name)
+        known, unknown = (self.ask("/api/forgot", {"email": e}) for e in (f"{name}@example.com", "nobody@example.com"))
         self.assertEqual((known.status, known.text), (unknown.status, unknown.text))  # doesn't say who has an account
-        code = self.emailed("ann@example.com")
+        code = self.emailed(f"{name}@example.com")
         self.assertEqual(self.ask("/api/reset", {"code": "made up", "password": "a third long one"}).status, 400)
         self.assertEqual([self.ask("/api/reset", {"code": code, "password": "a third long one"}).status for _ in range(2)], [200, 400])
         self.assertEqual(self.ask("/api/people", cookie=ann).status, 401)
-        self.assertEqual(self.ask("/api/signin", {"email": "ann@example.com", "password": PW}).status, 400)
-        self.assertEqual(self.ask("/api/signin", {"email": "ann@example.com", "password": "a third long one"}).status, 200)
+        self.assertEqual(self.ask("/api/signin", {"email": f"{name}@example.com", "password": PW}).status, 400)
+        self.assertEqual(self.ask("/api/signin", {"email": f"{name}@example.com", "password": "a third long one"}).status, 200)
 
     def emailed(self, email):
         """The code in the link of the last email to this address."""
@@ -380,6 +382,8 @@ class Limits(Base):
             end = time.time() + 5
             while (app.read_json(app.state_path(slug)) or {}).get("stage") == "running" and time.time() < end:
                 time.sleep(0.01)
+            while accounts.going(accounts.jobs(slug)[0]) and time.time() < end:  # noted a moment after
+                time.sleep(0.01)
         return r
 
     def test_searches_run_out_and_failed_ones_are_given_back(self):
@@ -410,12 +414,12 @@ class Limits(Base):
 
     def test_two_requests_cant_take_the_last_one(self):
         self.person("ann", "ann-1")
-        accounts.spend("ann-1", "run")
+        accounts.end(accounts.begin("ann-1", "run"), True)
 
         def take(_):
             try:
-                return bool(accounts.spend("ann-1", "run"))
-            except accounts.Limit:
+                return bool(accounts.begin("ann-1", "run"))
+            except accounts.AccountError:
                 return False
 
         with ThreadPoolExecutor(8) as pool:
@@ -426,9 +430,9 @@ class Limits(Base):
         self.assertEqual([self.ask("/api/upload?name=A", PDF, ann, "application/pdf").status for _ in range(3)], [200, 200, 400])
         self.assertEqual(len(list(self.people.iterdir())), 3)  # nothing saved for the refused one
         job = {"title": "Analyst", "company": "Co", "text": "We are looking for an analyst. " * 20}
-        with mock.patch.object(app, "one_step", side_effect=ValueError("no")):
+        with mock.patch.object(app, "step", side_effect=ValueError("no")):
             self.assertEqual(self.ask("/api/own/ann-1", job, ann).status, 400)
-        with mock.patch.object(app, "one_step"):
+        with mock.patch.object(app, "step"):
             self.assertEqual([self.ask("/api/own/ann-1", job, ann).status for _ in range(2)], [200, 400])
 
 
@@ -444,15 +448,27 @@ class Rules(Base):
         for inside in ("Claude API sign-in failed. Run `ant auth login` or set ANTHROPIC_API_KEY in .env.", "build.py failed (exit 1).", "KeyError: 'x'"):
             app.set_state("ann-1", stage="error", error=inside)
             self.assertIn("on our side", app.person_view("ann-1")["state"]["error"])
+            self.assertTrue(app.person_view("ann-1")["state"]["ours"])  # the page must not blame their CV
         app.set_state("ann-1", stage="error", error="You've used your 2 searches for this week.", limit=True)
         self.assertIn("used your 2", app.person_view("ann-1")["state"]["error"])
+        app.set_state("ann-1", stage="error", failed="init", limit=False, error="This PDF has no text in it.")
+        self.assertNotIn("ours", app.person_view("ann-1")["state"])
+
+
+class Refuses(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.response = {"Error": {"Code": code}}
 
 
 class Bucket:
     """The few calls of S3 that radar/files.py makes."""
 
     def __init__(self):
-        self.has, self.puts, self.broken = {}, 0, False
+        self.has, self.puts, self.gets, self.broken = {}, 0, [], False
+
+    def tag(self, key):
+        return f'"{hashlib.md5(self.has[key]).hexdigest()}"' if key in self.has else None
 
     def get_paginator(self, _):
         return self
@@ -460,14 +476,21 @@ class Bucket:
     def paginate(self, Bucket, Prefix):
         if self.broken:
             raise OSError("no bucket")
-        return [{"Contents": [{"Key": k, "ETag": f'"{hashlib.md5(v).hexdigest()}"'}]} for k, v in self.has.items() if k.startswith(Prefix)] or [{}]
+        when = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        return [{"Contents": [{"Key": k, "ETag": self.tag(k), "LastModified": when}]} for k in list(self.has) if k.startswith(Prefix)] or [{}]
 
-    def put_object(self, Bucket, Key, Body):
+    def put_object(self, Bucket, Key, Body, IfMatch=None, IfNoneMatch=None):
+        if IfMatch and IfMatch.strip('"') != (self.tag(Key) or "").strip('"') or IfNoneMatch and Key in self.has:
+            raise Refuses("PreconditionFailed")
         self.puts += 1
-        self.has[Key] = Body
+        self.has[Key] = Body if isinstance(Body, bytes) else Body.read()
+        return {"ETag": self.tag(Key)}
 
     def get_object(self, Bucket, Key):
-        return {"Body": io.BytesIO(self.has[Key])}
+        self.gets.append(Key)
+        if Key not in self.has:
+            raise Refuses("NoSuchKey")
+        return {"Body": io.BytesIO(self.has[Key]), "ETag": self.tag(Key)}
 
     def delete_objects(self, Bucket, Delete):
         for o in Delete["Objects"]:
@@ -479,6 +502,7 @@ class Files(Base):
     def setUp(self):
         super().setUp()
         self.s3 = Bucket()
+        files.BASE.clear()
         for p in (mock.patch.dict("os.environ", {"RADAR_BUCKET": "test"}), mock.patch.object(files, "s3", lambda: self.s3)):
             p.start()
             self.addCleanup(p.stop)

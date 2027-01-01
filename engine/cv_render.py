@@ -17,6 +17,7 @@ Writes site/cv/base.html, site/cv/<bucket>-<rank>-<company>.html and PDFs in out
 
 import copy
 import html
+import os
 import re
 import shutil
 import subprocess
@@ -139,6 +140,7 @@ def pdf(page, target):
             "--headless=new",
             "--disable-gpu",
             "--no-pdf-header-footer",
+            *os.environ.get("BROWSER_ARGS", "").split(),  # what a server needs (Dockerfile)
             f"--user-data-dir={Path(tempfile.gettempdir()) / 'radar-cv-render'}",
             f"--print-to-pdf={target}",
             page.resolve().as_uri(),

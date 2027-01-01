@@ -72,7 +72,7 @@ details>form{margin-top:16px}
 
 <main id="join" hidden><div class="wrap split">
   <div><h1>Create your account.</h1><p class="lede">Upload your CV once and come back to your matches from any browser.</p>
-    <p class="lede">Other people using Job radar can't see your CV, your answers or your results. Claude, an AI model made by Anthropic, reads your CV, and the person running this test can reach the files if something needs fixing. You can delete everything at any time.</p>
+    <p class="lede">Other people using Job radar can't see your CV, your answers or your results. Claude, an AI model made by Anthropic, reads your CV, and the person running this test can reach the files if something needs fixing. They also see when you search, how many jobs you open and how many you apply to, but not which ones. You can delete everything at any time.</p>
     <p class="swap">Already have an account? <a href="/signin">Sign in</a></p></div>
   <form class="card" data-do="signup">
     <label class="f">Your name<input type="text" name="name" autocomplete="name" required maxlength="60"></label>
@@ -103,7 +103,7 @@ details>form{margin-top:16px}
 </div></main>
 
 <main id="account" hidden><div class="wrap split">
-  <div><h1 id="hi">Your account</h1><p class="lede" id="mail"></p>
+  <div><h1 id="hi">Your account</h1><p class="lede" id="mail"></p><p class="swap" id="admin" hidden><a href="/admin">Admin page</a></p>
     <form data-do="signout" style="margin-top:28px;justify-items:start"><p class="err" role="alert"></p><button class="btn">Sign out</button></form></div>
   <div class="stack">
     <section class="card"><h2 style="font-size:24px">What you have left</h2><ul class="left" id="left"></ul></section>
@@ -130,7 +130,7 @@ if(page==="join"||page==="reset"){history.replaceState(null,"",location.pathname
 const day=t=>new Date(t*1000).toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
 async function load(){const d=await(await fetch("/api/account")).json(),u=d.user;
   if(!u){location.replace("/signin");return}
-  $("#mine").hidden=false;$("#hi").textContent="Hi, "+u.name.split(" ")[0]+".";$("#mail").textContent="You're signed in as "+u.email+".";
+  $("#mine").hidden=false;$("#admin").hidden=!u.admin;$("#hi").textContent="Hi, "+u.name.split(" ")[0]+".";$("#mail").textContent="You're signed in as "+u.email+".";
   const L=[["run","Searches"],["init","CV uploads"],["add","Jobs you add yourself"]];
   $("#left").innerHTML=L.map(([k,l])=>{const x=u.left[k];return `<li><span>${l}</span><span>${x.left} of ${x.of}</span><small>${x.next?"The next one opens on "+day(x.next)+".":"Per week"}</small></li>`}).join("")}
 if(page==="account")load();

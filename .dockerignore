@@ -1,0 +1,11 @@
+*
+!engine
+!radar
+!web
+!shared
+!requirements.txt
+**/__pycache__
+shared/jobs
+shared/assets/logos
+shared/offices.json
+shared/addresses.json
